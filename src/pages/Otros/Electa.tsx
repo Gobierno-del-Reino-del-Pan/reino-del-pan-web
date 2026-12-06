@@ -275,7 +275,7 @@ export default function Electa() {
                         </p>
                         <div className="space-y-3">
                             <a
-                                href="https://discord.gg/reino-del-pan-1381359904731693056"
+                                href="https://discord.gg/RQE6DeqGcN"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="flex items-center justify-center gap-2 w-full py-3 rounded-xl font-semibold text-sm"

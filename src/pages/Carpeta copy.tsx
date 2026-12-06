@@ -282,7 +282,7 @@ export default function Carpeta() {
             </p>
             <div className="space-y-3">
               <a
-                href="https://discord.gg/reino-del-pan-1381359904731693056"
+                href="https://discord.gg/RQE6DeqGcN"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-center gap-2 w-full py-3 rounded-xl font-semibold text-sm"
@@ -327,7 +327,7 @@ export default function Carpeta() {
                 Crear mi DPI
               </Link>
               <a
-                href="https://discord.gg/reino-del-pan-1381359904731693056"
+                href="https://discord.gg/RQE6DeqGcN"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-center gap-2 w-full py-3 rounded-xl border border-border text-foreground/70 text-sm hover:border-[#5865F2]/50 hover:text-[#5865F2] transition"

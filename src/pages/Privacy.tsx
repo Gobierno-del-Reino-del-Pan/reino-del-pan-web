@@ -219,7 +219,7 @@ export default function Privacy() {
               <SectionCard id="contacto" number="06" title="Contacto">
                 <p>
                   Si tienes preguntas sobre esta política o deseas ejercer tus derechos, contáctanos mediante nuestro{" "}
-                  <a href="https://discord.gg/reino-del-pan-1381359904731693056" target="_blank" rel="noopener noreferrer">
+                  <a href="https://discord.gg/RQE6DeqGcN" target="_blank" rel="noopener noreferrer">
                     servidor oficial de Discord<span className="privacy-external" aria-hidden="true">↗</span>
                   </a>.
                 </p>

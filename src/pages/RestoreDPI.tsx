@@ -414,7 +414,7 @@ export default function RestoreDPI() {
               ¿Necesitas ayuda para recuperar tu DPI? Abre un ticket en nuestro servidor de Discord y el equipo de soporte te ayudará.
             </p>
             <a
-              href="https://discord.gg/reino-del-pan-1381359904731693056"
+              href="https://discord.gg/RQE6DeqGcN"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 bg-[#5865F2] text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-[#4752c4] transition mb-3 w-full justify-center"

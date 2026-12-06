@@ -603,7 +603,7 @@ export default function Carpeta() {
       {loading ? <Panel title="Cargando tu carpeta..." eyebrow="Estado Paniense"><p className="cp-sub">Verificando la sesión y el Registro Civil.</p></Panel>
         : error ? <Panel title="No se pudo abrir tu carpeta" eyebrow="Acceso"><p className="cp-notice cp-danger">{error}</p><a className="cp-btn" style={{ marginTop: 15 }} href="/auth/discord">Entrar con Discord</a></Panel>
           : !citizen ? null
-            : !citizen.inGuild ? <Panel title="Únete al Estado Paniense" eyebrow="Acceso ciudadano"><p className="cp-sub">Para acceder necesitas pertenecer al servidor oficial de Discord.</p><a className="cp-btn" style={{ marginTop: 17 }} href="https://discord.gg/reino-del-pan-1381359904731693056" target="_blank" rel="noreferrer">Unirme al Estado</a></Panel>
+            : !citizen.inGuild ? <Panel title="Únete al Estado Paniense" eyebrow="Acceso ciudadano"><p className="cp-sub">Para acceder necesitas pertenecer al servidor oficial de Discord.</p><a className="cp-btn" style={{ marginTop: 17 }} href="https://discord.gg/RQE6DeqGcN" target="_blank" rel="noreferrer">Unirme al Estado</a></Panel>
               : !citizen.dpi ? <Panel title="Todavía no tienes DPI" eyebrow="Registro de identidad"><p className="cp-sub">Crea tu documento, verifícalo en Discord y regresa a esta carpeta.</p><Link className="cp-btn" style={{ marginTop: 16 }} href="/dpi/create">Crear mi DPI</Link></Panel>
                 : <>
                   <motion.section className="cp-glass cp-hero" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
