@@ -107,7 +107,7 @@ function renderFront(data: {
   applyFont(ctx, f.nombre);
   ctx.fillText(data.nombre.toUpperCase(), f.nombre.x, f.nombre.y);
   applyFont(ctx, f.genero);
-  ctx.fillText(data.genero === "Hombre" ? "M" : data.genero === "Mujer" ? "F" : "X", f.genero.x, f.genero.y);
+  ctx.fillText(data.genero === "Hombre" ? "M" : data.genero === "Mujer" ? "F" : "N", f.genero.x, f.genero.y);
   applyFont(ctx, f.fecha);
   ctx.fillText(formatDate(data.fecha), f.fecha.x, f.fecha.y);
   applyFont(ctx, f.dpiNum);
