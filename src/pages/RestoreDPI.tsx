@@ -112,7 +112,7 @@ async function renderFront(d: {
   ctx.fillText(d.nombre.toUpperCase(), f.nombre.x, f.nombre.y);
 
   applyFont(ctx, f.genero);
-  ctx.fillText(d.genero === "Hombre" ? "M" : "F", f.genero.x, f.genero.y);
+  ctx.fillText(d.genero === "Hombre" ? "M" : d.genero === "Mujer" ? "F" : "N", f.genero.x, f.genero.y);
 
   applyFont(ctx, f.fecha);
   ctx.fillText(formatDate(d.fecha), f.fecha.x, f.fecha.y);

@@ -107,7 +107,7 @@ function renderFront(data: {
   applyFont(ctx, f.nombre);
   ctx.fillText(data.nombre.toUpperCase(), f.nombre.x, f.nombre.y);
   applyFont(ctx, f.genero);
-  ctx.fillText(data.genero === "Hombre" ? "M" : "F", f.genero.x, f.genero.y);
+  ctx.fillText(data.genero === "Hombre" ? "M" : data.genero === "Mujer" ? "F" : "N", f.genero.x, f.genero.y);
   applyFont(ctx, f.fecha);
   ctx.fillText(formatDate(data.fecha), f.fecha.x, f.fecha.y);
   applyFont(ctx, f.dpiNum);
@@ -536,6 +536,7 @@ export default function CreateDPI() {
                   <option value="">Género</option>
                   <option>Hombre</option>
                   <option>Mujer</option>
+                  <option>Neutro</option>
                 </select>
                 {submitErrors.genero && <p className="text-red-500 text-xs mt-1">{submitErrors.genero}</p>}
               </div>
