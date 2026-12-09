@@ -6,7 +6,8 @@ import { useEffect, useState, useMemo } from "react";
 import { supabase } from "../lib/supabaseClient";
 
 
-const GUILD_ID = "1381359904731693056";
+// Servidor de Discord donde el bot Electoral registra los partidos.
+const GUILD_ID = "1559527103420965016";
 
 
 interface Party {

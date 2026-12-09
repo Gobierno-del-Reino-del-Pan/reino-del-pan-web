@@ -1046,7 +1046,7 @@ app.post("/api/news", requireAuth, async (req, res) => {
 app.get("/api/electoral/procesos", async (req, res) => {
   try {
     const { estado, tipo } = req.query;
-    let query = supabase.from("electa_procesos_electorales").select("*");
+    let query = supabase.from("electa_procesos_electorales").select("*").eq("guild_id", GUILD_ID);
 
     if (estado) {
       query = query.eq("estado", estado);
@@ -1080,6 +1080,7 @@ app.get("/api/electoral/procesos/:id", async (req, res) => {
       .from("electa_procesos_electorales")
       .select("*")
       .eq("id", id)
+      .eq("guild_id", GUILD_ID)
       .maybeSingle();
 
     if (pErr || !proceso) {
@@ -1104,64 +1105,160 @@ app.get("/api/electoral/procesos/:id", async (req, res) => {
  * POST /api/electoral/votar
  * Permite emitir un voto web sincronizado con la tabla `electa_votos`.
  */
+// ── CENSO ELECTORAL (mismas reglas que el bot Electoral v4.5) ─────────────────
+// Solo vota quien tiene el rol de DPI verificado y exactamente un rol regional,
+// comprobado en vivo contra Discord. La urna la valida electa_emitir_voto_seguro.
+const ELECTA_ROLE_DPI = process.env.ELECTORAL_ROLE_DPI || "1559527104339517460";
+// Roles regionales del servidor 1559527103420965016 (ver data/roles.json).
+// Se pueden sustituir con ELECTORAL_REGION_ROLES_JSON='{"BAGUETTE":"…",…}'.
+const ELECTA_REGION_ROLES = (() => {
+  const base = {
+    BAGUETTE: "1559527104339517466",
+    PIMBO: "1559527104339517465",
+    PRETZEL: "1559527104339517464",
+    CROISSANT: "1559527104339517463",
+    SINGLUTEN: "1559527104339517462",
+    PANPLANO: "1559527104339517461",
+  };
+  try {
+    const extra = JSON.parse(process.env.ELECTORAL_REGION_ROLES_JSON || "null");
+    if (extra && Object.keys(base).every(k => /^\d{15,22}$/.test(String(extra[k] ?? "")))) {
+      return Object.fromEntries(Object.keys(base).map(k => [k, String(extra[k])]));
+    }
+  } catch { /* JSON inválido: se usan los roles por defecto */ }
+  return base;
+})();
+const ELECTA_BOT_TOKEN = (process.env.DISCORD_TOKEN || process.env.DISCORD_BOT_TOKEN || "").trim();
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function censoElectoral(discordId) {
+  if (!ELECTA_BOT_TOKEN || !GUILD_ID) throw new Error("Falta DISCORD_TOKEN o GUILD_ID");
+  const r = await fetch(`${DISCORD_API}/guilds/${GUILD_ID}/members/${discordId}`, {
+    headers: { Authorization: `Bot ${ELECTA_BOT_TOKEN}` },
+  });
+  if (r.status === 404) {
+    return { enServidor: false, dpi: false, region: null, error: "No formas parte del servidor de Discord." };
+  }
+  if (!r.ok) throw new Error(`Discord respondió ${r.status}`);
+  const member = await r.json();
+  const roles = new Set((member.roles ?? []).map(String));
+  const dpi = roles.has(String(ELECTA_ROLE_DPI));
+  const regiones = Object.entries(ELECTA_REGION_ROLES).filter(([, rid]) => roles.has(rid)).map(([k]) => k);
+  let error = null;
+  if (!dpi) error = "Necesitas el rol de DPI verificado para votar.";
+  else if (regiones.length === 0) error = "No tienes asignado un rol regional. Solicita la corrección del censo.";
+  else if (regiones.length > 1) error = "Tienes más de un rol regional. Debe corregirse antes de votar.";
+  return { enServidor: true, dpi, region: regiones.length === 1 ? regiones[0] : null, error };
+}
+
+/**
+ * GET /api/electoral/censo
+ * Estado del elector: DPI verificado y circunscripción según sus roles de Discord.
+ */
+app.get("/api/electoral/censo", requireAuth, async (req, res) => {
+  try {
+    return res.json(await censoElectoral(req.user.id));
+  } catch (err) {
+    console.error("[GET /api/electoral/censo]", err);
+    return res.status(503).json({ error: "No se pudo comprobar tu censo en Discord. Inténtalo en unos minutos." });
+  }
+});
+
+/**
+ * POST /api/electoral/votar
+ * Voto web con las mismas garantías que el bot: DPI y región en vivo + RPC atómico.
+ */
 app.post("/api/electoral/votar", requireAuth, async (req, res) => {
   try {
-    const voterId = req.user.id;
-    const { proceso_id, opcion, opcion_idx = 0, voto_publico = false } = req.body ?? {};
+    const voterId = String(req.user.id);
+    const { proceso_id, opcion } = req.body ?? {};
 
-    if (!proceso_id || !opcion) {
-      return res.status(400).json({ error: "Faltan parámetros de votación (proceso_id, opcion)." });
+    if (typeof proceso_id !== "string" || !UUID_RE.test(proceso_id) || typeof opcion !== "string" || !opcion || opcion.length > 64) {
+      return res.status(400).json({ error: "Parámetros de votación no válidos." });
     }
 
     const { data: proceso, error: pErr } = await supabase
       .from("electa_procesos_electorales")
-      .select("estado, tipo")
+      .select("estado, tipo, guild_id, region_id")
       .eq("id", proceso_id)
       .maybeSingle();
 
-    if (pErr || !proceso) {
+    if (pErr) throw pErr;
+    if (!proceso || String(proceso.guild_id) !== String(GUILD_ID)) {
       return res.status(404).json({ error: "Proceso electoral no encontrado." });
     }
-
     if (proceso.estado !== "abierto") {
-      return res.status(400).json({ error: "Este proceso electoral no está abierto a votación." });
+      return res.status(409).json({ error: "Esta urna ya no está abierta." });
     }
 
-    const { error: insertErr } = await supabase.from("electa_votos").insert({
-      proceso_id,
-      voter_id: voterId,
-      opcion,
-      opcion_idx,
-      voto_publico,
-      timestamp: new Date().toISOString()
+    let censo;
+    try {
+      censo = await censoElectoral(voterId);
+    } catch (err) {
+      console.error("[POST /api/electoral/votar] censo:", err);
+      return res.status(503).json({ error: "No se pudo comprobar tu censo en Discord. Inténtalo en unos minutos." });
+    }
+    if (!censo.dpi) {
+      return res.status(403).json({ error: censo.error || "Necesitas el rol de DPI verificado para votar." });
+    }
+    const esReferendum = proceso.tipo === "referendum";
+    if (!esReferendum && !censo.region) {
+      return res.status(403).json({ error: censo.error || "Tu circunscripción no es válida." });
+    }
+    if (proceso.tipo === "regionales" && proceso.region_id !== censo.region) {
+      return res.status(403).json({ error: "Esta elección no corresponde a tu región." });
+    }
+
+    const { data: ok, error: rpcErr } = await supabase.rpc("electa_emitir_voto_seguro", {
+      p_proceso_id: proceso_id,
+      p_voter_id: voterId,
+      p_opcion: opcion,
+      p_region_id: esReferendum ? null : censo.region,
     });
 
-    if (insertErr) {
-      if (insertErr.message.includes("unique") || insertErr.message.includes("uq_electa_votos")) {
-        return res.status(400).json({ error: "Ya has emitido un voto en este proceso electoral." });
+    if (rpcErr) {
+      const msg = String(rpcErr.message || "");
+      if (rpcErr.code === "23505" || /duplicate|unique/i.test(msg)) {
+        return res.status(409).json({ error: "Ya has emitido tu voto en este proceso." });
       }
-      throw insertErr;
-    }
-
-    if (proceso.tipo !== "referendum") {
-      const { count, error: countErr } = await supabase
-        .from("electa_votos")
-        .select("id", { count: "exact", head: true })
-        .eq("proceso_id", proceso_id)
-        .eq("opcion", opcion);
-
-      if (!countErr && count !== null) {
-        await supabase
-          .from("electa_candidaturas")
-          .update({ votos_totales: count })
-          .eq("id", opcion);
+      if (rpcErr.code === "P0001") return res.status(409).json({ error: "Esta urna ya no está abierta." });
+      if (rpcErr.code === "22023") {
+        const textos = {
+          "Candidatura de otra circunscripcion": "Esa candidatura no corresponde a tu circunscripción.",
+          "Candidatura no valida": "Esa candidatura no es válida.",
+          "Opcion invalida": "Opción no válida.",
+        };
+        return res.status(400).json({ error: textos[msg] || "El voto no es válido para esta urna." });
       }
+      throw rpcErr;
     }
+    if (ok !== true) throw new Error("La base de datos no confirmó el voto");
 
     return res.json({ success: true, message: "¡Voto registrado con éxito!" });
   } catch (err) {
     console.error("[POST /api/electoral/votar]", err);
     return res.status(500).json({ error: "Error interno al procesar el voto." });
+  }
+});
+
+/**
+ * GET /api/electoral/resultados
+ * Últimos procesos finalizados con su resultado oficial.
+ */
+app.get("/api/electoral/resultados", async (_req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from("electa_procesos_electorales")
+      .select("id, titulo, descripcion, tipo, estado, region_id, fecha_inicio, fecha_fin, resultado")
+      .eq("guild_id", GUILD_ID)
+      .eq("estado", "finalizado")
+      .order("fecha_inicio", { ascending: false })
+      .limit(20);
+    if (error) throw error;
+    return res.json(data || []);
+  } catch (err) {
+    console.error("[GET /api/electoral/resultados]", err);
+    return res.status(500).json({ error: "Error al obtener los resultados." });
   }
 });
 
@@ -1221,7 +1318,8 @@ app.get("/api/electoral/procesos-abiertos", async (req, res) => {
   try {
     const { data: procesos, error } = await supabase
       .from("electa_procesos_electorales")
-      .select("*")
+      .select("id, titulo, descripcion, tipo, estado, region_id, fecha_inicio, fecha_fin")
+      .eq("guild_id", GUILD_ID)
       .eq("estado", "abierto")
       .order("fecha_inicio", { ascending: false });
 
@@ -1258,7 +1356,7 @@ app.get("/api/electoral/comprobar-voto", requireAuth, async (req, res) => {
     return res.json({ haVotado: !!voto });
   } catch (err) {
     console.error("[GET /api/electoral/comprobar-voto]", err);
-    return res.json({ haVotado: false });
+    return res.status(500).json({ error: "No se pudo comprobar tu participación." });
   }
 });
 
@@ -1269,15 +1367,60 @@ app.get("/api/electoral/comprobar-voto", requireAuth, async (req, res) => {
 app.get("/api/electoral/candidaturas", async (req, res) => {
   try {
     const { proceso_id } = req.query;
-    if (!proceso_id) return res.json([]);
+    if (typeof proceso_id !== "string" || !UUID_RE.test(proceso_id)) return res.json([]);
+
+    const { data: proceso, error: pErr } = await supabase
+      .from("electa_procesos_electorales")
+      .select("estado, guild_id")
+      .eq("id", proceso_id)
+      .maybeSingle();
+    if (pErr) throw pErr;
+    if (!proceso || String(proceso.guild_id) !== String(GUILD_ID)) return res.json([]);
+    // Igual que el bot: ningún recuento parcial hasta que la urna se cierre.
+    const publicarVotos = proceso.estado === "finalizado";
 
     const { data: candidaturas, error } = await supabase
       .from("electa_candidaturas")
-      .select("*")
+      .select("id, proceso_id, partido_id, siglas, candidato_user_id, vicepresidente_user_id, region_id, lema, candidatos, votos_totales, validado")
       .eq("proceso_id", proceso_id);
 
     if (error) throw error;
-    return res.json(candidaturas || []);
+    const lista = (candidaturas || [])
+      .filter(c => c.validado !== false)
+      .map(c => ({ ...c, votos_totales: publicarVotos ? (c.votos_totales || 0) : 0 }));
+    if (lista.length === 0) return res.json([]);
+
+    // Datos visuales: partido (nombre, color, logo) y candidatos (nombre, avatar).
+    const partidoIds = [...new Set(lista.map(c => c.partido_id).filter(Boolean))];
+    const userIds = [...new Set(lista.flatMap(c => [c.candidato_user_id, c.vicepresidente_user_id]).filter(Boolean).map(String))];
+
+    const [partidosRes, usuariosRes] = await Promise.all([
+      partidoIds.length
+        ? supabase.from("electa_partidos").select("id, nombre, color_hex, logo_url").in("id", partidoIds)
+        : Promise.resolve({ data: [] }),
+      userIds.length
+        ? supabase.from("usuarios").select("discord_id, username, avatar_url").in("discord_id", userIds)
+        : Promise.resolve({ data: [] }),
+    ]);
+    if (partidosRes.error) console.warn("[candidaturas] partidos:", partidosRes.error.message);
+    if (usuariosRes.error) console.warn("[candidaturas] usuarios:", usuariosRes.error.message);
+
+    const partidos = new Map((partidosRes.data || []).map(p => [String(p.id), p]));
+    const usuarios = new Map((usuariosRes.data || []).map(u => [String(u.discord_id), u]));
+    const persona = (id) => {
+      const u = id ? usuarios.get(String(id)) : null;
+      return u ? { username: u.username, avatar_url: u.avatar_url } : null;
+    };
+
+    return res.json(lista.map(c => {
+      const p = partidos.get(String(c.partido_id));
+      return {
+        ...c,
+        partido: p ? { nombre: p.nombre, color_hex: p.color_hex, logo_url: p.logo_url } : null,
+        candidato: persona(c.candidato_user_id),
+        vicepresidente: persona(c.vicepresidente_user_id),
+      };
+    }));
   } catch (err) {
     console.error("[GET /api/electoral/candidaturas]", err);
     return res.status(500).json({ error: "Error al obtener candidaturas." });
