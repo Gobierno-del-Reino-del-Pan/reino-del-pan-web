@@ -36,6 +36,12 @@ const FALLBACK_COLORS = [
 ];
 
 
+// El bot guarda el color sin "#" (p. ej. "32FF00"); se normaliza para CSS.
+function colorPartido(hex: string | undefined): string | undefined {
+  const limpio = (hex || "").trim().replace(/^#/, "");
+  return /^[0-9a-fA-F]{6}$/.test(limpio) ? `#${limpio}` : undefined;
+}
+
 function hexToTailwindGradient(hex: string | undefined, idx: number) {
   if (hex) return null;
   return FALLBACK_COLORS[idx % FALLBACK_COLORS.length];
@@ -277,8 +283,9 @@ export default function PoliticsPage() {
                   {parties.map((party, idx) => {
                     const miembros = Array.isArray(party.miembros) ? party.miembros : [];
                     const tailwindGradient = hexToTailwindGradient(party.color_hex, idx);
-                    const gradientStyle = party.color_hex
-                      ? { background: `linear-gradient(135deg, ${party.color_hex}22, ${party.color_hex}05)` }
+                    const color = colorPartido(party.color_hex);
+                    const gradientStyle = color
+                      ? { background: `linear-gradient(135deg, ${color}22, ${color}05)` }
                       : {};
 
                     return (
@@ -301,6 +308,7 @@ export default function PoliticsPage() {
                                 <img
                                   src={party.logo_url}
                                   alt={`Logo ${party.siglas}`}
+                                  style={{ backgroundColor: color }}
                                   className="w-12 h-12 rounded-xl object-cover border border-border/50 bg-background/50 shadow-sm"
                                 />
                               ) : (
@@ -389,6 +397,7 @@ export default function PoliticsPage() {
                           <img
                             src={party.logo_url}
                             alt={`Logo ${party.siglas}`}
+                            style={{ backgroundColor: colorPartido(party.color_hex) }}
                             className="w-14 h-14 rounded-xl object-cover border border-border bg-background shadow-inner"
                           />
                         ) : (
