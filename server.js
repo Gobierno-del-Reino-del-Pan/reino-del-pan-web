@@ -1109,14 +1109,25 @@ app.get("/api/electoral/procesos/:id", async (req, res) => {
 // Solo vota quien tiene el rol de DPI verificado y exactamente un rol regional,
 // comprobado en vivo contra Discord. La urna la valida electa_emitir_voto_seguro.
 const ELECTA_ROLE_DPI = process.env.ELECTORAL_ROLE_DPI || "1559527104339517460";
-const ELECTA_REGION_ROLES = {
-  BAGUETTE: "1505999177728004256",
-  PIMBO: "1505999483346096178",
-  PRETZEL: "1505999600920559866",
-  CROISSANT: "1505999687713427476",
-  SINGLUTEN: "1505999895486533722",
-  PANPLANO: "1505999993335451720",
-};
+// Roles regionales del servidor 1559527103420965016 (ver data/roles.json).
+// Se pueden sustituir con ELECTORAL_REGION_ROLES_JSON='{"BAGUETTE":"…",…}'.
+const ELECTA_REGION_ROLES = (() => {
+  const base = {
+    BAGUETTE: "1559527104339517466",
+    PIMBO: "1559527104339517465",
+    PRETZEL: "1559527104339517464",
+    CROISSANT: "1559527104339517463",
+    SINGLUTEN: "1559527104339517462",
+    PANPLANO: "1559527104339517461",
+  };
+  try {
+    const extra = JSON.parse(process.env.ELECTORAL_REGION_ROLES_JSON || "null");
+    if (extra && Object.keys(base).every(k => /^\d{15,22}$/.test(String(extra[k] ?? "")))) {
+      return Object.fromEntries(Object.keys(base).map(k => [k, String(extra[k])]));
+    }
+  } catch { /* JSON inválido: se usan los roles por defecto */ }
+  return base;
+})();
 const ELECTA_BOT_TOKEN = (process.env.DISCORD_TOKEN || process.env.DISCORD_BOT_TOKEN || "").trim();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
