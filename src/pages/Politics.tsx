@@ -309,7 +309,7 @@ export default function PoliticsPage() {
                                   src={party.logo_url}
                                   alt={`Logo ${party.siglas}`}
                                   style={{ backgroundColor: color }}
-                                  className="w-12 h-12 rounded-xl object-cover border border-border/50 bg-background/50 shadow-sm"
+                                  className="w-12 h-12 rounded-xl object-contain p-1 flex-shrink-0 border border-border/50 bg-background/50 shadow-sm"
                                 />
                               ) : (
                                 <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center font-mono text-xs font-bold border border-border text-foreground/40 flex-shrink-0 select-none">
@@ -398,7 +398,7 @@ export default function PoliticsPage() {
                             src={party.logo_url}
                             alt={`Logo ${party.siglas}`}
                             style={{ backgroundColor: colorPartido(party.color_hex) }}
-                            className="w-14 h-14 rounded-xl object-cover border border-border bg-background shadow-inner"
+                            className="w-14 h-14 rounded-xl object-contain p-1.5 border border-border bg-background shadow-inner"
                           />
                         ) : (
                           <div className="w-14 h-14 rounded-xl bg-muted flex items-center justify-center font-mono text-xs font-bold border border-border text-foreground/40 select-none">
