@@ -9,6 +9,7 @@ import ws from "ws";
 import cookieParser from "cookie-parser";
 import jwt from "jsonwebtoken";
 import { readFileSync } from "node:fs";
+import crypto from "node:crypto";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -295,6 +296,150 @@ app.get("/auth/logout", (req, res) => {
     sameSite: "lax",
   });
   res.redirect("/");
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ACCESO AL SERVIDOR (enlace para TikTok y otras redes)
+// La persona inicia sesión con Discord en /acceso y el bot la añade al servidor
+// con el rol VISA EMERALD. No hay código que se pueda filtrar ni reutilizar.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const ROLE_VISA_EMERALD = process.env.ROLE_VISA_EMERALD || "1579239528630329586";
+// Debe ser el token del bot de la MISMA aplicación que DISCORD_CLIENT_ID.
+const ACCESO_BOT_TOKEN = (process.env.ACCESO_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN || DISCORD_TOKEN || "").trim();
+const ACCESO_REDIRECT_URI = `${PUBLIC_URL}/auth/discord/acceso/callback`;
+const ACCESO_STATE_COOKIE = "acceso_state";
+const ACCESO_ORIGEN_RE = /^[a-z0-9_-]{1,32}$/;
+
+function accesoRedirect(res, estado) {
+  res.redirect(`/acceso?estado=${encodeURIComponent(estado)}`);
+}
+
+async function registrarAcceso(fila) {
+  const { error } = await supabase.from("accesos_servidor").insert(fila);
+  if (error) console.error("[acceso] No se pudo registrar el acceso:", error.message);
+}
+
+app.get("/auth/discord/acceso", (req, res) => {
+  if (!DISCORD_CLIENT_ID || !GUILD_ID || !ACCESO_BOT_TOKEN) {
+    console.error("[acceso] Falta DISCORD_CLIENT_ID, GUILD_ID o el token del bot.");
+    return accesoRedirect(res, "no_disponible");
+  }
+
+  const origenRaw = String(req.query.ref ?? "").toLowerCase();
+  const origen = ACCESO_ORIGEN_RE.test(origenRaw) ? origenRaw : "web";
+  const nonce = crypto.randomUUID();
+
+  res.cookie(ACCESO_STATE_COOKIE, JSON.stringify({ nonce, origen }), {
+    httpOnly: true,
+    secure: IS_PROD,
+    sameSite: "lax",
+    maxAge: 10 * 60 * 1000,
+  });
+
+  const params = new URLSearchParams({
+    client_id: DISCORD_CLIENT_ID,
+    redirect_uri: ACCESO_REDIRECT_URI,
+    response_type: "code",
+    scope: "identify guilds.join",
+    state: nonce,
+    prompt: "consent",
+  });
+  res.redirect(`https://discord.com/oauth2/authorize?${params}`);
+});
+
+app.get("/auth/discord/acceso/callback", async (req, res) => {
+  let estadoGuardado = null;
+  try {
+    estadoGuardado = JSON.parse(req.cookies?.[ACCESO_STATE_COOKIE] ?? "null");
+  } catch { /* cookie corrupta */ }
+  res.clearCookie(ACCESO_STATE_COOKIE, { httpOnly: true, secure: IS_PROD, sameSite: "lax" });
+
+  if (req.query.error === "access_denied") return accesoRedirect(res, "cancelado");
+
+  const { code, state } = req.query;
+  if (!code || !state || !estadoGuardado?.nonce || state !== estadoGuardado.nonce) {
+    return accesoRedirect(res, "caducado");
+  }
+  const origen = ACCESO_ORIGEN_RE.test(estadoGuardado.origen ?? "") ? estadoGuardado.origen : "web";
+
+  let profile = null;
+  try {
+    const tokenRes = await fetch(`${DISCORD_API}/oauth2/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: DISCORD_CLIENT_ID,
+        client_secret: DISCORD_CLIENT_SECRET,
+        grant_type: "authorization_code",
+        code: String(code),
+        redirect_uri: ACCESO_REDIRECT_URI,
+      }),
+    });
+    const tokenData = await tokenRes.json();
+    if (!tokenData.access_token) throw new Error(`Sin access_token (${tokenRes.status})`);
+    if (!String(tokenData.scope ?? "").split(" ").includes("guilds.join")) {
+      return accesoRedirect(res, "sin_permiso");
+    }
+
+    const profileRes = await fetch(`${DISCORD_API}/users/@me`, {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` },
+    });
+    profile = await profileRes.json();
+    if (!profile?.id) throw new Error("No se pudo obtener el perfil");
+
+    // 201: añadido con el rol · 204: ya era miembro (Discord ignora los roles).
+    const joinRes = await fetch(`${DISCORD_API}/guilds/${GUILD_ID}/members/${profile.id}`, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bot ${ACCESO_BOT_TOKEN}`,
+        "Content-Type": "application/json",
+        "X-Audit-Log-Reason": encodeURIComponent(`Acceso web (${origen}) con VISA EMERALD`),
+      },
+      body: JSON.stringify({ access_token: tokenData.access_token, roles: [ROLE_VISA_EMERALD] }),
+    });
+
+    let resultado;
+    let detalle = null;
+    if (joinRes.status === 201) {
+      resultado = "unido";
+    } else if (joinRes.status === 204) {
+      resultado = "ya_miembro";
+    } else {
+      const errBody = await joinRes.json().catch(() => ({}));
+      detalle = `${joinRes.status} ${errBody.code ?? ""} ${errBody.message ?? ""}`.trim();
+      // 40007: baneado · 30001: ya está en el máximo de servidores.
+      resultado = errBody.code === 40007 ? "baneado" : errBody.code === 30001 ? "limite_servidores" : "error";
+      console.error("[acceso] Discord rechazó la entrada:", detalle);
+    }
+
+    await registrarAcceso({
+      discord_id: profile.id,
+      username: profile.username ?? null,
+      origen,
+      resultado,
+      detalle,
+    });
+
+    return accesoRedirect(res, resultado);
+  } catch (err) {
+    console.error("[/auth/discord/acceso/callback]", err);
+    if (profile?.id) {
+      await registrarAcceso({
+        discord_id: profile.id,
+        username: profile.username ?? null,
+        origen,
+        resultado: "error",
+        detalle: String(err?.message ?? err).slice(0, 300),
+      });
+    }
+    return accesoRedirect(res, "error");
+  }
+});
+
+// Datos públicos para la página /acceso.
+app.get("/api/acceso/info", (_req, res) => {
+  res.json({ guildId: GUILD_ID ?? null, disponible: Boolean(DISCORD_CLIENT_ID && GUILD_ID && ACCESO_BOT_TOKEN) });
 });
 
 // ── GET /api/me ──
