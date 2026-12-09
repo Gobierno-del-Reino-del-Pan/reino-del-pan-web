@@ -37,6 +37,7 @@ import Alertas from "./pages/Alerta.tsx"
 import FuerzaTech from "./pages/Otros/FuerzaTech.tsx";
 import Pandora from "./pages/Otros/Pandora.tsx";
 import ePAN from "./pages/PDRN/ePAN.tsx";
+import Acceso from "./pages/Acceso";
 
 
 
@@ -78,6 +79,7 @@ function App() {
           <Route path="/dpi/create" component={CreateDPI} />
           <Route path="/dpi/restore" component={RestoreDPI} />
           <Route path="/carpeta" component={Carpeta} />
+          <Route path="/acceso" component={Acceso} />
           <Route path="/privacy" component={Privacy} />
           <Route path="/terms" component={Terms} />
           <Route path="/404" component={NotFound} />
