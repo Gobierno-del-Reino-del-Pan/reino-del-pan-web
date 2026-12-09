@@ -17,12 +17,12 @@ type Estado =
 
 const MENSAJES: Record<Estado, { titulo: string; texto: string; tono: "ok" | "info" | "error" }> = {
   unido: {
-    titulo: "¡Bienvenido al Reino del Pan!",
+    titulo: "¡Bienvenido al Estado Paniense!",
     texto: "Ya estás dentro del servidor con tu VISA EMERALD. Abre Discord para empezar.",
     tono: "ok",
   },
   ya_miembro: {
-    titulo: "Ya formas parte del Reino",
+    titulo: "Ya formas parte del Estado Paniense",
     texto: "Tu cuenta de Discord ya estaba en el servidor, así que no hacía falta nada más.",
     tono: "info",
   },
@@ -106,7 +106,7 @@ export default function Acceso() {
           </span>
 
           <h1 className="mt-6 text-4xl sm:text-5xl font-black tracking-tight">
-            Entra al <span className="text-emerald-300">Reino del Pan</span>
+            Entra al <span className="text-emerald-300">Estado Paniense</span>
           </h1>
 
           <p className="mt-4 text-white/60">
@@ -140,7 +140,7 @@ export default function Acceso() {
 
             <ol className="mt-6 space-y-2 text-left text-sm text-white/50">
               <li>1. Pulsa el botón e inicia sesión en Discord.</li>
-              <li>2. Acepta que el Reino te añada al servidor.</li>
+              <li>2. Acepta que el Estado Paniense te añada al servidor.</li>
               <li>3. Listo: entras con el rol VISA EMERALD.</li>
             </ol>
           </div>
