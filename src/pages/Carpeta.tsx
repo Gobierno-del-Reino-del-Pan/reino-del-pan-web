@@ -222,7 +222,9 @@ export default function Carpeta() {
 
   useEffect(() => {
     let alive = true;
-    api<{ user: Citizen; }>("/api/me").then(async data => {
+    // La sesión guarda el DPI del momento del login: se refresca primero para que
+    // quien se verificó después no vea «sin DPI» hasta volver a iniciar sesión.
+    api("/api/me/refresh").catch(() => null).then(() => api<{ user: Citizen; }>("/api/me")).then(async data => {
       if (!alive) return;
       if (!data?.user?.id) throw new Error("No se ha encontrado tu sesión.");
       setCitizen(data.user);
