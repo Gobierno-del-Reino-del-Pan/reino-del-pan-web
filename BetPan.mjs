@@ -15,6 +15,12 @@ import { randomInt, timingSafeEqual } from 'node:crypto';
 const pick=a=>a[randomInt(a.length)];
 export const games=['roulette','slots','coin','dice','bingo','krule'];
 const reds=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+// Premios calculados para devolver menos de lo apostado a la larga (ver sql/005):
+// tragaperras 94,4 %, Krule 94,4 %, bingo rápido 96,4 %, ruleta 97,3 %.
+// Antes la tragaperras devolvía un 154 % y Krule un 114 %: creaban Panedas sin fin.
+export const slotsMultiplier=r=>r.every(x=>x==='7️⃣')?40:r.every(x=>x===r[0])?12:new Set(r).size===2?0.5:0;
+export const kruleMultiplier=d=>{const n=new Set(d).size;return n===1?12:n===2?1.2:d.reduce((a,b)=>a+b,0)>=14?2:0;};
+const BINGO_SOLO={2:1,3:2,4:6,5:25};
 function shuffled(items){const a=[...items];for(let i=a.length-1;i>0;i--){const j=randomInt(i+1);[a[j],a[i]]=[a[i],a[j]];}return a;}
 export function play(game,wager,choice){
  if(!games.includes(game))throw new Error('Juego no disponible');
@@ -33,18 +39,18 @@ export function play(game,wager,choice){
   return {payout:win?wager*(c.startsWith('n:')?36:2):0,result:{choice:c,roll,colour}};
  }
  if(game==='slots'){
-  const items=['🍒','🍋','🍇','🔔','7️⃣'];const reels=Array.from({length:3},()=>pick(items));const all7=reels.every(x=>x==='7️⃣'), triple=reels.every(x=>x===reels[0]);const pair=new Set(reels).size===2;
-  const multiplier=all7?25:triple?12:pair?2:0;
-  return {payout:wager*multiplier,result:{reels,multiplier}};
+  const items=['🍒','🍋','🍇','🔔','7️⃣'];const reels=Array.from({length:3},()=>pick(items));
+  const multiplier=slotsMultiplier(reels);
+  return {payout:Math.floor(wager*multiplier),result:{reels,multiplier}};
  }
  if(game==='krule'){
-  const dice=Array.from({length:3},()=>randomInt(1,7));const different=new Set(dice).size;const sum=dice.reduce((a,b)=>a+b,0);const multiplier=different===1?8:different===2?2:sum>=14?1.5:0;
-  return {payout:Math.floor(wager*multiplier),result:{dice,sum,multiplier,rules:'Trío x8 · pareja x2 · suma ≥14 x1,5 · otro x0'}};
+  const dice=Array.from({length:3},()=>randomInt(1,7));const sum=dice.reduce((a,b)=>a+b,0);const multiplier=kruleMultiplier(dice);
+  return {payout:Math.floor(wager*multiplier),result:{dice,sum,multiplier,rules:'Trío ×12 · pareja ×1,2 · suma ≥14 sin repetir ×2 · otro ×0'}};
  }
  if(game==='bingo'){
   const ticket=shuffled(Array.from({length:75},(_,i)=>i+1)).slice(0,5).sort((a,b)=>a-b);
   const drawn=shuffled(Array.from({length:75},(_,i)=>i+1)).slice(0,25).sort((a,b)=>a-b);
-  const matches=ticket.filter(x=>drawn.includes(x));const multiplier=({2:1,3:2,4:8,5:30})[matches.length]??0;
+  const matches=ticket.filter(x=>drawn.includes(x));const multiplier=BINGO_SOLO[matches.length]??0;
   return {payout:wager*multiplier,result:{ticket,drawn,matches,multiplier,variant:'Bingo rápido individual'}};
  }
 }
@@ -242,8 +248,8 @@ export function createRoomResult(game,participants){
    }
    if(game==='coin')mult=p.choice===outcome.landed?2:0;
    if(game==='dice')mult=Number(p.choice)===outcome.landed?6:0;
-   if(game==='slots'){const r=outcome.reels;mult=r.every(x=>x==='7️⃣')?25:r.every(x=>x===r[0])?12:new Set(r).size===2?2:0;}
-   if(game==='krule'){const r=outcome.dice;mult=new Set(r).size===1?8:new Set(r).size===2?2:r.reduce((a,b)=>a+b,0)>=14?1.5:0;}
+   if(game==='slots')mult=slotsMultiplier(outcome.reels);
+   if(game==='krule')mult=kruleMultiplier(outcome.dice);
    awardMap.get(p.id).payout=Math.floor(Number(p.wager)*mult);
   }
  }
@@ -311,6 +317,17 @@ async function socialRoomView(db,roomId,myId){
   outcome:safeOutcome,message:result.message??null,now:new Date().toISOString()};
 }
 
+// El cron de Vercel corre una vez al día: sin esto, marcadores y premios
+// tardaban hasta 24 h. Cada instancia sincroniza como mucho cada 15 min al
+// cargar BetPAN; el reparto SQL es idempotente si dos instancias coinciden.
+const SYNC_EVERY_MS=15*60000;
+let lastSync=0,syncing=null;
+async function syncIfStale(db){
+ if(!process.env.FOOTBALL_DATA_TOKEN||Date.now()-lastSync<SYNC_EVERY_MS)return;
+ if(!syncing){lastSync=Date.now();syncing=syncSports(db).catch(e=>console.error('[BetPan] sync',e?.message??e)).finally(()=>{syncing=null});}
+ // No bloquear la carga más de 6 s: si tarda más, termina en segundo plano.
+ await Promise.race([syncing,new Promise(r=>setTimeout(r,6000))]);
+}
 export function createBetPanRouter({getUserId=defaultUserId,db:providedDb}={}){
  const db=providedDb??createClient(process.env.SUPABASE_URL??'',process.env.SUPABASE_SERVICE_ROLE_KEY??'',{auth:{persistSession:false,autoRefreshToken:false}});
  const router=Router();
@@ -327,6 +344,7 @@ export function createBetPanRouter({getUserId=defaultUserId,db:providedDb}={}){
  router.get('/health',(_req,res)=>res.json({ok:true,moneda:'PANEDAS',dinero_real:false}));
  router.get('/state',guard,wrap(async(req,res)=>{
   const id=req.betpanId;
+  await syncIfStale(db);
   const [wallet,rounds,sports,markets,openBj]=await Promise.all([
    db.from('users_economy').select('cash,bank').eq('id',id).maybeSingle(),
    db.from('betpan_rounds').select('id,game,wager,payout,status,result,wallet_source,created_at').eq('user_id',id).eq('status','settled').order('created_at',{ascending:false}).limit(15),
