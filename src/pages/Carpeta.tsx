@@ -6,10 +6,11 @@ import {
   ArrowLeftRight, BadgeCheck, Check, ChevronLeft, ChevronRight, FolderOpen, UploadCloud,
   Copy, Download, Eye, EyeOff, FileBadge2, Filter, ImagePlus, LockKeyhole,
   LogOut, RefreshCw, Search, ShieldCheck, Star, Users, Wallet,
-  X, Zap, Database, ScrollText, Gem, Award, Palette, ShieldAlert,
+  X, Zap, ScrollText, Gem, Award, Palette, ShieldAlert,
 } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import Pokeball from "../components/icons/Pokeball";
 import TemasPanel from "./carpeta/TemasPanel";
 import AdminPanel from "./carpeta/AdminPanel";
 import { useTemaGlobal } from "../theme/TemaGlobal";
@@ -366,7 +367,7 @@ export default function Carpeta() {
   const tabList: Array<{ key: Tab; label: string; icon: typeof ShieldCheck; }> = [
     { key: "identidad", label: "Mi identidad", icon: BadgeCheck },
     { key: "familia", label: "Registro Civil", icon: Users },
-    { key: "rotomi", label: "Rotomi PC", icon: Database },
+    { key: "rotomi", label: "Rotomi PC", icon: Pokeball },
     { key: "roles", label: "Mis roles", icon: Award },
     { key: "carpetas", label: "Otras carpetas", icon: FolderOpen },
     { key: "temas", label: "Temas", icon: Palette },
@@ -510,7 +511,7 @@ export default function Carpeta() {
 .cp-icon-btn{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:inherit;cursor:pointer;transition:background .18s}
 .cp-icon-btn:hover{background:rgba(255,255,255,.22)}
 .cp-mini-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.cp-mini-money{display:none}
+.cp-page .cp-mini.cp-mini-money{display:none}
 .cp-mini{padding:17px 15px;border-radius:21px;min-width:0;border:1px solid rgba(255,255,255,.93);background:rgba(255,255,255,.52);box-shadow:inset 0 1px rgba(255,255,255,.9)}
 .cp-mini-head{display:flex;align-items:center;gap:7px;color:#85678c;font-size:10px;font-weight:740;letter-spacing:.095em}
 .cp-mini strong{display:block;font-size:clamp(22px,2.3vw,29px);letter-spacing:-.045em;line-height:1.1;font-weight:790;margin-top:10px;overflow-wrap:anywhere}
