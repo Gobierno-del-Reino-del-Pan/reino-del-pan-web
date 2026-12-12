@@ -5,6 +5,7 @@ import { Buffer } from "buffer";
 import App from "./App";
 import "./index.css";
 import "./theme/tema-global.css";
+import "./theme/tema-paginas.css";
 import { MasaAuthProvider } from "../context/MasaAuthContext";
 
 window.Buffer = window.Buffer || Buffer;

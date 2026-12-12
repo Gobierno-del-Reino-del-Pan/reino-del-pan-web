@@ -987,7 +987,7 @@ export default function Home() {
 
 
 
-      <section className="hm-section" style={{ background: "linear-gradient(145deg,#F3E6F0,#F9F4F8)" }} aria-label="Actualidad y proyectos">
+      <section className="hm-section hm-features" style={{ background: "linear-gradient(145deg,#F3E6F0,#F9F4F8)" }} aria-label="Actualidad y proyectos">
         <div className="hm-wrap hm-duo">
           <article className="hm-feature hm-glass"><div><span className="hm-pill"><Banknote size={14} /> Alianza financiera</span><h3>Laboral Panian Bank</h3><p>El Gobierno del Estado Paniense y Laboral Kutxa han alcanzado un acuerdo para crear Laboral Panian Bank, una entidad destinada al ahorro, la inversión y el crecimiento económico paniense.</p></div><div className="hm-feature-bottom"><span className="text-xs font-bold" style={{ color: "#630B57" }}>El futuro de la banca paniense</span><img src="/LK.png" alt="Laboral Kutxa" loading="lazy" /></div></article>
           <article className="hm-feature hm-glass"><div><span className="hm-pill"><Trophy size={14} /> Descubrimiento Pokémon</span><h3>Tercer inicial revelado</h3><p>Cyndaquil es oficialmente el tercer inicial anunciado para el ecosistema paniense. Su naturaleza y sus capacidades abren una nueva etapa de exploración.</p></div><div className="hm-feature-bottom"><Link href="/pkmn" className="text-xs font-bold inline-flex items-center gap-1" style={{ color: "#630B57" }}>Explorar Pokémon Pania <ArrowUpRight size={15} /></Link><img src="/pkmn/cyndaquil.png" alt="Cyndaquil" loading="lazy" /></div></article>
