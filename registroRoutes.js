@@ -15,7 +15,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { notificar } from './push.js';
 import { canonico, fechaLarga, MAX_FIRMAS, montarFirma, montarNotificacionesEmisor, montarPortafirmasAdmin, PRESIDENTE_ID, origenPublico, pdfOficial, TIPOS_NOTIFICACION } from './firmaRoutes.js';
 import { comprobarDocumentos, prepararSubida, urlDescarga, vincularDocumentos, limpiarSubidasHuerfanas, MAX_ARCHIVOS, MAX_BYTES, TIPOS_ADMITIDOS } from './registroDocs.js';
-import { COLORES, crearCanalExpediente, estadoCanal, publicarEnCanal, revisarCanales, rolTramitador, sincronizarCanal } from './registroDiscord.js';
+import { COLORES, CONCLUIDOS, crearCanalExpediente, eliminarCanal, estadoCanal, publicarEnCanal, revisarCanales, rolTramitador, sincronizarCanal } from './registroDiscord.js';
 
 const DISCORD_ID = /^\d{15,22}$/;
 const JUSTIFICANTE_RE = /^REG-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/;
@@ -598,6 +598,24 @@ export function createTramitacionRouter({ supabaseAdmin: db, getViewerId }) {
       const t = await expediente(req);
       const canal = await sincronizarCanal(db, t);
       res.json({ expediente: await detalleExpediente(db, t, { interno: true }), canal });
+    } catch (e) { next(e); }
+  });
+
+  // Borrar el canal de Discord de un expediente ya concluido (resuelto, desestimado o desistido).
+  // La historia sigue en la sede. Se comprueba que el canal ya no existe.
+  router.post('/expedientes/:id/canal/borrar', async (req, res, next) => {
+    try {
+      const t = await expediente(req);
+      comprobarActuar(req, t, { cerrado: true });
+      if (!CONCLUIDOS.includes(t.estado)) throw appError(409, 'Solo se puede borrar el canal de un expediente concluido (resuelto, desestimado o desistido).');
+      if (!t.canal_id) throw appError(409, 'Este expediente ya no tiene canal de Discord.');
+      const r = await eliminarCanal(t.canal_id);
+      if (!r.ok) throw appError(502, `Discord no ha borrado el canal: ${r.error}. Inténtalo de nuevo.`);
+      const cambios = { canal_id: null, canal_cerrado_at: t.canal_cerrado_at || ahora() };
+      const { error } = await db.from('carpeta_tramites').update(cambios).eq('id', t.id);
+      if (error) throw error;
+      await actuacion(db, { tramite_id: t.id, tipo: 'nota_interna', autor_id: req.tramitador.id, autor_tipo: 'tramitador', visible_ciudadano: false, texto: 'Canal de Discord borrado.' });
+      res.json({ expediente: await detalleExpediente(db, { ...t, ...cambios }, { interno: true }), canal: { estado: 'borrado' } });
     } catch (e) { next(e); }
   });
 
