@@ -15,7 +15,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { notificar } from './push.js';
 import { canonico, fechaLarga, MAX_FIRMAS, montarFirma, montarNotificacionesEmisor, montarPortafirmasAdmin, PRESIDENTE_ID, origenPublico, pdfOficial, TIPOS_NOTIFICACION } from './firmaRoutes.js';
 import { comprobarDocumentos, prepararSubida, urlDescarga, vincularDocumentos, limpiarSubidasHuerfanas, MAX_ARCHIVOS, MAX_BYTES, TIPOS_ADMITIDOS } from './registroDocs.js';
-import { borrarCanal, COLORES, crearCanalExpediente, permisoCiudadano, publicarEnCanal, rolTramitador } from './registroDiscord.js';
+import { COLORES, crearCanalExpediente, estadoCanal, publicarEnCanal, revisarCanales, rolTramitador, sincronizarCanal } from './registroDiscord.js';
 
 const DISCORD_ID = /^\d{15,22}$/;
 const JUSTIFICANTE_RE = /^REG-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/;
@@ -182,7 +182,7 @@ async function nombresDe(db, ids) {
   return new Map(filas.map(u => [String(u.discord_id), u]));
 }
 
-const CAMPOS_EXP = 'id,numero,discord_id,procedimiento,asunto,expone,solicita,datos,estado,respuesta,canal_id,asignado_a,asignado_at,derivado_admin,derivado_por,derivado_motivo,derivado_at,justificante_csv,plazo_hasta,ultima_actividad_at,created_at,updated_at';
+const CAMPOS_EXP = 'id,numero,discord_id,procedimiento,asunto,expone,solicita,datos,estado,respuesta,canal_id,asignado_a,asignado_at,derivado_admin,derivado_por,derivado_motivo,derivado_at,justificante_csv,plazo_hasta,ultima_actividad_at,created_at,updated_at,canal_cerrado_at';
 
 /** Expediente completo. `interno` añade notas internas y datos de tramitación. */
 async function detalleExpediente(db, t, { interno }) {
@@ -216,7 +216,7 @@ async function detalleExpediente(db, t, { interno }) {
     }),
   };
   if (interno) Object.assign(salida, {
-    discord_id: t.discord_id, canal_id: t.canal_id,
+    discord_id: t.discord_id, canal_id: t.canal_id, canal_estado: estadoCanal(t),
     ciudadano: { id: t.discord_id, usuario: nombres.get(String(t.discord_id))?.username || null, avatar: nombres.get(String(t.discord_id))?.avatar_url || null, ...(await interesadoDe(db, String(t.discord_id)) || {}) },
     asignado: t.asignado_a ? { id: t.asignado_a, nombre: nombres.get(String(t.asignado_a))?.username || null, desde: t.asignado_at } : null,
     derivacion: t.derivado_admin ? { por: t.derivado_por, nombre: nombres.get(String(t.derivado_por))?.username || null, motivo: t.derivado_motivo, at: t.derivado_at } : null,
@@ -365,8 +365,9 @@ export function createRegistroRouter({ supabaseAdmin: db, getViewerId }) {
         .eq('id', t.id).in('estado', ABIERTOS).select('id'));
       if (!filas?.length) throw appError(409, 'Ese expediente ya está cerrado.');
       await actuacion(db, { tramite_id: t.id, tipo: 'cambio_estado', autor_id: req.citizenId, autor_tipo: 'ciudadano', texto: `Desistimiento del interesado${motivo ? `: ${motivo}` : ''}` });
-      void publicarEnCanal(t.canal_id, { titulo: '↩️ El interesado ha desistido', texto: motivo, color: COLORES.aviso });
-      void permisoCiudadano(t.canal_id, t.discord_id, false);
+      // Se espera a Discord (en Vercel, lo que queda en segundo plano puede no ejecutarse) y se comprueba el cierre.
+      await publicarEnCanal(t.canal_id, { titulo: '↩️ El interesado ha desistido', texto: `${motivo ? `${motivo}\n\n` : ''}El canal queda cerrado.`, color: COLORES.aviso });
+      await sincronizarCanal(db, { ...t, estado: 'cancelado' });
       res.json({ ok: true });
     } catch (e) { next(e); }
   });
@@ -461,6 +462,8 @@ export function createTramitacionRouter({ supabaseAdmin: db, getViewerId }) {
   // Bandeja: abiertos por defecto, con filtros.
   router.get('/bandeja', async (req, res, next) => {
     try {
+      // De paso, reintenta los canales que quedaron pendientes de cerrar, borrar o reabrir.
+      await revisarCanales(db).catch(e => console.error('[registro] revisar canales', e?.message));
       const estado = String(req.query.estado || 'abiertos');
       const vista = String(req.query.vista || 'todos');
       const proc = String(req.query.procedimiento || '');
@@ -578,13 +581,23 @@ export function createTramitacionRouter({ supabaseAdmin: db, getViewerId }) {
       const titulos = { en_revision: reabre ? 'Expediente reabierto' : 'Expediente en tramitación', resuelto: 'Expediente resuelto', rechazado: 'Expediente desestimado', archivado: 'Expediente archivado' };
       await avisar(db, t.discord_id, `${titulos[estado]} · ${t.numero}`, motivo || t.asunto, t.id);
       const color = { resuelto: COLORES.ok, rechazado: COLORES.error, archivado: COLORES.aviso }[estado] || COLORES.info;
-      if (estado === 'archivado') void borrarCanal(t.canal_id).then(() => db.from('carpeta_tramites').update({ canal_id: null }).eq('id', t.id));
-      else {
-        void publicarEnCanal(t.canal_id, { titulo: `📌 ${titulos[estado]}`, texto: motivo, color, enlace: enlaceCiudadano(req, t) });
-        if (['resuelto', 'rechazado'].includes(estado)) void permisoCiudadano(t.canal_id, t.discord_id, false);
-        if (reabre) void permisoCiudadano(t.canal_id, t.discord_id, true);
+      // Canal de Discord: al concluir se cierra (solo lectura), al archivar se borra y al reabrir se vuelve a abrir.
+      // Todo se espera y se comprueba; si Discord falla, queda «pendiente» y se reintenta.
+      if (estado !== 'archivado') {
+        const cierra = ['resuelto', 'rechazado'].includes(estado);
+        await publicarEnCanal(t.canal_id, { titulo: `📌 ${titulos[estado]}`, texto: `${motivo || ''}${cierra ? `${motivo ? '\n\n' : ''}El canal queda cerrado: se puede leer, pero ya no escribir.` : reabre ? `${motivo ? '\n\n' : ''}El canal vuelve a estar abierto.` : ''}`, color, enlace: enlaceCiudadano(req, t) });
       }
-      res.json({ expediente: await detalleExpediente(db, nuevo, { interno: true }) });
+      const canal = await sincronizarCanal(db, nuevo);
+      res.json({ expediente: await detalleExpediente(db, nuevo, { interno: true }), canal });
+    } catch (e) { next(e); }
+  });
+
+  // Comprobar (y reintentar) el estado del canal de Discord del expediente.
+  router.post('/expedientes/:id/canal', async (req, res, next) => {
+    try {
+      const t = await expediente(req);
+      const canal = await sincronizarCanal(db, t);
+      res.json({ expediente: await detalleExpediente(db, t, { interno: true }), canal });
     } catch (e) { next(e); }
   });
 

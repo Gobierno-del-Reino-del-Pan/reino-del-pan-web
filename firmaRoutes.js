@@ -18,7 +18,7 @@ import QRCode from 'qrcode';
 import { LOGO_PNG_BASE64 } from './docs_logo.js';
 import { notificar } from './push.js';
 import { comprobarDocumentos, vincularDocumentos } from './registroDocs.js';
-import { COLORES, permisoCiudadano, publicarEnCanal } from './registroDiscord.js';
+import { COLORES, publicarEnCanal, sincronizarCanal } from './registroDiscord.js';
 
 const DISCORD_ID = /^\d{15,22}$/;
 const CSV_RE = /^NOT-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/;
@@ -502,7 +502,7 @@ async function datosNotificacion(db, body) {
   if (body?.tramite_id != null && body.tramite_id !== '') {
     const id = Number(body.tramite_id);
     if (!Number.isSafeInteger(id)) throw appError(400, 'Expediente no válido.');
-    tramite = ok(await db.from('carpeta_tramites').select('id,numero,discord_id,estado,canal_id,derivado_admin').eq('id', id).limit(1))?.[0];
+    tramite = ok(await db.from('carpeta_tramites').select('id,numero,discord_id,estado,canal_id,canal_cerrado_at,derivado_admin').eq('id', id).limit(1))?.[0];
     if (!tramite) throw appError(404, 'No existe ese expediente.');
   }
   let discordId = String(body?.discord_id || '').trim() || (tramite ? String(tramite.discord_id) : '');
@@ -592,15 +592,16 @@ export async function emitirNotificacion(db, { emisorId, body, origen, puede = (
     await db.from('registro_actuaciones').insert({ tramite_id: n.tramite.id, tipo: n.tipo, autor_id: emisorId, autor_tipo: 'tramitador',
       texto: `${n.titulo}${n.plazoDias ? ` · plazo de ${n.plazoDias} días` : ''}`.slice(0, 8000), visible_ciudadano: true, notificacion_id: fila.id });
     const icono = { notificacion: '📨', requerimiento: '⚠️', resolucion: '⚖️' }[n.tipo];
-    void publicarEnCanal(n.tramite.canal_id, {
+    const cierra = ['resuelto', 'rechazado'].includes(n.estadoTramite);
+    await publicarEnCanal(n.tramite.canal_id, {
       titulo: `${icono} ${TIPOS_NOTIFICACION[n.tipo]} firmad${n.tipo === 'requerimiento' ? 'o' : 'a'} · ${n.titulo}`,
-      texto: n.tipo === 'requerimiento' ? `Hay que subsanar antes del **${fechaLarga(plazo_hasta)}**. Se responde desde la sede con «Aportar documentación».` : 'El documento firmado está en la sede y en la Bandeja de la Carpeta.',
+      texto: n.tipo === 'requerimiento' ? `Hay que subsanar antes del **${fechaLarga(plazo_hasta)}**. Se responde desde la sede con «Aportar documentación».` : `El documento firmado está en la sede y en la Bandeja de la Carpeta.${cierra ? '\n\nEl expediente ha concluido: el canal queda cerrado (se puede leer, pero ya no escribir).' : ''}`,
       color: n.tipo === 'requerimiento' ? COLORES.aviso : n.estadoTramite === 'rechazado' ? COLORES.error : n.tipo === 'resolucion' ? COLORES.ok : COLORES.info,
       campos: [{ name: 'Firmante', value: `${f.nombre} · ${f.cargo}`, inline: true }, { name: 'CSV', value: csv, inline: true },
         ...(docs.length ? [{ name: 'Adjuntos', value: docs.map(d => d.nombre).join('\n') }] : [])],
       enlace: `${origen}/registro?exp=${n.tramite.id}`,
     });
-    if (n.estadoTramite && ['resuelto', 'rechazado'].includes(n.estadoTramite)) void permisoCiudadano(n.tramite.canal_id, n.discordId, false);
+    if (n.estadoTramite) await sincronizarCanal(db, { ...n.tramite, estado: n.estadoTramite });
   }
   const titulos = { notificacion: 'Notificación oficial', requerimiento: 'Requerimiento', resolucion: 'Resolución' };
   await notificar(db, { discordId: n.discordId, tipo: 'oficial', titulo: `${titulos[n.tipo]}: ${n.titulo}`.slice(0, 120),

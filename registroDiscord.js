@@ -22,6 +22,8 @@ const EXTRA_ADMIN_IDS = () => new Set(String(process.env.ADMIN_DISCORD_IDS || ''
 const VER = 1n << 10n, ESCRIBIR = 1n << 11n;
 const PARTICIPAR = String(VER | ESCRIBIR | (1n << 14n) | (1n << 15n) | (1n << 16n));
 const SOLO_LEER = String(VER | (1n << 16n));
+// Al cerrar: nadie escribe (mensajes, hilos ni mensajes en hilos); se puede seguir leyendo.
+const NO_ESCRIBIR = ESCRIBIR | (1n << 35n) | (1n << 36n) | (1n << 38n);
 
 export const COLORES = { info: 0x6a4378, ok: 0x2e8b57, aviso: 0xd98e04, error: 0xc0392b };
 
@@ -132,17 +134,100 @@ export async function publicarEnCanal(canalId, { titulo, texto = '', color = COL
   } catch (e) { console.error('[registro] publicar en canal', e?.message); }
 }
 
-/** El ciudadano deja de poder escribir (expediente cerrado) o vuelve a poder (reabierto). */
-export async function permisoCiudadano(canalId, discordId, escribir) {
-  if (!canalId || !token()) return;
-  try {
-    await discord('PUT', `/channels/${canalId}/permissions/${discordId}`,
-      { type: 1, allow: escribir ? PARTICIPAR : SOLO_LEER, deny: escribir ? '0' : String(ESCRIBIR) });
-  } catch (e) { console.error('[registro] permisos del canal', e?.message); }
+// ── Cierre del canal del expediente (comprobado contra Discord) ─────────────
+const CONCLUIDOS = ['resuelto', 'rechazado', 'cancelado'];
+const ABIERTOS_EXP = ['recibido', 'en_revision', 'requerido'];
+const rolesTramitadores = () => [ROLES.staff, ROLES.funcionario, ROLES.admin];
+const bits = v => { try { return BigInt(v || 0); } catch { return 0n; } };
+
+/** Lee el canal: null si ya no existe. */
+async function leerCanal(canalId) {
+  try { return await discord('GET', `/channels/${canalId}`); }
+  catch (e) { if (e.status === 404) return null; throw e; }
 }
 
-export async function borrarCanal(canalId) {
-  if (!canalId || !token()) return;
-  try { await discord('DELETE', `/channels/${canalId}`); }
-  catch (e) { if (e.status !== 404) console.error('[registro] borrar canal', e?.message); }
+/** Pone los permisos de escritura (true: participar; false: solo leer) y comprueba que han quedado así. */
+async function permisosCanal(canalId, discordId, escribir) {
+  if (!token()) return { ok: false, error: 'falta DISCORD_TOKEN' };
+  try {
+    const actual = await leerCanal(canalId);
+    if (!actual) return { ok: !escribir, inexistente: true, error: escribir ? 'el canal ya no existe' : undefined };
+    const cuerpo = escribir ? { allow: PARTICIPAR, deny: '0' } : { allow: SOLO_LEER, deny: String(NO_ESCRIBIR) };
+    for (const rol of rolesTramitadores()) await discord('PUT', `/channels/${canalId}/permissions/${rol}`, { type: 0, ...cuerpo });
+    // Si el ciudadano ya no está en el servidor, Discord puede rechazar su permiso: entonces no ve el canal.
+    if (discordId) await discord('PUT', `/channels/${canalId}/permissions/${discordId}`, { type: 1, ...cuerpo }).catch(e => { if (![400, 404].includes(e.status)) throw e; });
+    // Comprobación: se vuelve a leer el canal y se mira cada permiso.
+    const canal = await leerCanal(canalId);
+    if (!canal) return { ok: !escribir, inexistente: true };
+    const porId = new Map((canal.permission_overwrites || []).map(o => [String(o.id), o]));
+    const bien = o => (escribir ? (bits(o?.allow) & ESCRIBIR) !== 0n && (bits(o?.deny) & ESCRIBIR) === 0n : (bits(o?.deny) & ESCRIBIR) !== 0n && (bits(o?.allow) & ESCRIBIR) === 0n);
+    const mal = rolesTramitadores().filter(r => !bien(porId.get(r)));
+    const ciudadano = discordId ? porId.get(String(discordId)) : null;
+    if (ciudadano && !bien(ciudadano)) mal.push('ciudadano');
+    return mal.length ? { ok: false, error: `permisos sin aplicar (${mal.join(', ')})` } : { ok: true };
+  } catch (e) { return { ok: false, error: e?.message || 'error de Discord' }; }
+}
+export const cerrarCanal = (canalId, discordId) => permisosCanal(canalId, discordId, false);
+export const abrirCanal = (canalId, discordId) => permisosCanal(canalId, discordId, true);
+
+/** Borra el canal y comprueba que ya no existe. */
+export async function eliminarCanal(canalId) {
+  if (!token()) return { ok: false, error: 'falta DISCORD_TOKEN' };
+  try {
+    await discord('DELETE', `/channels/${canalId}`).catch(e => { if (e.status !== 404) throw e; });
+    return (await leerCanal(canalId)) ? { ok: false, error: 'el canal sigue existiendo' } : { ok: true };
+  } catch (e) { return { ok: false, error: e?.message || 'error de Discord' }; }
+}
+
+/**
+ * Estado del canal según el expediente:
+ * abierto · cerrado (solo lectura) · borrado (archivado) · pendiente (Discord no lo ha aplicado aún) · sin_canal.
+ */
+export function estadoCanal(t) {
+  if (t.estado === 'archivado') return t.canal_id ? 'pendiente' : 'borrado';
+  if (!t.canal_id) return 'sin_canal';
+  if (CONCLUIDOS.includes(t.estado)) return t.canal_cerrado_at ? 'cerrado' : 'pendiente';
+  return t.canal_cerrado_at ? 'pendiente' : 'abierto';
+}
+
+/**
+ * Deja el canal como corresponde al estado del expediente y lo comprueba:
+ * concluido → cerrado; archivado → borrado; reabierto → abierto.
+ * Guarda el resultado en la base de datos. Devuelve { estado, error? }.
+ */
+export async function sincronizarCanal(db, t) {
+  const antes = estadoCanal(t);
+  if (antes !== 'pendiente') return { estado: antes };
+  let r, cambios;
+  if (t.estado === 'archivado') { r = await eliminarCanal(t.canal_id); cambios = { canal_id: null, canal_cerrado_at: null }; }
+  else if (CONCLUIDOS.includes(t.estado)) { r = await cerrarCanal(t.canal_id, t.discord_id); cambios = r.inexistente ? { canal_id: null, canal_cerrado_at: null } : { canal_cerrado_at: new Date().toISOString() }; }
+  else if (ABIERTOS_EXP.includes(t.estado)) { r = await abrirCanal(t.canal_id, t.discord_id); cambios = { canal_cerrado_at: null }; }
+  else return { estado: antes };
+  if (!r.ok) {
+    console.error('[registro] canal', t.numero || t.id, r.error);
+    return { estado: 'pendiente', error: r.error };
+  }
+  const { error } = await db.from('carpeta_tramites').update(cambios).eq('id', t.id);
+  if (error) return { estado: 'pendiente', error: error.message };
+  Object.assign(t, cambios);
+  return { estado: estadoCanal(t) };
+}
+
+let ultimaRevision = 0;
+/**
+ * Repasa los expedientes con el canal pendiente (cerrar, borrar o reabrir) y lo reintenta.
+ * Como mucho cada 5 minutos y unos pocos cada vez.
+ */
+export async function revisarCanales(db, { forzar = false } = {}) {
+  if (!token() || (!forzar && Date.now() - ultimaRevision < 5 * 60_000)) return [];
+  ultimaRevision = Date.now();
+  const campos = 'id,numero,discord_id,estado,canal_id,canal_cerrado_at';
+  const consultas = await Promise.all([
+    db.from('carpeta_tramites').select(campos).in('estado', CONCLUIDOS).not('canal_id', 'is', null).is('canal_cerrado_at', null).limit(5),
+    db.from('carpeta_tramites').select(campos).eq('estado', 'archivado').not('canal_id', 'is', null).limit(5),
+    db.from('carpeta_tramites').select(campos).in('estado', ABIERTOS_EXP).not('canal_id', 'is', null).not('canal_cerrado_at', 'is', null).limit(5),
+  ]);
+  const hechos = [];
+  for (const { data } of consultas) for (const t of data || []) hechos.push({ numero: t.numero, ...(await sincronizarCanal(db, t)) });
+  return hechos;
 }
