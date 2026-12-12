@@ -219,6 +219,8 @@ node server.js
 | `SUPABASE_SERVICE_KEY` | Service role key de Supabase |
 | `PUBLIC_URL` | URL pública del servidor (para los QR) |
 | `PORT` | Puerto del servidor (por defecto `3000`) |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Claves para las notificaciones push de la PWA (`npx web-push generate-vapid-keys`) |
+| `FIRMA_SECRETO` | Secreto del servidor con el que se cifran las claves de firma de los administradores (si falta, se usa `JWT_SECRET`). **No lo cambies después**: las firmas existentes dejarían de poder usarse. |
 
 ---
 

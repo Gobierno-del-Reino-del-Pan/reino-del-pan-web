@@ -6,6 +6,7 @@ import {
   ArrowDownLeft, ArrowUpRight, BadgeCheck, Bell, BellOff, Briefcase, CalendarClock, CircleCheck, CircleX, Clock,
   Download, ExternalLink, FileText, Flag, History, Inbox, Landmark, Medal, Plus, Printer, QrCode, RefreshCw,
   Scale, Send, Share, ShieldCheck, Smartphone, SquarePlus, Trash2, Vote, X,
+  FileSignature,
 } from "lucide-react";
 import { Panel, api, fmtDate, fmtNum } from "./ui";
 import { activarPush, desactivarPush, estadoPush, useInstalacion, type EstadoPush } from "../../pwa";
@@ -18,7 +19,8 @@ export type Resumen = {
   noLeidas: number; tramitesAbiertos: number; push: boolean;
 };
 type Notificacion = { id: number; tipo: string; titulo: string; cuerpo: string; enlace: string | null; general: boolean; fecha: string; leida: boolean; };
-type Tramite = { numero: string; tipo: string; asunto: string; detalle: string; datos: Record<string, string>; estado: string; respuesta: string | null; created_at: string; updated_at: string; };
+type Tramite = { numero: string; tipo: string; asunto: string; detalle: string; datos: Record<string, string>; estado: string; respuesta: string | null; created_at: string; updated_at: string; notificaciones?: { csv: string; titulo: string; emitida_at: string }[]; };
+type NotiOficial = { csv: string; expediente: string | null; titulo: string; emitida_at: string; abierta_at: string | null; firmante: { nombre: string; cargo: string } | null; };
 type Movimiento = { fecha: string; importe: number; concepto: string; origen: string; };
 type Sancion = { numero: number; tipo: string; nombre: string; motivo: string | null; fecha: string; };
 type CertEmitido = { codigo: string; tipo: string; resultado: string; emitido: string; caduca: string; };
@@ -165,6 +167,7 @@ export function Bandeja({ resumen, onCambio, irA }: { resumen: Resumen | null; o
         </div>)}
       </div> : <Vacio icono={<CircleCheck size={28} />}>Estás al día. No tienes votaciones, caducidades ni trámites pendientes.</Vacio>}
     </Panel>
+    <NotificacionesOficiales />
     <Panel title="Avisos" eyebrow="Notificaciones del Estado" action={lista.some(n => !n.leida) ? <button className="cp-btn cp-btn-light" onClick={() => void leer()}>Marcar todo como leído</button> : <Bell size={26} />}>
       {error && <p className="cp-notice cp-danger">{error}</p>}
       {cargando && !datos ? <p className="cp-sub">Cargando avisos…</p> : lista.length ? <div className="cpe-lista">
@@ -186,6 +189,30 @@ export function Bandeja({ resumen, onCambio, irA }: { resumen: Resumen | null; o
       <TarjetaApp servidorPush={resumen?.push ?? false} />
     </Panel>
   </>;
+}
+
+// ── Notificaciones oficiales firmadas ──────────────────────────────────────
+function NotificacionesOficiales() {
+  const { datos, recargar } = useCarga<{ notificaciones: NotiOficial[] }>("/api/citizen/notificaciones-oficiales");
+  const lista = datos?.notificaciones || [];
+  if (!lista.length) return null;
+  return <Panel title="Notificaciones oficiales" eyebrow="Documentos firmados por la Administración" action={<FileSignature size={26} />}>
+    <div className="cpe-lista">
+      {lista.map(n => <div key={n.csv} className="cpe-item" data-urgente={!n.abierta_at || undefined}>
+        <span className="cpe-item-icono"><FileSignature size={19} /></span>
+        <div className="cpe-item-texto">
+          <strong>{!n.abierta_at && <span className="cpe-punto" aria-label="Sin abrir" />}{n.titulo}</strong>
+          <small>{n.firmante ? `Firmada por ${n.firmante.nombre} · ${n.firmante.cargo}` : "Firmada electrónicamente"}{n.expediente ? ` · ${n.expediente}` : ""}</small>
+          <small>{fmtHora(n.emitida_at)} · CSV {n.csv}{n.abierta_at ? ` · Abierta el ${fmtHora(n.abierta_at)}` : " · Sin abrir"}</small>
+        </div>
+        <div className="cpe-item-accion">
+          <a className="cp-btn" href={`/api/citizen/notificaciones-oficiales/${n.csv}/pdf`} target="_blank" rel="noreferrer" onClick={() => window.setTimeout(recargar, 1500)}>Abrir PDF</a>
+          <a className="cp-icon-btn cpe-icono-btn" href={`/verificar/${n.csv}`} target="_blank" rel="noreferrer" aria-label="Verificar firma" title="Verificar firma"><ShieldCheck size={16} /></a>
+        </div>
+      </div>)}
+    </div>
+    <p className="cp-sub" style={{ marginTop: 12 }}>Al abrir una notificación por primera vez queda registrada la fecha de lectura (acuse de recibo). Cualquiera puede comprobar su firma con el código CSV.</p>
+  </Panel>;
 }
 
 // ── Trámites ────────────────────────────────────────────────────────────────
@@ -289,6 +316,8 @@ export function Tramites({ onCambio, regiones }: { onCambio: () => void; regione
           {t.detalle && <p className="cpe-detalle">{t.detalle}</p>}
           {Object.keys(t.datos || {}).length > 0 && <p className="cp-sub">{Object.entries(t.datos).map(([k, v]) => `${k.replace("_", " ")}: ${v}`).join(" · ")}</p>}
           {t.respuesta && <div className="cp-notice"><b>Respuesta de la Administración:</b> {t.respuesta}</div>}
+          {!!t.notificaciones?.length && <div className="cpe-lista" style={{ marginTop: 8 }}>{t.notificaciones.map(n => <a key={n.csv} className="cp-certificate cpe-noti-link" href={`/api/citizen/notificaciones-oficiales/${n.csv}/pdf`} target="_blank" rel="noreferrer">
+            <span style={{ display: "flex", gap: 10, alignItems: "center" }}><FileSignature size={19} /><span><strong>{n.titulo}</strong><small>Notificación firmada · {n.csv} · {fmtCorta(n.emitida_at)}</small></span></span><span className="cp-btn cp-btn-light">Abrir PDF</span></a>)}</div>}
           {t.estado === "recibido" && <button className="cp-btn cp-btn-light" style={{ marginTop: 10 }} onClick={() => void cancelar(t.numero)}><X size={14} /> Cancelar trámite</button>}
         </details>)}
       </div> : !abierto && <Vacio icono={<FileText size={28} />}>No has presentado ningún trámite. Pulsa «Nuevo trámite» para empezar.</Vacio>}
@@ -459,6 +488,8 @@ function CertificadoPapel({ cert, onCerrar }: { cert: Certificado; onCerrar: () 
 export const CSS_ESTADO = `
 .cpe-resumen{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .cpe-pastilla{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:8px 13px;font-size:12px;font-weight:700;border:1px solid rgba(123,90,138,.18);background:rgba(255,255,255,.62);color:#5e4669;cursor:pointer;line-height:1.2;transition:background .15s}
+.cpe-noti-link{text-decoration:none;color:inherit}
+.cpe-noti-link small{display:block;font-size:12px;color:var(--cp-muted)}
 .cpe-pastilla:hover{background:rgba(255,255,255,.9)}
 .cpe-pastilla[data-alerta=true]{background:#64406f;border-color:#64406f;color:#fff}
 .cpe-cargando{cursor:default;opacity:.7}

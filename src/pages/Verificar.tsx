@@ -1,7 +1,7 @@
 // Página pública: comprueba un certificado de la Carpeta por su código (QR del papel).
 import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
-import { CircleCheck, CircleX, ShieldCheck } from "lucide-react";
+import { CircleCheck, CircleX, FileSearch, KeyRound, ShieldCheck } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 
@@ -9,22 +9,78 @@ type Cert = {
   tipo: string; nombre: string; dpi: string | null; region: string | null; resultado: string;
   anotaciones: number; periodo_meses: number; emitido: string; caduca: string; vigente: boolean;
 };
+type Noti = {
+  tipo: "notificacion"; csv: string; expediente: string | null; titulo: string;
+  destinatario: { nombre: string; dpi: string | null }; emitida: string; notificada: string | null;
+  firmante: { nombre: string; cargo: string; huella: string; creada: string; revocada: string | null } | null;
+  firma_valida: boolean; pdf_sha256: string;
+  comprobacion: { algoritmo: string; clave_publica_spki_b64: string; contenido_firmado: string; firma_b64: string } | null;
+};
+const b64 = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join("");
+const fechaHora = (s: string) => new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeStyle: "short" }).format(new Date(s));
+
+/** Comprueba la firma Ed25519 en el propio navegador (sin fiarse del servidor). */
+async function firmaEnNavegador(c: NonNullable<Noti["comprobacion"]>): Promise<boolean | null> {
+  try {
+    const clave = await crypto.subtle.importKey("spki", b64(c.clave_publica_spki_b64), { name: "Ed25519" }, false, ["verify"]);
+    return await crypto.subtle.verify({ name: "Ed25519" }, clave, b64(c.firma_b64), new TextEncoder().encode(c.contenido_firmado));
+  } catch { return null; }
+}
+
+function ResultadoNotificacion({ n }: { n: Noti }) {
+  const [local, setLocal] = useState<boolean | null | undefined>(undefined);
+  const [archivo, setArchivo] = useState<{ nombre: string; igual: boolean } | null>(null);
+  useEffect(() => { if (n.comprobacion) void firmaEnNavegador(n.comprobacion).then(setLocal); else setLocal(null); }, [n]);
+  async function compararPdf(f?: File) {
+    if (!f) return;
+    const h = hex(await crypto.subtle.digest("SHA-256", await f.arrayBuffer()));
+    setArchivo({ nombre: f.name, igual: h === n.pdf_sha256 });
+  }
+  const valida = n.firma_valida && local !== false;
+  return <div className={`vf-res ${valida ? "ok" : "mal"}`} role="status">
+    <div className="vf-res-top">{valida ? <CircleCheck size={22} /> : <CircleX size={22} />}{valida ? "Notificación auténtica con firma válida" : "La firma NO es válida"}</div>
+    <dl className="vf-datos">
+      <dt>Documento</dt><dd>Notificación oficial</dd>
+      <dt>Asunto</dt><dd>{n.titulo}</dd>
+      {n.expediente && <><dt>Expediente</dt><dd>{n.expediente}</dd></>}
+      <dt>Destinatario</dt><dd>{n.destinatario.nombre}{n.destinatario.dpi ? ` · DPI ${n.destinatario.dpi}` : ""}</dd>
+      <dt>Firmada</dt><dd>{fechaHora(n.emitida)}</dd>
+      <dt>Notificada</dt><dd>{n.notificada ? `Abierta por el destinatario el ${fechaHora(n.notificada)}` : "El destinatario aún no la ha abierto"}</dd>
+      {n.firmante && <><dt>Firmante</dt><dd><b>{n.firmante.nombre}</b> · {n.firmante.cargo}</dd>
+        <dt>Huella de la clave</dt><dd><code className="vf-code">{n.firmante.huella.match(/.{1,16}/g)!.join(" ")}</code></dd>
+        <dt>Estado de la clave</dt><dd>{n.firmante.revocada ? `Revocada el ${fechaHora(n.firmante.revocada)}${new Date(n.firmante.revocada) > new Date(n.emitida) ? " (después de firmar: este documento sigue siendo válido)" : ""}` : `Activa desde ${fechaHora(n.firmante.creada)}`}</dd></>}
+      <dt>Comprobado</dt><dd>{n.firma_valida ? "✔ por el servidor" : "✘ por el servidor"} · {local === undefined ? "comprobando en tu navegador…" : local === null ? "tu navegador no permite comprobar Ed25519" : local ? "✔ también en tu navegador" : "✘ en tu navegador"}</dd>
+    </dl>
+    <label className="vf-subir"><FileSearch size={16} /> ¿Tienes el PDF? Compruébalo aquí para ver que no se ha modificado
+      <input type="file" accept="application/pdf" onChange={e => void compararPdf(e.currentTarget.files?.[0])} /></label>
+    {archivo && <p className={`vf-pdf ${archivo.igual ? "ok" : "mal"}`}>{archivo.igual ? `✔ «${archivo.nombre}» es exactamente el documento firmado.` : `✘ «${archivo.nombre}» no coincide con el documento original: puede estar modificado o ser otro archivo.`}</p>}
+    {n.comprobacion && <details className="vf-tecnico"><summary><KeyRound size={14} /> Datos técnicos para comprobarlo por tu cuenta</summary>
+      <p>Algoritmo: {n.comprobacion.algoritmo}. Clave pública (SPKI, base64):</p><code className="vf-code">{n.comprobacion.clave_publica_spki_b64}</code>
+      <p>Firma (base64):</p><code className="vf-code">{n.comprobacion.firma_b64}</code>
+      <p>Contenido firmado (texto exacto, UTF-8):</p><code className="vf-code">{n.comprobacion.contenido_firmado}</code>
+      <p>SHA-256 del PDF: <code className="vf-code">{n.pdf_sha256}</code></p>
+    </details>}
+  </div>;
+}
+
 const fecha = (s: string) => new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "long", year: "numeric" }).format(new Date(s));
 
 export default function Verificar() {
   const params = useParams<{ codigo?: string }>();
   const [codigo, setCodigo] = useState((params.codigo || "").toUpperCase());
   const [cert, setCert] = useState<Cert | null>(null);
+  const [noti, setNoti] = useState<Noti | null>(null);
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
 
   async function comprobar(c: string) {
-    setCargando(true); setError(""); setCert(null);
+    setCargando(true); setError(""); setCert(null); setNoti(null);
     try {
       const r = await fetch(`/api/verificar/${encodeURIComponent(c.trim().toUpperCase())}`);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "No se pudo comprobar.");
-      setCert(j.certificado);
+      if (j.notificacion) setNoti(j.notificacion); else setCert(j.certificado);
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo comprobar."); }
     finally { setCargando(false); }
   }
@@ -45,21 +101,33 @@ export default function Verificar() {
 .vf-res{margin-top:22px;padding:18px;border-radius:20px;display:grid;gap:12px}
 .vf-res.ok{background:#e6f5ea;color:#1d5e34}.vf-res.mal{background:#fdecef;color:#8a2a47}
 .vf-res-top{display:flex;gap:12px;align-items:center;font-weight:800;font-size:17px}
-.vf-datos{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14px;color:#3a2d42}
+.vf-datos{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;font-size:14px;color:#3a2d42;margin:0}
+.vf-datos dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.vf-res{min-width:0;overflow:hidden;grid-template-columns:minmax(0,1fr)}
+@media(max-width:560px){.vf-datos{grid-template-columns:minmax(0,1fr);gap:2px}.vf-datos dt{margin-top:8px;font-size:12px}}
 .vf-datos dt{color:#7a6782}
+.vf-code{display:block;font-family:ui-monospace,Menlo,monospace;font-size:11px;word-break:break-all;background:rgba(255,255,255,.6);padding:6px 8px;border-radius:8px;color:#3a2d42}
+.vf-datos dd .vf-code{display:inline;padding:2px 5px}
+.vf-subir{display:grid;min-width:0;overflow-wrap:anywhere;gap:8px;font-size:13px;font-weight:700;color:#3a2d42;background:rgba(255,255,255,.55);padding:12px;border-radius:14px;cursor:pointer}
+.vf-subir svg{display:inline;vertical-align:-3px;margin-right:4px}
+.vf-subir input{max-width:100%}
+.vf-pdf{font-size:13px;font-weight:700;margin:0}.vf-pdf.ok{color:#1d5e34}.vf-pdf.mal{color:#8a2a47}
+.vf-tecnico{font-size:12px;color:#3a2d42}.vf-tecnico summary{cursor:pointer;font-weight:700;display:flex;gap:6px;align-items:center}
+.vf-tecnico p{margin:10px 0 4px}
 .vf-nota{font-size:12px;color:#8a7b90;margin-top:16px}
 `}</style>
     <Header />
     <main className="vf-main">
       <div className="vf-caja">
         <p className="vf-eyebrow"><ShieldCheck size={14} /> Estado Paniense · Verificación</p>
-        <h1>Comprobar un certificado</h1>
-        <p className="vf-sub">Escribe el código que aparece al pie del certificado o escanea su código QR.</p>
+        <h1>Comprobar un documento</h1>
+        <p className="vf-sub">Escribe el código seguro de verificación (CSV) que aparece al pie del certificado o de la notificación, o escanea su código QR.</p>
         <form className="vf-form" onSubmit={e => { e.preventDefault(); void comprobar(codigo); }}>
-          <input aria-label="Código de verificación" placeholder="XXXX-XXXX-XXXX" value={codigo} maxLength={14} onChange={e => setCodigo(e.target.value)} />
+          <input aria-label="Código de verificación" placeholder="XXXX-XXXX-XXXX o NOT-XXXX-XXXX-XXXX" value={codigo} maxLength={18} onChange={e => setCodigo(e.target.value)} />
           <button disabled={cargando || codigo.trim().length < 14}>{cargando ? "Comprobando…" : "Comprobar"}</button>
         </form>
         {error && <div className="vf-res mal"><div className="vf-res-top"><CircleX size={22} /> {error}</div></div>}
+        {noti && <ResultadoNotificacion n={noti} />}
         {cert && <div className={`vf-res ${valido ? "ok" : "mal"}`} role="status">
           <div className="vf-res-top">{valido ? <CircleCheck size={22} /> : <CircleX size={22} />}{valido ? "Certificado auténtico y vigente" : "Certificado auténtico pero caducado"}</div>
           <dl className="vf-datos">

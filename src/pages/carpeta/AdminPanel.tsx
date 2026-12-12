@@ -1,7 +1,8 @@
 import { Component, useEffect, useMemo, useRef, useState } from "react";
 import type { ErrorInfo, FormEvent, ReactNode } from "react";
-import { ChevronLeft, Download, FileText, History, Megaphone, Play, RefreshCw, Search, ShieldAlert, Terminal, Vote, X } from "lucide-react";
+import { ChevronLeft, Download, FileSignature, FileText, History, Megaphone, Play, RefreshCw, Search, ShieldAlert, Terminal, Vote, X } from "lucide-react";
 import { AvisosAdmin, CSS_ADMIN_CIUDADANIA, TramitesAdmin } from "./AdminCiudadania";
+import { CSS_ADMIN_FIRMA, NotificacionesAdmin } from "./AdminFirma";
 
 type Opcion = { nombre: string; valor: string | number };
 type Param = {
@@ -377,7 +378,7 @@ function Panel() {
   const [activa, setActiva] = useState<Ejecucion | null>(null);
   const [historial, setHistorial] = useState<Ejecucion[]>([]);
   const [abierta, setAbierta] = useState<number | null>(null);
-  const [vista, setVista] = useState<"elecciones" | "tramites" | "avisos" | "comandos">("elecciones");
+  const [vista, setVista] = useState<"elecciones" | "tramites" | "notificaciones" | "avisos" | "comandos">("elecciones");
   const [terminadas, setTerminadas] = useState(0);
   const sondeo = useRef<ReturnType<typeof setTimeout> | null>(null);
   const montado = useRef(true);
@@ -471,11 +472,12 @@ function Panel() {
     <div className="gst-seg" role="tablist" aria-label="Secciones de administración">
       <button type="button" role="tab" aria-selected={vista === "elecciones"} onClick={() => setVista("elecciones")}><Vote size={15} />Elecciones y referéndums</button>
       <button type="button" role="tab" aria-selected={vista === "tramites"} onClick={() => setVista("tramites")}><FileText size={15} />Trámites</button>
+      <button type="button" role="tab" aria-selected={vista === "notificaciones"} onClick={() => setVista("notificaciones")}><FileSignature size={15} />Notificaciones</button>
       <button type="button" role="tab" aria-selected={vista === "avisos"} onClick={() => setVista("avisos")}><Megaphone size={15} />Avisos</button>
       <button type="button" role="tab" aria-selected={vista === "comandos"} onClick={() => setVista("comandos")}><Terminal size={15} />Todos los comandos</button>
     </div>
 
-    {vista === "tramites" ? <TramitesAdmin /> : vista === "avisos" ? <AvisosAdmin /> : vista === "elecciones"
+    {vista === "tramites" ? <TramitesAdmin /> : vista === "notificaciones" ? <NotificacionesAdmin /> : vista === "avisos" ? <AvisosAdmin /> : vista === "elecciones"
       ? <Elecciones bot={estado?.bots.find(b => b.id === "estado") ?? null} cargando={!estado && !errorCarga} lanzar={lanzar} version={terminadas} />
       : sel
       ? <Formulario bot={sel.bot} cmd={sel.cmd} servidor={servidor} onVolver={() => setSel(null)}
@@ -525,7 +527,7 @@ class Protector extends Component<{ children: ReactNode }, { error: Error | null
 }
 
 export default function AdminPanel() {
-  return <><style>{ADMIN_CSS + CSS_ADMIN_CIUDADANIA}</style><Protector><Panel /></Protector></>;
+  return <><style>{ADMIN_CSS + CSS_ADMIN_CIUDADANIA + CSS_ADMIN_FIRMA}</style><Protector><Panel /></Protector></>;
 }
 
 const ADMIN_CSS = `
