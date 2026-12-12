@@ -38,6 +38,7 @@ import FuerzaTech from "./pages/Otros/FuerzaTech.tsx";
 import Pandora from "./pages/Otros/Pandora.tsx";
 import ePAN from "./pages/PDRN/ePAN.tsx";
 import Acceso from "./pages/Acceso";
+import { TemaGlobalProvider } from "./theme/TemaGlobal";
 
 
 
@@ -45,6 +46,7 @@ function App() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Router>
+        <TemaGlobalProvider>
         <Switch>
           <Route path="/" component={Home} />
           <Route path="/about" component={About} />
@@ -88,7 +90,9 @@ function App() {
           <Route path="/Pandora" component={Pandora} />
 
           <Route component={NotFound} />
-        </Switch></Router>
+        </Switch>
+        </TemaGlobalProvider>
+      </Router>
     </div>
   );
 }

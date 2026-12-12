@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
@@ -11,9 +11,9 @@ import {
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import TemasPanel from "./carpeta/TemasPanel";
+import { useTemaGlobal } from "../theme/TemaGlobal";
 import {
-  CSS_TEMAS, ESTADO_INICIAL, TEMA_ORIGINAL, buscarTema, guardarCache, leerCache, variablesTema,
-  type EstadoTemas, type TemaCarpeta,
+  CSS_TEMAS, TEMA_ORIGINAL, variablesTema,
 } from "./carpeta/temas";
 
 // Esta página usa /api/me (existente) y /api/citizen/* (router adjunto).
@@ -189,7 +189,7 @@ export default function Carpeta() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("identidad");
+  const [tab, setTab] = useState<Tab>(() => new URLSearchParams(window.location.search).get("tab") === "temas" ? "temas" : "identidad");
   const [dpiVisible, setDpiVisible] = useState(false);
   const [copied, setCopied] = useState(false);
   const [family, setFamily] = useState<FamilyState>({ matrimonio: null, hijos: [], actas: [] });
@@ -224,24 +224,8 @@ export default function Carpeta() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
-  // Temas: la copia local evita un parpadeo con el tema por defecto mientras llega el guardado.
-  const [temas, setTemas] = useState<EstadoTemas>(() => leerCache() ?? ESTADO_INICIAL);
-  const [temaPrevio, setTemaPrevio] = useState<TemaCarpeta | null>(null);
-  const [temaGuardando, setTemaGuardando] = useState(false);
-  const [temaMensaje, setTemaMensaje] = useState("");
-  const temaVisible = temaPrevio ?? buscarTema(temas, temas.activo);
-  const guardarTemas = useCallback(async (nuevo: EstadoTemas) => {
-    const anterior = temas;
-    setTemas(nuevo); setTemaGuardando(true); setTemaMensaje("");
-    try {
-      const r = await api<{ theme: EstadoTemas; }>("/api/citizen/theme", { method: "PUT", body: JSON.stringify(nuevo) });
-      setTemas(r.theme); guardarCache(r.theme); setTemaMensaje("Tema guardado en tu cuenta.");
-      return true;
-    } catch (e) {
-      setTemas(anterior); setTemaMensaje(e instanceof Error ? `No se pudo guardar: ${e.message}` : "No se pudo guardar el tema.");
-      return false;
-    } finally { setTemaGuardando(false); }
-  }, [temas]);
+  // Temas: el estado vive en TemaGlobalProvider, que también pinta el resto de la web.
+  const { estado: temas, tema: temaVisible, guardar: guardarTemas, guardando: temaGuardando, mensaje: temaMensaje, previsualizar: setTemaPrevio } = useTemaGlobal();
 
   useEffect(() => {
     let alive = true;
@@ -262,10 +246,6 @@ export default function Carpeta() {
         const result = await api<{ progress: LevelProgress; }>("/api/citizen/progress");
         if (alive) setProgress(result.progress);
       } catch (err) { if (alive) console.warn("Progreso:", err); }
-      try {
-        const t = await api<{ theme: EstadoTemas | null; }>("/api/citizen/theme");
-        if (alive) { const v = t.theme ?? ESTADO_INICIAL; setTemas(v); guardarCache(v); }
-      } catch (err) { if (alive) console.warn("Temas:", err); }
       // El perfil adicional se recupera a través del mismo backend autenticado.
       try {
         const d = await api<{ profile: Profile | null; }>("/api/citizen/profile");
@@ -799,7 +779,7 @@ ${CSS_TEMAS}
                         <p className="cp-public-privacy"><LockKeyhole size={15} /> Por privacidad, no se publican DPI, datos de nacimiento, domicilio, economía, relaciones familiares ni documentos del Registro Civil.</p>
                       </Panel>}
                     </>}
-                    {tab === "temas" && <Panel title="Temas de tu Carpeta" eyebrow="Personalización" action={<Palette size={26} />}>
+                    {tab === "temas" && <Panel title="Temas de la web" eyebrow="Personalización" action={<Palette size={26} />}>
                       <TemasPanel estado={temas} guardando={temaGuardando} mensaje={temaMensaje} onGuardar={guardarTemas} onPrevisualizar={setTemaPrevio} />
                     </Panel>}
                     <div className="cp-footer-action"><a href="/auth/logout" className="cp-btn cp-btn-light"><LogOut size={15} /> Cerrar sesión de Discord</a></div>

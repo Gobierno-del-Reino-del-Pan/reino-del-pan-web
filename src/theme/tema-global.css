@@ -1,0 +1,86 @@
+/* Tema global de la web.
+ * Solo actúa con html[data-tema], que pone TemaGlobalProvider cuando el tema no es el original
+ * y la página no tiene identidad propia. Sin tema, todo se ve exactamente como antes.
+ */
+
+html[data-tema] body {
+  background: linear-gradient(135deg, var(--tm-bg) 0%, var(--tm-bg-2) 100%);
+  background-attachment: fixed;
+  color: var(--tm-ink);
+}
+html[data-tema] ::selection { background: color-mix(in srgb, var(--tm-accent) 30%, transparent); }
+
+/* ---------- Header ---------- */
+html[data-tema] .ap-shell {
+  background: var(--tm-surface);
+  border-color: var(--tm-edge);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 30%, transparent), 0 6px 26px var(--tm-shadow);
+}
+html[data-tema="oscuro"] .ap-shell::before { opacity: .08; }
+html[data-tema] .ap-brand { color: var(--tm-accent-text); }
+html[data-tema] .ap-brand-eyebrow { color: var(--tm-muted); }
+html[data-tema] .ap-nav { background: color-mix(in srgb, var(--tm-accent) 9%, transparent); border-color: var(--tm-line); }
+html[data-tema] :is(.ap-nav-link, .ap-trigger) { color: var(--tm-muted); }
+html[data-tema] :is(.ap-nav-link, .ap-trigger):hover,
+html[data-tema] .ap-trigger[aria-expanded="true"] { color: var(--tm-accent-text); background: color-mix(in srgb, var(--tm-accent) 13%, transparent); }
+html[data-tema] :is(.ap-nav-link, .ap-trigger)[data-active="true"] {
+  color: var(--tm-on-accent); background: var(--tm-accent); box-shadow: 0 3px 10px var(--tm-shadow);
+}
+html[data-tema] .ap-cta { color: var(--tm-on-accent) !important; background: var(--tm-accent); box-shadow: 0 4px 14px var(--tm-shadow); }
+html[data-tema] .ap-icon-button {
+  color: var(--tm-accent-text); border-color: var(--tm-line);
+  background: color-mix(in srgb, var(--tm-surface-solid) 80%, transparent); box-shadow: none;
+}
+html[data-tema] .ap-icon-button:hover { background: color-mix(in srgb, var(--tm-accent) 14%, var(--tm-surface-solid)); }
+html[data-tema] .ap-glass {
+  background: color-mix(in srgb, var(--tm-surface-solid) 95%, transparent);
+  border-color: var(--tm-edge); box-shadow: 0 16px 44px var(--tm-shadow);
+}
+html[data-tema] :is(.ap-pop-item, .ap-drawer-link) { color: var(--tm-ink); }
+html[data-tema] :is(.ap-pop-item, .ap-drawer-link):hover,
+html[data-tema] :is(.ap-pop-item, .ap-drawer-link)[data-active="true"] { color: var(--tm-accent-text); background: color-mix(in srgb, var(--tm-accent) 13%, transparent); }
+html[data-tema] :is(.ap-pop-meta, .ap-drawer-heading) { color: var(--tm-muted); }
+html[data-tema] .ap-pop-name { color: var(--tm-ink); }
+html[data-tema] :is(.ap-pop-title, .ap-drawer-section + .ap-drawer-section) { border-color: var(--tm-line); }
+html[data-tema] .ap-pop-sep { background: var(--tm-line); }
+html[data-tema] .ap-drawer-quick { color: var(--tm-accent-text); background: color-mix(in srgb, var(--tm-accent) 12%, transparent); }
+html[data-tema] .ap-loading { background: color-mix(in srgb, var(--tm-accent) 18%, transparent); }
+html[data-tema="oscuro"] .ap-danger { color: #ff8f8f !important; }
+html[data-tema] :is(.ap-header a, .ap-header button):focus-visible { outline-color: var(--tm-accent); }
+
+/* ---------- Footer ---------- */
+html[data-tema] .pan-footer { background: linear-gradient(135deg, var(--tm-bg), var(--tm-bg-2)); color: var(--tm-ink); border-color: var(--tm-line); }
+html[data-tema] .pan-footer::before { background: radial-gradient(ellipse at 12% 12%, color-mix(in srgb, var(--tm-accent) 16%, transparent), transparent 42%); }
+html[data-tema] .pan-footer-orb { background: color-mix(in srgb, var(--tm-accent) 14%, transparent); }
+html[data-tema] .pan-footer-glass { background: var(--tm-surface); border-color: var(--tm-edge); box-shadow: 0 20px 55px -26px var(--tm-shadow); }
+html[data-tema] .pan-footer-glass::before { opacity: .25; }
+html[data-tema] .pan-footer-mark { background: color-mix(in srgb, var(--tm-surface-solid) 92%, white); border-color: var(--tm-edge); box-shadow: 0 6px 22px var(--tm-shadow); }
+html[data-tema] :is(.pan-footer-label, .pan-footer-eyebrow, .pan-footer-pill) { color: var(--tm-muted); }
+html[data-tema] :is(.pan-footer-name, .pan-footer-copy strong) { color: var(--tm-accent-text); }
+html[data-tema] :is(.pan-footer-text, .pan-footer-copy) { color: var(--tm-muted); }
+html[data-tema] .pan-footer-note { color: color-mix(in srgb, var(--tm-muted) 75%, transparent); }
+html[data-tema] .pan-footer-link { color: var(--tm-muted); }
+html[data-tema] .pan-footer-link:hover { color: var(--tm-accent-text); }
+html[data-tema] .pan-footer-link::after { background: var(--tm-accent); }
+html[data-tema] .pan-footer-pill { background: color-mix(in srgb, var(--tm-surface-solid) 55%, transparent); border-color: var(--tm-line); box-shadow: none; }
+html[data-tema] .pan-footer-dot { background: var(--tm-accent); }
+html[data-tema] .pan-footer-social { color: var(--tm-accent-text); background: color-mix(in srgb, var(--tm-surface-solid) 75%, transparent); border-color: var(--tm-edge); box-shadow: none; }
+html[data-tema] .pan-footer-bottom { border-color: var(--tm-line); }
+
+/* ---------- Selector de tema del Header ---------- */
+.ap-theme-pop { width: min(318px, calc(100vw - 30px)); padding: 12px; }
+.ap-theme-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 2px 4px 10px; }
+.ap-theme-head strong { font-size: 13px; font-weight: 800; color: var(--tm-ink, #2b1b28); }
+.ap-theme-head small { font-size: 10px; color: var(--tm-muted, #8f6389); }
+.ap-theme-label { display: block; padding: 8px 4px 6px; font-size: 9.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--tm-muted, #8f6389); }
+.ap-theme-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ap-theme-swatch { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 6px 2px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--tm-ink, #4d3448); font: 650 10px/1.2 var(--body-font, system-ui, sans-serif); cursor: pointer; transition: background .15s, border-color .15s; }
+.ap-theme-swatch:hover { background: color-mix(in srgb, var(--tm-accent, #630B57) 10%, transparent); }
+.ap-theme-swatch[aria-pressed="true"] { border-color: var(--tm-accent, #630B57); background: color-mix(in srgb, var(--tm-accent, #630B57) 9%, transparent); }
+.ap-theme-swatch span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-theme-dot { position: relative; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .12); overflow: hidden; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .4); }
+.ap-theme-dot i { position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .7); }
+.ap-theme-note { margin: 10px 4px 2px; font-size: 11px; line-height: 1.45; color: var(--tm-muted, #6f5b6c); }
+.ap-theme-link { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding: 10px 12px; border-radius: 12px; font-size: 12px; font-weight: 750; text-decoration: none; color: var(--tm-accent-text, #630B57); background: color-mix(in srgb, var(--tm-accent, #630B57) 10%, transparent); }
+.ap-theme-link:hover { background: color-mix(in srgb, var(--tm-accent, #630B57) 16%, transparent); }
+@media (max-width: 420px) { .ap-theme-button { display: none !important; } }
