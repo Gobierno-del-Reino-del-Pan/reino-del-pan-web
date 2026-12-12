@@ -1,9 +1,14 @@
 // Administración · firma electrónica y notificaciones oficiales en PDF.
 import { useEffect, useState } from "react";
-import { Eye, FilePen, FileSignature, KeyRound, PenLine, RefreshCw, ShieldCheck, ShieldOff, X } from "lucide-react";
+import { Eye, FilePen, FileSignature, KeyRound, MessageSquare, PenLine, RefreshCw, Send, ShieldCheck, ShieldOff, X } from "lucide-react";
 
 type Firma = { nombre: string; cargo: string; huella: string; creada_at: string; bloqueada_hasta: string | null };
-type NotiAdmin = { id: number; csv: string; discord_id: string; expediente: string | null; titulo: string; destinatario: { nombre: string }; emitida_at: string; abierta_at: string | null; firmante: { nombre: string; cargo: string } | null };
+type NotiAdmin = { id: number; csv: string; discord_id: string; expediente: string | null; titulo: string; destinatario: { nombre: string }; emitida_at: string; abierta_at: string | null; firmante: { nombre: string; cargo: string } | null; dm_estado?: DmEstado; dm_enviada_at?: string | null; dm_error?: string | null };
+type DmEstado = "no_solicitado" | "pendiente" | "enviando" | "enviado" | "fallido";
+const DM_TXT: Record<DmEstado, [string, string]> = {
+  no_solicitado: ["Sin MD", ""], pendiente: ["MD en cola", "gst-esp"], enviando: ["Enviando MD", "gst-esp"],
+  enviado: ["MD entregado", "gst-ok"], fallido: ["MD fallido", "gst-mal-chip"],
+};
 
 async function api<T>(url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, body !== undefined
@@ -98,6 +103,7 @@ export function EditorNotificacion({ discordId: idFijo, tramite, onHecho, onCerr
   const [cuerpo, setCuerpo] = useState("");
   const [estado, setEstado] = useState("");
   const [pin, setPin] = useState("");
+  const [enviarDm, setEnviarDm] = useState(true);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [ocupado, setOcupado] = useState<"" | "previa" | "firma">("");
   const abiertoTramite = !!tramite && ["recibido", "en_revision"].includes(tramite.estado);
@@ -125,9 +131,9 @@ export function EditorNotificacion({ discordId: idFijo, tramite, onHecho, onCerr
     if (!window.confirm(`Vas a firmar como ${firma?.nombre} y enviar la notificación al ciudadano. Una vez firmada no se puede modificar. ¿Continuar?`)) return;
     setOcupado("firma"); setMsg(null);
     try {
-      const r = await api<{ notificacion: { csv: string } }>("/api/admin/notificaciones", { ...datos(), pin, estado_tramite: estado || null });
+      const r = await api<{ notificacion: { csv: string } }>("/api/admin/notificaciones", { ...datos(), pin, estado_tramite: estado || null, enviar_dm: enviarDm });
       setPin(""); setTitulo(""); setCuerpo(""); setEstado("");
-      setMsg({ ok: true, t: `Notificación firmada y enviada. CSV ${r.notificacion.csv}.` });
+      setMsg({ ok: true, t: `Notificación firmada y enviada. CSV ${r.notificacion.csv}.${enviarDm ? " El Bot del Estado la mandará por MD en unos segundos." : ""}` });
       onHecho?.();
     } catch (e) { setMsg({ ok: false, t: (e as Error).message }); }
     finally { setOcupado(""); }
@@ -148,6 +154,7 @@ export function EditorNotificacion({ discordId: idFijo, tramite, onHecho, onCerr
       {abiertoTramite && <label className="gst-field"><span className="gst-label">Al enviar, el trámite pasa a</span>
         <select className="cp-input" value={estado} onChange={e => setEstado(e.target.value)}><option value="">No cambiar</option><option value="en_revision">En revisión</option><option value="resuelto">Resuelto</option><option value="rechazado">Rechazado</option></select></label>}
       <label className="gst-field"><span className="gst-label">PIN de tu firma</span><input className="cp-input" type="password" autoComplete="off" required minLength={6} maxLength={32} value={pin} onChange={e => setPin(e.target.value)} /></label>
+      <label className="gst-check" style={{ gridColumn: "1/-1" }}><input type="checkbox" checked={enviarDm} onChange={e => setEnviarDm(e.target.checked)} /><span><MessageSquare size={14} /> Enviar también por MD de Discord, con el PDF adjunto (Bot del Estado)</span></label>
     </div>
     <div className="gst-row" style={{ marginTop: 12 }}>
       <button type="button" className="cp-btn cp-btn-light" disabled={!!ocupado || titulo.trim().length < 3 || cuerpo.trim().length < 10 || !/^\d{15,22}$/.test(discordId.trim())} onClick={() => void vistaPrevia()}><Eye size={14} />{ocupado === "previa" ? "Generando…" : "Ver borrador PDF"}</button>
@@ -161,6 +168,13 @@ export function NotificacionesAdmin() {
   const [lista, setLista] = useState<NotiAdmin[] | null>(null);
   const [version, setVersion] = useState(0);
   useEffect(() => { void api<{ notificaciones: NotiAdmin[] }>("/api/admin/notificaciones").then(d => setLista(d.notificaciones)).catch(() => setLista([])); }, [version]);
+  // Mientras haya MD en cola, se refresca solo para ver cuándo los entrega el bot.
+  const enCola = !!lista?.some(n => n.dm_estado === "pendiente" || n.dm_estado === "enviando");
+  useEffect(() => { if (!enCola) return; const t = window.setTimeout(() => setVersion(v => v + 1), 6000); return () => window.clearTimeout(t); }, [enCola, lista]);
+  async function reenviarDm(csv: string) {
+    try { await api(`/api/admin/notificaciones/${csv}/reenviar-dm`, {}); setVersion(v => v + 1); }
+    catch (e) { window.alert((e as Error).message); }
+  }
   return <>
     <FirmaAdmin />
     <section className="gst-block">
@@ -175,7 +189,10 @@ export function NotificacionesAdmin() {
           <span className={`gst-chip ${n.abierta_at ? "gst-ok" : "gst-esp"}`}>{n.abierta_at ? "Leída" : "Sin abrir"}</span>
           <code>{n.csv}</code>
           <span className="gst-sub"><b>{n.titulo}</b> · {n.destinatario?.nombre}{n.expediente ? ` · ${n.expediente}` : ""} · {n.firmante?.nombre} · {fecha(n.emitida_at)}{n.abierta_at ? ` · abierta ${fecha(n.abierta_at)}` : ""}</span>
+          {n.dm_estado && n.dm_estado !== "no_solicitado" && <span className={`gst-chip ${DM_TXT[n.dm_estado][1]}`} title={n.dm_error || (n.dm_enviada_at ? `Entregado ${fecha(n.dm_enviada_at)}` : "")}>{DM_TXT[n.dm_estado][0]}</span>}
+          {n.dm_estado && ["no_solicitado", "fallido", "enviado"].includes(n.dm_estado) && <button type="button" className="gst-copy" onClick={() => void reenviarDm(n.csv)}><Send size={13} />{n.dm_estado === "no_solicitado" ? "Enviar por MD" : "Reenviar MD"}</button>}
           <a className="gst-copy" href={`/api/admin/notificaciones/${n.csv}/pdf`} target="_blank" rel="noreferrer">PDF</a>
+          {n.dm_estado === "fallido" && n.dm_error && <small className="gst-sub gst-dm-error">{n.dm_error}</small>}
         </li>)}</ul>}
     </section>
   </>;
@@ -192,6 +209,12 @@ export const CSS_ADMIN_FIRMA = `
 .gst-cuerpo{font-family:Georgia,"Times New Roman",serif!important;font-size:14px!important;line-height:1.55!important;resize:vertical;min-height:220px}
 .gst-noti{display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:default}
 .gst-noti .gst-sub{flex:1;min-width:200px}
+.gst-noti .gst-dm-error{flex-basis:100%;color:#b91c1c}
+.gst-mal-chip{background:rgba(220,38,38,.12)!important;color:#b91c1c!important}
+.gst-check{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer}
+.gst-check span{display:inline-flex;gap:6px;align-items:center}
+.gst-check svg{flex:none}
+.gst-check input{width:16px;height:16px;accent-color:#64406f}
 .cp-page[data-themed=true] .gst-firma{background:color-mix(in srgb,#16a34a 12%,transparent);border-color:color-mix(in srgb,#16a34a 30%,transparent)}
 .cp-page[data-themed=true] .gst-firma>svg{color:color-mix(in srgb,#16a34a 70%,var(--t-ink))}
 .cp-page[data-themed=true] .gst-firma small{color:var(--t-muted)}
