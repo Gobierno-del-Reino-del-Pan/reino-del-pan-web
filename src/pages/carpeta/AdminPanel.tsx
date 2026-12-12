@@ -1,6 +1,6 @@
 import { Component, useEffect, useMemo, useRef, useState } from "react";
 import type { ErrorInfo, FormEvent, ReactNode } from "react";
-import { ChevronLeft, Download, History, Play, RefreshCw, Search, ShieldAlert, Terminal, X } from "lucide-react";
+import { ChevronLeft, Download, History, Play, RefreshCw, Search, ShieldAlert, Terminal, Vote, X } from "lucide-react";
 
 type Opcion = { nombre: string; valor: string | number };
 type Param = {
@@ -12,7 +12,12 @@ type Bot = { id: string; nombre: string; actualizado: string; conectado: boolean
 type Estado = { bots: Bot[]; esperados: { id: string; nombre: string }[] };
 type Servidor = { roles: { id: string; nombre: string }[]; canales: { id: string; nombre: string; tipo: string }[] };
 type Embed = { titulo?: string | null; descripcion?: string | null; campos?: { nombre: string; valor: string }[]; pie?: string | null; color?: number | null };
-type Entrada = { tipo: string; contenido?: string; embeds?: Embed[]; componentes?: string[] };
+type Control = {
+  clave: string; tipo: "boton" | "menu" | "enlace" | "otro"; etiqueta: string; deshabilitado?: boolean; estilo?: string; emoji?: string | null; url?: string;
+  minimo?: number; maximo?: number; opciones?: { etiqueta: string; valor: string; descripcion?: string | null; emoji?: string | null }[];
+};
+type Entrada = { tipo: string; contenido?: string; embeds?: Embed[]; componentes?: (Control | string)[]; caduca?: string };
+type Accion = (padre: number, clave: string, valores?: string[]) => void;
 type Ejecucion = {
   id: number; creado_en: string; terminado_en: string | null; bot: string; comando: string; argumentos: Record<string, unknown>;
   admin_id: string; estado: string; respuesta: Entrada[] | null; archivos: { indice: number; nombre: string; omitido: string | null }[] | null;
@@ -26,6 +31,8 @@ const ESTADO: Record<string, { texto: string; clase: string }> = {
   error: { texto: "Error", clase: "err" }, cancelado: { texto: "Cancelado", clase: "neu" },
 };
 const estadoDe = (s: string) => ESTADO[s] || { texto: s, clase: "neu" };
+const nombreComando = (e: Pick<Ejecucion, "comando" | "argumentos">) =>
+  e.comando === "__componente__" ? `↳ ${String(e.argumentos?.etiqueta || "acción")}` : `/${e.comando}`;
 const CANAL_DISCORD: Record<string, string> = { text: "texto", voice: "voz", category: "categoria", news: "anuncios", forum: "foro", stage_voice: "escenario", media: "media" };
 
 async function api<T>(url: string, body?: unknown): Promise<T> {
@@ -53,12 +60,44 @@ function Rich({ t }: { t: string }) {
     : p.length > 2 && p.startsWith("`") && p.endsWith("`") ? <code key={i}>{p.slice(1, -1)}</code> : <span key={i}>{p}</span>)}</>;
 }
 
-function Resultado({ e }: { e: Ejecucion }) {
+function MenuControl({ c, onElegir }: { c: Control; onElegir: (v: string[]) => void }) {
+  const [v, setV] = useState("");
+  return <div className="gst-row">
+    <select className="cp-input gst-menu" value={v} onChange={ev => setV(ev.target.value)} aria-label={c.etiqueta} disabled={c.deshabilitado}>
+      <option value="">{c.etiqueta}</option>
+      {(c.opciones || []).map(o => <option key={o.valor} value={o.valor}>{o.emoji ? `${o.emoji} ` : ""}{o.etiqueta}{o.descripcion ? ` — ${o.descripcion}` : ""}</option>)}
+    </select>
+    <button type="button" className="cp-btn gst-btn-sm" disabled={!v || c.deshabilitado} onClick={() => onElegir([v])}>Elegir</button>
+  </div>;
+}
+
+function Controles({ entrada, onPulsar }: { entrada: Entrada; onPulsar?: (clave: string, valores?: string[]) => void }) {
+  const lista = (entrada.componentes || []).filter((c): c is Control => typeof c === "object" && c !== null);
+  const antiguos = (entrada.componentes || []).filter(c => typeof c === "string") as string[];
+  const caducado = !!entrada.caduca && new Date(entrada.caduca) < new Date();
+  if (antiguos.length) return <p className="gst-sub">Incluye botones ({antiguos.join(", ")}). Para pulsarlos, abre Discord.</p>;
+  if (!lista.length) return null;
+  const activo = !!onPulsar && !caducado;
+  return <div className="gst-controles">
+    {lista.map(c => c.tipo === "enlace"
+      ? <a key={c.clave} className="cp-btn cp-btn-light gst-btn-sm" href={c.url} target="_blank" rel="noreferrer">{c.etiqueta}</a>
+      : c.tipo === "menu"
+        ? <MenuControl key={c.clave} c={{ ...c, deshabilitado: c.deshabilitado || !activo }} onElegir={v => onPulsar?.(c.clave, v)} />
+        : c.tipo === "boton"
+          ? <button key={c.clave} type="button" className={`cp-btn gst-btn-sm gst-estilo-${c.estilo || "secondary"}`} disabled={c.deshabilitado || !activo}
+            onClick={() => onPulsar?.(c.clave)}>{c.emoji ? `${c.emoji} ` : ""}{c.etiqueta}</button>
+          : <span key={c.clave} className="gst-sub">({c.etiqueta}: solo en Discord)</span>)}
+    {caducado ? <small className="gst-sub">Estos botones han caducado.</small>
+      : !onPulsar ? <small className="gst-sub">Abre el resultado para pulsarlos.</small> : null}
+  </div>;
+}
+
+function Resultado({ e, onAccion }: { e: Ejecucion; onAccion?: Accion }) {
   const est = estadoDe(e.estado);
   const respuesta = Array.isArray(e.respuesta) ? e.respuesta : [];
   const archivos = Array.isArray(e.archivos) ? e.archivos : [];
   return <div className="gst-res">
-    <div className="gst-res-head"><span className={`gst-chip gst-${est.clase}`}>{est.texto}</span><code>/{e.comando}</code><small>{fecha(e.creado_en)}</small></div>
+    <div className="gst-res-head"><span className={`gst-chip gst-${est.clase}`}>{est.texto}</span><code>{nombreComando(e)}</code><small>{fecha(e.creado_en)}</small></div>
     {!e.final && <p className="gst-sub">{e.estado === "pendiente" ? "Esperando a que el bot lo recoja…"
       : e.estado === "en_curso" ? "El bot sigue trabajando (envíos por tandas, confirmaciones…). Esto es lo que ha respondido de momento:"
       : "El bot lo está ejecutando…"}</p>}
@@ -73,7 +112,7 @@ function Resultado({ e }: { e: Ejecucion }) {
         {!!em.campos?.length && <dl>{em.campos.map((c, k) => <div key={k}><dt><Rich t={c.nombre} /></dt><dd><Rich t={c.valor} /></dd></div>)}</dl>}
         {em.pie && <small className="gst-sub"><Rich t={em.pie} /></small>}
       </div>)}
-      {!!r.componentes?.length && <p className="gst-sub">Incluye botones ({r.componentes.join(", ")}). Para pulsarlos, abre Discord.</p>}
+      {!!r.componentes?.length && <Controles entrada={r} onPulsar={onAccion && (e.final || e.estado === "en_curso") ? (clave, v) => onAccion(e.id, clave, v) : undefined} />}
     </div>)}
     {!!archivos.length && <div className="gst-files">{archivos.map(a => a.omitido
       ? <span key={a.indice} className="gst-sub">{a.nombre}: {a.omitido}</span>
@@ -186,6 +225,148 @@ function Formulario({ bot, cmd, servidor, onVolver, onEncolado }: {
   </form>;
 }
 
+type ProcesoElecto = {
+  id: string; titulo: string; descripcion: string | null; tipo: string; estado: string; region_id: string | null;
+  fecha_inicio: string | null; fecha_fin: string | null; resultado: Record<string, unknown> | null;
+};
+type TipoProceso = "referendum" | "generales" | "regionales";
+const TIPOS_PROCESO: { id: TipoProceso; nombre: string; texto: string; comando: string }[] = [
+  { id: "referendum", nombre: "Referéndum", texto: "Pregunta de sí, no o abstención.", comando: "crear-referendum" },
+  { id: "generales", nombre: "Elecciones generales", texto: "Inscribe a todos los partidos en todas las regiones.", comando: "crear-elecciones-generales" },
+  { id: "regionales", nombre: "Elecciones regionales", texto: "Inscribe a los partidos en una región.", comando: "crear-elecciones-regionales" },
+];
+const NOMBRE_TIPO: Record<string, string> = { referendum: "Referéndum", generales: "Generales", regionales: "Regionales" };
+const ESTADO_PROCESO: Record<string, { texto: string; clase: string }> = {
+  abierto: { texto: "Votación abierta", clase: "ok" }, contando: { texto: "En recuento", clase: "esp" },
+  finalizado: { texto: "Finalizado", clase: "neu" }, cerrado: { texto: "Cerrado", clase: "neu" },
+};
+
+function Elecciones({ bot, cargando, lanzar, version }: {
+  bot: Bot | null; cargando: boolean; version: number;
+  lanzar: (bot: string, comando: string, argumentos: Record<string, string>, elegir?: string) => Promise<void>;
+}) {
+  const [procesos, setProcesos] = useState<ProcesoElecto[] | null>(null);
+  const [errorLista, setErrorLista] = useState("");
+  const [tipo, setTipo] = useState<TipoProceso>("referendum");
+  const [titulo, setTitulo] = useState("");
+  const [descripcion, setDescripcion] = useState("");
+  const [region, setRegion] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let vivo = true;
+    api<{ procesos: ProcesoElecto[] }>("/api/admin/electa")
+      .then(d => { if (vivo) { setProcesos(Array.isArray(d.procesos) ? d.procesos : []); setErrorLista(""); } })
+      .catch(e => { if (vivo) setErrorLista((e as Error).message); });
+    return () => { vivo = false; };
+  }, [version]);
+
+  const comandos = new Map((bot?.comandos || []).map(c => [c.comando, c]));
+  const puede = (c: string) => comandos.has(c);
+  const regiones = comandos.get("crear-elecciones-regionales")?.parametros.find(p => p.nombre === "region")?.opciones || [];
+  const nombreRegion = (id: string | null) => regiones.find(r => String(r.valor) === id)?.nombre || id || "";
+  const def = TIPOS_PROCESO.find(t => t.id === tipo)!;
+  const tituloLimpio = titulo.trim();
+  const valido = tituloLimpio.length >= 5 && (tipo !== "regionales" || !!region);
+
+  async function crear(ev: FormEvent) {
+    ev.preventDefault(); setError("");
+    if (!valido) { setError(tipo === "regionales" && !region ? "Elige la región." : "El título necesita al menos 5 caracteres."); return; }
+    const args: Record<string, string> = { titulo: tituloLimpio };
+    if (tipo === "referendum" && descripcion.trim()) args.descripcion = descripcion.trim();
+    if (tipo === "regionales") args.region = region;
+    if (!window.confirm(`Se creará y abrirá «${tituloLimpio}» (${def.nombre}${tipo === "regionales" ? ` · ${nombreRegion(region)}` : ""}).\n\nEl bot lo anunciará en Discord. ¿Continuar?`)) return;
+    setEnviando(true);
+    try { await lanzar("estado", def.comando, args); setTitulo(""); setDescripcion(""); }
+    catch (e) { setError((e as Error).message); }
+    finally { setEnviando(false); }
+  }
+  async function accion(texto: string, comando: string, args: Record<string, string>, elegir?: string) {
+    if (texto && !window.confirm(texto)) return;
+    try { await lanzar("estado", comando, args, elegir); } catch (e) { window.alert((e as Error).message); }
+  }
+
+  if (cargando) return <section className="gst-block"><p className="gst-sub">Cargando…</p></section>;
+  const activos = (procesos || []).filter(p => p.estado === "abierto" || p.estado === "contando");
+  const cerrados = (procesos || []).filter(p => !(p.estado === "abierto" || p.estado === "contando")).slice(0, 8);
+
+  return <>
+    {!bot && <p className="gst-aviso gst-warn">El Bot del Estado todavía no está conectado a la web (falta instalar el puente). Puedes preparar el formulario, pero no se ejecutará hasta que se conecte.</p>}
+    <form className="gst-block" onSubmit={crear}>
+      <div className="gst-h" role="heading" aria-level={3}><Vote size={16} /> Convocar</div>
+      <p className="gst-sub">El Bot del Estado crea el proceso con su lógica de siempre (inscripción de partidos, censo y anuncio en Discord). Hace falta también el rol de Notificador en Discord.</p>
+      <div className="gst-tipos" role="radiogroup" aria-label="Tipo de proceso">
+        {TIPOS_PROCESO.map(t => <button key={t.id} type="button" role="radio" aria-checked={tipo === t.id}
+          className="gst-tipo" onClick={() => setTipo(t.id)} disabled={!!bot && !puede(t.comando)}>
+          <strong>{t.nombre}</strong><small>{bot && !puede(t.comando) ? "Este bot no lo ofrece" : t.texto}</small>
+        </button>)}
+      </div>
+      <div className="gst-fields">
+        <div className="gst-field" style={{ gridColumn: "1 / -1" }}>
+          <label htmlFor="gst-el-titulo" className="gst-label">{tipo === "referendum" ? "Pregunta del referéndum" : "Nombre de las elecciones"}<span aria-hidden="true"> *</span></label>
+          <input id="gst-el-titulo" className="cp-input" value={titulo} maxLength={200} onChange={e => setTitulo(e.target.value)}
+            placeholder={tipo === "referendum" ? "¿Debe el Reino del Pan…?" : `Elecciones ${tipo} ${new Date().getFullYear()}`} />
+        </div>
+        {tipo === "referendum" && <div className="gst-field" style={{ gridColumn: "1 / -1" }}>
+          <label htmlFor="gst-el-desc" className="gst-label">Descripción<small>Opcional: contexto que verán los votantes.</small></label>
+          <textarea id="gst-el-desc" className="cp-input gst-textarea" rows={3} maxLength={1500} value={descripcion} onChange={e => setDescripcion(e.target.value)} />
+        </div>}
+        {tipo === "regionales" && <div className="gst-field">
+          <label htmlFor="gst-el-region" className="gst-label">Región<span aria-hidden="true"> *</span></label>
+          {regiones.length
+            ? <select id="gst-el-region" className="cp-input" value={region} onChange={e => setRegion(e.target.value)}>
+              <option value="">Elige…</option>{regiones.map(r => <option key={String(r.valor)} value={String(r.valor)}>{r.nombre}</option>)}
+            </select>
+            : <input id="gst-el-region" className="cp-input" value={region} onChange={e => setRegion(e.target.value)} placeholder="Clave de la región" />}
+        </div>}
+      </div>
+      {error && <p className="gst-aviso gst-error" role="alert">{error}</p>}
+      <button className="cp-btn" type="submit" disabled={enviando || !valido || !bot} style={{ marginTop: 14 }}>
+        <Play size={15} />{enviando ? "Enviando…" : `Convocar ${def.nombre.toLowerCase()}`}
+      </button>
+    </form>
+
+    <section className="gst-block">
+      <div className="gst-h" role="heading" aria-level={3}><Vote size={16} /> Procesos en marcha</div>
+      {errorLista && <p className="gst-aviso gst-error">No se pudieron cargar los procesos: {errorLista}</p>}
+      {!procesos && !errorLista && <p className="gst-sub">Cargando procesos…</p>}
+      {procesos && !activos.length && <p className="gst-sub">No hay ninguna votación abierta ni en recuento.</p>}
+      <ul className="gst-procesos">{activos.map(p => {
+        const est = ESTADO_PROCESO[p.estado] || { texto: p.estado, clase: "neu" };
+        return <li key={p.id} className="gst-proceso">
+          <div className="gst-proceso-info">
+            <div className="gst-row"><span className={`gst-chip gst-${est.clase}`}>{est.texto}</span>
+              <small className="gst-sub">{NOMBRE_TIPO[p.tipo] || p.tipo}{p.region_id ? ` · ${nombreRegion(p.region_id)}` : ""}{p.fecha_inicio ? ` · desde ${fecha(p.fecha_inicio)}` : ""}</small></div>
+            <strong>{p.titulo}</strong>
+          </div>
+          <div className="gst-row">
+            {p.estado === "abierto" && <>
+              <button type="button" className="gst-copy" disabled={!puede("abrir-votacion")} onClick={() => accion("", "abrir-votacion", {}, p.id)}>Publicar papeleta en Discord</button>
+              <button type="button" className="gst-copy gst-peligro" disabled={!puede("cerrar-proceso")}
+                onClick={() => accion(`¿Cerrar «${p.titulo}» y hacer el escrutinio?\n\nNadie más podrá votar y se publicarán los resultados oficiales.`, "cerrar-proceso", {}, p.id)}>Cerrar y escrutar</button>
+            </>}
+            {p.estado === "contando" && <button type="button" className="gst-copy" disabled={!puede("recontar-proceso")}
+              onClick={() => accion(`¿Completar el recuento de «${p.titulo}»?`, "recontar-proceso", { proceso_id: p.id })}>Completar recuento</button>}
+            <button type="button" className="gst-copy" disabled={!puede("auditar-proceso")} onClick={() => accion("", "auditar-proceso", { proceso_id: p.id })}>Auditar</button>
+          </div>
+        </li>;
+      })}</ul>
+      {!!cerrados.length && <>
+        <p className="gst-cmd-title" style={{ marginTop: 16 }}>Últimos cerrados</p>
+        <ul className="gst-procesos">{cerrados.map(p => <li key={p.id} className="gst-proceso">
+          <div className="gst-proceso-info">
+            <small className="gst-sub">{NOMBRE_TIPO[p.tipo] || p.tipo}{p.region_id ? ` · ${nombreRegion(p.region_id)}` : ""}{p.fecha_fin ? ` · ${fecha(p.fecha_fin)}` : ""}</small>
+            <strong>{p.titulo}</strong>
+            {typeof p.resultado?.resultado === "string" && <small className="gst-sub">Resultado: {p.resultado.resultado}</small>}
+          </div>
+          <button type="button" className="gst-copy" disabled={!puede("auditar-proceso")} onClick={() => accion("", "auditar-proceso", { proceso_id: p.id })}>Auditar</button>
+        </li>)}</ul>
+      </>}
+    </section>
+  </>;
+}
+
 function Panel() {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [errorCarga, setErrorCarga] = useState("");
@@ -195,8 +376,12 @@ function Panel() {
   const [activa, setActiva] = useState<Ejecucion | null>(null);
   const [historial, setHistorial] = useState<Ejecucion[]>([]);
   const [abierta, setAbierta] = useState<number | null>(null);
+  const [vista, setVista] = useState<"elecciones" | "comandos">("elecciones");
+  const [terminadas, setTerminadas] = useState(0);
   const sondeo = useRef<ReturnType<typeof setTimeout> | null>(null);
   const montado = useRef(true);
+  // Para acciones de un clic: elegir solo en el menú que devuelva el bot la opción indicada.
+  const auto = useRef<{ valor: string } | null>(null);
 
   const cargarHistorial = () => api<{ comandos: Ejecucion[] }>("/api/admin/comandos")
     .then(d => { if (montado.current) setHistorial(Array.isArray(d.comandos) ? d.comandos : []); }).catch(() => undefined);
@@ -219,9 +404,32 @@ function Panel() {
     api<Ejecucion>(`/api/admin/comandos/${id}`).then(e => {
       if (!montado.current) return;
       setActiva(e);
+      if (auto.current && (e.estado === "hecho" || e.estado === "en_curso")) {
+        const objetivo = auto.current.valor;
+        for (const r of e.respuesta || []) for (const c of r.componentes || []) {
+          if (typeof c === "object" && c.tipo === "menu" && c.opciones?.some(o => o.valor === objetivo)) {
+            auto.current = null;
+            pulsar(e.id, c.clave, [objetivo]);
+            return;
+          }
+        }
+      }
       if (!e.final && intento < 200) sondeo.current = setTimeout(() => seguir(id, intento + 1), intento < 20 ? 2000 : 5000);
-      else cargarHistorial();
+      else { auto.current = null; cargarHistorial(); setTerminadas(n => n + 1); }
     }).catch(() => { if (montado.current && intento < 200) sondeo.current = setTimeout(() => seguir(id, intento + 1), 5000); });
+  }
+  async function pulsar(padre: number, clave: string, valores?: string[]) {
+    try {
+      const r = await api<{ id: number }>(`/api/admin/comandos/${padre}/componente`, { clave, valores: valores || [] });
+      seguir(r.id);
+    } catch (e) { window.alert((e as Error).message); }
+  }
+  /** Ejecuta un comando del bot; con `elegir`, escoge esa opción en el menú que conteste el bot. */
+  async function lanzar(bot: string, comando: string, argumentos: Record<string, string>, elegir?: string) {
+    const r = await api<{ id: number }>("/api/admin/comandos", { bot, comando, argumentos, canal_id: null });
+    auto.current = elegir ? { valor: elegir } : null;
+    setActiva(null); seguir(r.id);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
   async function cancelar(id: number) {
     try { await api(`/api/admin/comandos/${id}/cancelar`, {}); seguir(id); }
@@ -256,10 +464,17 @@ function Panel() {
           {activa.estado === "pendiente" && <button type="button" className="gst-copy" onClick={() => cancelar(activa.id)}><X size={13} />Cancelar</button>}
           <button type="button" className="gst-copy" onClick={() => { if (sondeo.current) clearTimeout(sondeo.current); setActiva(null); }} aria-label="Cerrar resultado"><X size={13} /></button>
         </div></div>
-      <Resultado e={activa} />
+      <Resultado e={activa} onAccion={pulsar} />
     </section>}
 
-    {sel
+    <div className="gst-seg" role="tablist" aria-label="Secciones de administración">
+      <button type="button" role="tab" aria-selected={vista === "elecciones"} onClick={() => setVista("elecciones")}><Vote size={15} />Elecciones y referéndums</button>
+      <button type="button" role="tab" aria-selected={vista === "comandos"} onClick={() => setVista("comandos")}><Terminal size={15} />Todos los comandos</button>
+    </div>
+
+    {vista === "elecciones"
+      ? <Elecciones bot={estado?.bots.find(b => b.id === "estado") ?? null} cargando={!estado && !errorCarga} lanzar={lanzar} version={terminadas} />
+      : sel
       ? <Formulario bot={sel.bot} cmd={sel.cmd} servidor={servidor} onVolver={() => setSel(null)}
         onEncolado={id => { setActiva(null); seguir(id); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
       : <section className="gst-block">
@@ -288,9 +503,9 @@ function Panel() {
         <ul className="gst-log">{historial.map(h => <li key={h.id}>
           <button type="button" className="gst-log-row" aria-expanded={abierta === h.id} onClick={() => setAbierta(abierta === h.id ? null : h.id)}>
             <span className={`gst-chip gst-${estadoDe(h.estado).clase}`}>{estadoDe(h.estado).texto}</span>
-            <code>/{h.comando}</code><span className="gst-sub">{nombreBot(h.bot)} · admin {h.admin_id} · {fecha(h.creado_en)}</span>
+            <code>{nombreComando(h)}</code><span className="gst-sub">{nombreBot(h.bot)} · admin {h.admin_id} · {fecha(h.creado_en)}</span>
           </button>
-          {abierta === h.id && <Resultado e={{ ...h, final: true }} />}
+          {abierta === h.id && <Resultado e={{ ...h, final: true }} onAccion={pulsar} />}
         </li>)}</ul>}
     </section>
   </div>;
@@ -311,7 +526,7 @@ export default function AdminPanel() {
 }
 
 const ADMIN_CSS = `
-.gst-wrap{display:grid;gap:16px}
+.gst-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
 .gst-notice{display:flex;gap:8px;align-items:flex-start}
 .gst-notice svg{flex:none;margin-top:2px}
 .gst-block{border-radius:18px;padding:16px;background:rgba(255,255,255,.45);border:1px solid rgba(131,102,147,.16);min-width:0}
@@ -351,6 +566,7 @@ const ADMIN_CSS = `
 .gst-res{display:grid;gap:8px;margin-top:8px}
 .gst-res-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .gst-res-head small{font-size:11px;color:#7b6a82}
+.gst-res-head code,.gst-log-row code{font-size:13px!important}
 .gst-chip{font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:99px;white-space:nowrap}
 .gst-ok{background:rgba(22,163,74,.14);color:#166534}
 .gst-err{background:rgba(220,38,38,.12);color:#991b1b}
@@ -381,4 +597,35 @@ const ADMIN_CSS = `
 .cp-page[data-themed=true] :is(.gst-esp,.gst-warn){color:color-mix(in srgb,#d97706 55%,var(--t-ink));background:color-mix(in srgb,#d97706 15%,transparent)}
 .cp-page[data-themed=true] :is(.gst-block,.gst-bot,.cp-input){border-color:color-mix(in srgb,var(--t-ink) 14%,transparent)}
 .cp-page[data-themed=true] .gst-neu{color:var(--t-muted)}
+.gst-seg{display:flex;gap:4px;padding:4px;border-radius:16px;background:rgba(112,81,128,.08);width:max-content;max-width:100%;overflow-x:auto}
+.gst-seg button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:12px;font-size:12.5px;font-weight:700;color:#6b5a72;white-space:nowrap}
+.gst-seg button[aria-selected=true]{background:#fff;color:var(--cp-ink,#2a2030);box-shadow:0 2px 10px rgba(60,30,80,.1)}
+.gst-seg button:focus-visible{outline:2px solid rgba(136,96,160,.45)}
+.gst-tipos{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:12px}
+.gst-tipo{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:3px;padding:12px 14px;border-radius:14px;border:1.5px solid rgba(131,102,147,.18);background:rgba(255,255,255,.4)}
+.gst-tipo strong{font-size:13px}.gst-tipo small{font-size:11.5px;color:#6b5a72;line-height:1.4}
+.gst-tipo[aria-checked=true]{border-color:#7b4a8c;background:rgba(123,74,140,.08)}
+.gst-tipo:disabled{opacity:.5;cursor:not-allowed}
+.gst-tipo:focus-visible{outline:2px solid rgba(136,96,160,.45)}
+.gst-textarea{resize:vertical;min-height:80px;font-family:inherit}
+.gst-procesos{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.gst-proceso{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border-radius:14px;background:rgba(255,255,255,.45)}
+.gst-proceso-info{display:grid;gap:4px;min-width:0;flex:1 1 260px}
+.gst-proceso-info strong{font-size:13.5px;overflow-wrap:anywhere}
+.gst-copy:disabled{opacity:.45;cursor:not-allowed}
+.gst-peligro{color:#991b1b;border-color:rgba(220,38,38,.35)}
+.gst-controles{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gst-btn-sm{padding:7px 12px!important;font-size:12px!important;min-height:0!important}
+.gst-menu{min-width:220px;flex:1 1 220px;width:auto}
+.cp-btn.gst-estilo-danger{background:#b42318;border-color:#b42318;color:#fff}
+.cp-btn.gst-estilo-success{background:#15803d;border-color:#15803d;color:#fff}
+.cp-btn.gst-estilo-secondary,.cp-btn.gst-estilo-grey{background:transparent;color:inherit;border:1px solid rgba(131,102,147,.3)}
+.cp-page[data-themed=true] .gst-seg{background:color-mix(in srgb,var(--t-ink) 7%,transparent)}
+.cp-page[data-themed=true] .gst-seg button{color:var(--t-muted)}
+.cp-page[data-themed=true] .gst-seg button[aria-selected=true]{background:var(--t-accent);color:var(--t-on-accent)}
+.cp-page[data-themed=true] :is(.gst-tipo,.gst-proceso){background:color-mix(in srgb,var(--t-ink) 6%,transparent);border-color:color-mix(in srgb,var(--t-ink) 14%,transparent);color:var(--t-ink)}
+.cp-page[data-themed=true] .gst-tipo small{color:var(--t-muted)}
+.cp-page[data-themed=true] .gst-tipo[aria-checked=true]{border-color:var(--t-accent);background:color-mix(in srgb,var(--t-accent) 14%,transparent)}
+.cp-page[data-themed=true] .gst-peligro{color:color-mix(in srgb,#dc2626 55%,var(--t-ink));border-color:color-mix(in srgb,#dc2626 45%,transparent)}
+.cp-page[data-themed=true] .cp-btn:is(.gst-estilo-secondary,.gst-estilo-grey){color:var(--t-ink);border-color:var(--t-edge)}
 `;

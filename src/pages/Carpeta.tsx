@@ -16,6 +16,7 @@ import { useTemaGlobal } from "../theme/TemaGlobal";
 import {
   CSS_TEMAS, TEMA_ORIGINAL, variablesTema,
 } from "./carpeta/temas";
+import { CSS_HERO_MOVIL, CSS_TOOLBAR } from "./carpeta/toolbar";
 
 // Esta página usa /api/me (existente) y /api/citizen/* (router adjunto).
 // Los cambios de propietario de un Pokémon NUNCA se hacen desde el navegador.
@@ -204,6 +205,18 @@ export default function Carpeta() {
     return () => { vivo = false; };
   }, []);
   useEffect(() => { if (tab === "admin" && esAdmin === false) setTab("identidad"); }, [tab, esAdmin]); // undefined = aún comprobando
+  // En el móvil las pestañas son una barra flotante inferior: al cambiar, la
+  // pestaña activa se centra en la barra y se sube al principio de la sección.
+  function elegirTab(key: Tab, boton?: HTMLElement) {
+    setTab(key); setTransferMessage("");
+    if (!window.matchMedia("(max-width: 620px)").matches) return;
+    boton?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    const contenido = document.querySelector(".cp-content");
+    if (contenido && contenido.getBoundingClientRect().top < 0) {
+      const y = contenido.getBoundingClientRect().top + window.scrollY - 90;
+      window.scrollTo({ top: y, behavior: "smooth" });
+    }
+  }
   const [dpiVisible, setDpiVisible] = useState(false);
   const [copied, setCopied] = useState(false);
   const [family, setFamily] = useState<FamilyState>({ matrimonio: null, hijos: [], actas: [] });
@@ -497,6 +510,7 @@ export default function Carpeta() {
 .cp-icon-btn{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:inherit;cursor:pointer;transition:background .18s}
 .cp-icon-btn:hover{background:rgba(255,255,255,.22)}
 .cp-mini-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cp-mini-money{display:none}
 .cp-mini{padding:17px 15px;border-radius:21px;min-width:0;border:1px solid rgba(255,255,255,.93);background:rgba(255,255,255,.52);box-shadow:inset 0 1px rgba(255,255,255,.9)}
 .cp-mini-head{display:flex;align-items:center;gap:7px;color:#85678c;font-size:10px;font-weight:740;letter-spacing:.095em}
 .cp-mini strong{display:block;font-size:clamp(22px,2.3vw,29px);letter-spacing:-.045em;line-height:1.1;font-weight:790;margin-top:10px;overflow-wrap:anywhere}
@@ -622,6 +636,8 @@ export default function Carpeta() {
 .cp-page .cp-mini{display:flex;flex-direction:column;gap:0}
 .cp-page .cp-money-below{margin-top:auto;padding-top:14px}
 ${CSS_TEMAS}
+${CSS_TOOLBAR}
+${CSS_HERO_MOVIL}
 @media(max-width:620px){.cp-page .cp-panel-title{font-size:clamp(26px,7.2vw,34px)!important}.cp-page .cp-hero-intro>.cp-title{font-size:clamp(33px,8.5vw,43px)!important}.cp-page .cp-panel-action{align-self:flex-start}.cp-page .cp-panel-heading{flex-basis:100%}.cp-page .cp-hero-intro{gap:11px!important}}
     `}</style>
     <Header />
@@ -680,13 +696,14 @@ ${CSS_TEMAS}
                           <div className="cp-money-below"><span><Wallet size={14} /> DINERO TOTAL</span><b>{citizen.economy ? `${fmtNum((citizen.economy.cash || 0) + (citizen.economy.bank || 0))} Ᵽ` : "—"}</b></div>
                         </div>
                         <div className="cp-mini cp-mini-points"><div className="cp-mini-head"><Star size={16} /><span>PUNTOS BASE</span></div><strong>{fmtNum(pbValue(citizen.puntos_elo))}</strong><small>Tu progreso en el Estado</small></div>
+                        <div className="cp-mini cp-mini-money" aria-hidden="true"><div className="cp-mini-head"><Wallet size={16} /><span>DINERO</span></div><strong>{citizen.economy ? `${fmtNum((citizen.economy.cash || 0) + (citizen.economy.bank || 0))} Ᵽ` : "—"}</strong><small>Efectivo y banco</small></div>
                       </div>
                     </aside>
                   </motion.section>
 
                   <div className="cp-nav-intro"><div><p className="cp-eyebrow">Tu espacio digital</p><p>Explora tus secciones y descubre a otros ciudadanos.</p></div><button className="cp-btn cp-btn-light" type="button" onClick={() => setTab("carpetas")}><FolderOpen size={16} /> Buscar carpetas</button></div>
                   <nav className="cp-tabs" aria-label="Secciones de carpeta ciudadana">
-                    {tabList.map(t => <button key={t.key} className="cp-tab" data-active={tab === t.key} aria-current={tab === t.key ? "page" : undefined} onClick={() => { setTab(t.key); setTransferMessage(""); }}><t.icon size={16} />{t.label}</button>)}
+                    {tabList.map(t => <button key={t.key} className="cp-tab" data-active={tab === t.key} aria-current={tab === t.key ? "page" : undefined} onClick={ev => elegirTab(t.key, ev.currentTarget)}><t.icon size={16} />{t.label}</button>)}
                   </nav>
                   <div className="cp-content">
                     {tab === "identidad" && <>
