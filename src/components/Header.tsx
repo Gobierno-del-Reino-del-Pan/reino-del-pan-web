@@ -129,7 +129,11 @@ const styles = `
   .ap-cta:hover {transform:translateY(-1px); box-shadow:0 7px 18px rgba(99,11,87,.29)}
   .ap-icon-button {display:grid; place-items:center; width:42px; height:42px; padding:0; border:1px solid rgba(99,11,87,.075); border-radius:14px; color:var(--ap-purple); background:rgba(255,255,255,.65); box-shadow:inset 0 1px 0 #fff,0 2px 6px rgba(70,17,62,.07); cursor:pointer; transition:background .18s,transform .18s}
   .ap-icon-button:hover {background:#f4e8f2; transform:translateY(-1px)}
+  .ap-registro {text-decoration:none}
+  @media (max-width:430px) {.ap-registro.is-anon {display:none}}
+  .ap-registro[data-active="true"] {color:#fff; background:linear-gradient(155deg,#802573,#630B57); border-color:transparent}
   .ap-bell {position:relative}
+  .ap-bell > .ap-icon-button {position:relative}
   .ap-bell-n {position:absolute; top:-5px; right:-5px; min-width:19px; height:19px; padding:0 5px; border-radius:99px; background:#c0263f; color:#fff; font:800 10.5px/19px var(--body-font,system-ui,sans-serif); text-align:center; box-shadow:0 0 0 2px #fff}
   .ap-avisos {width:min(360px,calc(100vw - 24px)); max-width:none; padding:0; overflow:hidden; background:#fffcfe}
   .ap-avisos-cab {display:flex; justify-content:space-between; align-items:center; gap:8px; padding:13px 14px 10px; border-bottom:1px solid rgba(99,11,87,.1)}
@@ -345,6 +349,7 @@ export default function Header() {
           </nav>
 
           <div className="ap-actions">
+            <Link href="/registro" className={`ap-icon-button ap-registro${user ? "" : " is-anon"}`} data-active={active("/registro")} aria-label="Registro General" title="Registro General" aria-current={active("/registro") ? "page" : undefined}><Icon name="stamp" size={19} /></Link>
             <div className="ap-anchor ap-theme-button">
               <button type="button" className="ap-icon-button" aria-label="Cambiar el tema de la web" title="Tema" aria-expanded={drop === "theme"} aria-controls="ap-theme-menu" onClick={() => toggleDrop("theme")}><Icon name="palette" size={19} /></button>
               {drop === "theme" && <div id="ap-theme-menu" className="ap-glass ap-popover ap-theme-pop"><ThemePicker onElegir={() => setDrop(null)} /></div>}
@@ -380,7 +385,7 @@ export default function Header() {
 
         {drawerOpen && <div id="ap-mobile-drawer" className="ap-glass ap-drawer">
           {user && <Link href="/carpeta" className="ap-drawer-quick" onClick={() => setDrawerOpen(false)}><span>Mi Carpeta · {user.username}</span><Icon name="arrow" size={16} /></Link>}
-          {user && <Link href="/registro" className="ap-drawer-quick" onClick={() => setDrawerOpen(false)}><span>Registro General</span><Icon name="stamp" size={16} /></Link>}
+          <Link href="/registro" className="ap-drawer-quick" onClick={() => setDrawerOpen(false)}><span>Registro General</span><Icon name="stamp" size={16} /></Link>
           {tramitador && <Link href="/tramitacion" className="ap-drawer-quick" onClick={() => setDrawerOpen(false)}><span>Sede de Tramitación</span><Icon name="inbox" size={16} /></Link>}
           {tramitador && <Link href="/portafirmas" className="ap-drawer-quick" onClick={() => setDrawerOpen(false)}><span>Portafirmas</span><Icon name="key" size={16} /></Link>}
           <nav aria-label="Navegación adaptada">
