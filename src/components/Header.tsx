@@ -55,7 +55,7 @@ interface DiscordUser {
   roles: Array<string | { id?: string; discord_role_id?: string; nombre?: string; name?: string; }>;
 }
 
-const Icon = ({ name, size = 18 }: { name: "chevron" | "menu" | "close" | "login" | "arrow" | "folder" | "palette" | "bell" | "stamp" | "inbox"; size?: number; }) => {
+const Icon = ({ name, size = 18 }: { name: "chevron" | "menu" | "close" | "login" | "arrow" | "folder" | "palette" | "bell" | "stamp" | "inbox" | "key"; size?: number; }) => {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
   const shapes = {
     chevron: <path d="m6 9 6 6 6-6" />,
@@ -67,6 +67,7 @@ const Icon = ({ name, size = 18 }: { name: "chevron" | "menu" | "close" | "login
     bell: <><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></>,
     stamp: <><path d="M5 22h14" /><path d="M19.27 13.73A2.5 2.5 0 0 0 17.5 13h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1.5c0-.66-.26-1.3-.73-1.77Z" /><path d="M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-6 0c0 2 1 2 1 3.5V13" /></>,
     inbox: <><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></>,
+    key: <><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4" /><path d="m21 2-9.6 9.6" /><circle cx="7.5" cy="15.5" r="5.5" /></>,
     palette: <><path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 3.5-4 3.5h-1.8a1.7 1.7 0 0 0-1.2 2.9c.8.8.3 3.6-3 3.6Z" /><circle cx="7.5" cy="11" r="1" /><circle cx="10" cy="7" r="1" /><circle cx="14.5" cy="7" r="1" /><circle cx="17" cy="11" r="1" /></>,
   };
   return <svg {...common}>{shapes[name]}</svg>;
@@ -308,6 +309,7 @@ export default function Header() {
       <Link href="/carpeta" className="ap-pop-item" onClick={() => setDrop(null)}><Icon name="folder" size={16} />Mi Carpeta</Link>
       <Link href="/registro" className="ap-pop-item" onClick={() => setDrop(null)}><Icon name="stamp" size={16} />Registro General</Link>
       {tramitador && <Link href="/tramitacion" className="ap-pop-item" onClick={() => setDrop(null)}><Icon name="inbox" size={16} />Sede de Tramitación</Link>}
+      {tramitador && <Link href="/portafirmas" className="ap-pop-item" onClick={() => setDrop(null)}><Icon name="key" size={16} />Portafirmas</Link>}
       <a href="/consorcio" className="ap-pop-item"><img src="/CONSORCIO/consorcio.png" alt="" width="16" height="16" />Tarjeta Transporte</a>
       <a href="/lpb" className="ap-pop-item"><img src="/images/bet.png" alt="" width="16" height="16" />BetPan</a>
       <a href="/electa" className="ap-pop-item"><img src="/electa/electa.png" alt="" width="16" height="16" />Electa · Elecciones</a>
@@ -380,6 +382,7 @@ export default function Header() {
           {user && <Link href="/carpeta" className="ap-drawer-quick" onClick={() => setDrawerOpen(false)}><span>Mi Carpeta · {user.username}</span><Icon name="arrow" size={16} /></Link>}
           {user && <Link href="/registro" className="ap-drawer-quick" onClick={() => setDrawerOpen(false)}><span>Registro General</span><Icon name="stamp" size={16} /></Link>}
           {tramitador && <Link href="/tramitacion" className="ap-drawer-quick" onClick={() => setDrawerOpen(false)}><span>Sede de Tramitación</span><Icon name="inbox" size={16} /></Link>}
+          {tramitador && <Link href="/portafirmas" className="ap-drawer-quick" onClick={() => setDrawerOpen(false)}><span>Portafirmas</span><Icon name="key" size={16} /></Link>}
           <nav aria-label="Navegación adaptada">
             <section className="ap-drawer-section"><span className="ap-drawer-heading">Navegación</span><div className="ap-drawer-grid">{MAIN_LINKS.map(item => renderLink(item, "ap-drawer-link"))}</div></section>
             <section className="ap-drawer-section"><span className="ap-drawer-heading">Comunidad</span><div className="ap-drawer-grid">{COMMUNITY_LINKS.map(item => renderLink(item, "ap-drawer-link"))}</div></section>

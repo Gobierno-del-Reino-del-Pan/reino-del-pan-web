@@ -13,7 +13,7 @@
 import { Router, json } from 'express';
 import { createHash, randomBytes } from 'node:crypto';
 import { notificar } from './push.js';
-import { canonico, fechaLarga, MAX_FIRMAS, montarFirma, montarNotificacionesEmisor, origenPublico, pdfOficial, TIPOS_NOTIFICACION } from './firmaRoutes.js';
+import { canonico, fechaLarga, MAX_FIRMAS, montarFirma, montarNotificacionesEmisor, montarPortafirmasAdmin, PRESIDENTE_ID, origenPublico, pdfOficial, TIPOS_NOTIFICACION } from './firmaRoutes.js';
 import { comprobarDocumentos, prepararSubida, urlDescarga, vincularDocumentos, limpiarSubidasHuerfanas, MAX_ARCHIVOS, MAX_BYTES, TIPOS_ADMITIDOS } from './registroDocs.js';
 import { borrarCanal, COLORES, crearCanalExpediente, permisoCiudadano, publicarEnCanal, rolTramitador } from './registroDiscord.js';
 
@@ -449,6 +449,7 @@ export function createTramitacionRouter({ supabaseAdmin: db, getViewerId }) {
     try {
       const u = (await nombresDe(db, [req.tramitador.id])).get(req.tramitador.id);
       res.json({ id: req.tramitador.id, rol: req.tramitador.rol, rol_nombre: ROLES_NOMBRE[req.tramitador.rol], usuario: u?.username || null, avatar: u?.avatar_url || null,
+        presidencia: req.tramitador.id === PRESIDENTE_ID(),
         estados: ESTADOS, tipos_notificacion: TIPOS_NOTIFICACION, limites: { archivos: MAX_ARCHIVOS, bytes: MAX_BYTES, tipos: TIPOS_ADMITIDOS } });
     } catch (e) { next(e); }
   });
@@ -631,6 +632,8 @@ export function createTramitacionRouter({ supabaseAdmin: db, getViewerId }) {
   const idDe = req => req.tramitador.id;
   // Los funcionarios solo pueden tener una firma; staff y administración, hasta 3.
   montarFirma(router, { db, idDe, maximoDe: req => (req.tramitador.rol === 'funcionario' ? 1 : MAX_FIRMAS) });
+  // Portafirmas: la Presidencia administra todas las firmas.
+  montarPortafirmasAdmin(router, { db, idDe, rolDe: id => rolTramitador(id) });
   montarNotificacionesEmisor(router, { db, idDe, puede: async (req, t) => comprobarActuar(req, t) });
 
   router.use(errores('tramitacion'));

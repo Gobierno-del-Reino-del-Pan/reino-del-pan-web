@@ -334,7 +334,7 @@ export function montarFirma(router, { db, idDe, maximoDe = () => MAX_FIRMAS }) {
   async function revocar(req, res, next, firmaId) {
     try {
       const id = idDe(req);
-      let q = db.from('firmas_electronicas').update({ revocada_at: new Date().toISOString() }).eq('admin_id', id).is('revocada_at', null);
+      let q = db.from('firmas_electronicas').update({ revocada_at: new Date().toISOString(), revocada_por: id }).eq('admin_id', id).is('revocada_at', null);
       if (firmaId != null) {
         if (!/^\d{1,18}$/.test(String(firmaId))) throw appError(400, 'Firma no válida.');
         q = q.eq('id', Number(firmaId));
@@ -346,6 +346,76 @@ export function montarFirma(router, { db, idDe, maximoDe = () => MAX_FIRMAS }) {
   }
   router.post('/firma/revocar', (req, res, next) => revocar(req, res, next, req.body?.firma_id ?? null));
   router.post('/firma/:id/revocar', (req, res, next) => revocar(req, res, next, req.params.id));
+}
+
+// ── Portafirmas: administración de todas las firmas (solo la Presidencia) ──
+const esPresidencia = id => String(id) === PRESIDENTE_ID();
+
+/**
+ * /portafirmas/firmas: lista de todas las firmas con su titular y su uso,
+ * revocar cualquiera (con motivo) y desbloquear las bloqueadas por PIN.
+ * rolDe(id) devuelve el rol actual del titular en Discord (o null).
+ */
+export function montarPortafirmasAdmin(router, { db, idDe, rolDe = async () => null }) {
+  const soloPresidencia = (req, res, next) => (esPresidencia(idDe(req)) ? next() : next(appError(403, 'La administración del Portafirmas es solo para la Presidencia.')));
+
+  router.get('/portafirmas/firmas', soloPresidencia, async (req, res, next) => {
+    try {
+      const estado = String(req.query.estado || 'activas');
+      let q = db.from('firmas_electronicas').select('id,admin_id,nombre,cargo,huella,creada_at,revocada_at,revocada_por,revocada_motivo,intentos_fallidos,bloqueada_hasta')
+        .order('creada_at', { ascending: false }).limit(300);
+      if (estado === 'activas') q = q.is('revocada_at', null);
+      else if (estado === 'revocadas') q = q.not('revocada_at', 'is', null);
+      const firmas = ok(await q) || [];
+      const ids = firmas.map(f => f.id);
+      const usos = ids.length ? ok(await db.from('notificaciones_oficiales').select('firma_id,emitida_at').in('firma_id', ids).order('emitida_at', { ascending: false }).limit(5000)) || [] : [];
+      const uso = new Map();
+      for (const u of usos) { const x = uso.get(u.firma_id) || { total: 0, ultima: null }; x.total++; x.ultima ||= u.emitida_at; uso.set(u.firma_id, x); }
+      const personas = [...new Set(firmas.flatMap(f => [f.admin_id, f.revocada_por]).filter(Boolean))];
+      const usuarios = personas.length ? ok(await db.from('usuarios').select('discord_id,username,avatar_url').in('discord_id', personas)) || [] : [];
+      const porId = new Map(usuarios.map(u => [String(u.discord_id), u]));
+      const titulares = [...new Set(firmas.filter(f => !f.revocada_at).map(f => f.admin_id))];
+      const roles = new Map(await Promise.all(titulares.map(async id => [id, await rolDe(id).catch(() => null)])));
+      res.json({
+        firmas: firmas.map(f => ({
+          id: f.id, nombre: f.nombre, cargo: f.cargo, huella: f.huella, creada_at: f.creada_at,
+          revocada_at: f.revocada_at, revocada_motivo: f.revocada_motivo,
+          revocada_por: f.revocada_por ? { id: f.revocada_por, usuario: porId.get(String(f.revocada_por))?.username || null } : null,
+          bloqueada_hasta: f.bloqueada_hasta && new Date(f.bloqueada_hasta) > new Date() ? f.bloqueada_hasta : null, intentos_fallidos: f.intentos_fallidos || 0,
+          titular: { id: f.admin_id, usuario: porId.get(String(f.admin_id))?.username || null, avatar: porId.get(String(f.admin_id))?.avatar_url || null,
+            rol: f.revocada_at ? undefined : roles.get(f.admin_id) ?? null },
+          presidencial: esCargoPresidencial(f.cargo),
+          usos: uso.get(f.id)?.total || 0, ultimo_uso: uso.get(f.id)?.ultima || null,
+        })),
+      });
+    } catch (e) { next(e); }
+  });
+
+  router.post('/portafirmas/firmas/:id/revocar', soloPresidencia, async (req, res, next) => {
+    try {
+      if (!/^\d{1,18}$/.test(String(req.params.id))) throw appError(400, 'Firma no válida.');
+      const motivo = limpiarTexto(req.body?.motivo, 5, 500, 'El motivo');
+      const filas = ok(await db.from('firmas_electronicas').update({ revocada_at: new Date().toISOString(), revocada_por: idDe(req), revocada_motivo: motivo })
+        .eq('id', Number(req.params.id)).is('revocada_at', null).select('admin_id,cargo'));
+      if (!filas?.length) throw appError(404, 'Esa firma no existe o ya estaba revocada.');
+      const f = filas[0];
+      if (String(f.admin_id) !== String(idDe(req))) {
+        await notificar(db, { discordId: String(f.admin_id), tipo: 'aviso', titulo: `Firma revocada: ${f.cargo}`.slice(0, 120),
+          cuerpo: `La Presidencia ha revocado tu firma electrónica. Motivo: ${motivo}`.slice(0, 300), enlace: '/portafirmas' }).catch(() => {});
+      }
+      res.json({ ok: true });
+    } catch (e) { next(e); }
+  });
+
+  router.post('/portafirmas/firmas/:id/desbloquear', soloPresidencia, async (req, res, next) => {
+    try {
+      if (!/^\d{1,18}$/.test(String(req.params.id))) throw appError(400, 'Firma no válida.');
+      const filas = ok(await db.from('firmas_electronicas').update({ intentos_fallidos: 0, bloqueada_hasta: null })
+        .eq('id', Number(req.params.id)).is('revocada_at', null).select('id'));
+      if (!filas?.length) throw appError(404, 'Esa firma no existe o está revocada.');
+      res.json({ ok: true });
+    } catch (e) { next(e); }
+  });
 }
 
 // ── Emisión de notificaciones ───────────────────────────────────────────────

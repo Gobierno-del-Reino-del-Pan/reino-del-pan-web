@@ -45,6 +45,7 @@ const ePAN = lazy(() => import("./pages/PDRN/ePAN.tsx"));
 const Acceso = lazy(() => import("./pages/Acceso"));
 const Registro = lazy(() => import("./pages/Registro"));
 const Tramitacion = lazy(() => import("./pages/Tramitacion"));
+const Portafirmas = lazy(() => import("./pages/Portafirmas"));
 const Igualdad = lazy(() => import("./pages/Igualdad"));
 
 
@@ -91,6 +92,7 @@ function App() {
           <Route path="/carpeta" component={Carpeta} />
           <Route path="/registro" component={Registro} />
           <Route path="/tramitacion" component={Tramitacion} />
+          <Route path="/portafirmas" component={Portafirmas} />
           <Route path="/verificar" component={Verificar} />
           <Route path="/verificar/:codigo" component={Verificar} />
           <Route path="/acceso" component={Acceso} />
