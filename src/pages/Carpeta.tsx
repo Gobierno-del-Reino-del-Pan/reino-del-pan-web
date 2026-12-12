@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
@@ -6,10 +6,15 @@ import {
   ArrowLeftRight, BadgeCheck, Check, ChevronLeft, ChevronRight, FolderOpen, UploadCloud,
   Copy, Download, Eye, EyeOff, FileBadge2, Filter, ImagePlus, LockKeyhole,
   LogOut, RefreshCw, Search, ShieldCheck, Star, Users, Wallet,
-  X, Zap, Database, ScrollText, Gem, Award,
+  X, Zap, Database, ScrollText, Gem, Award, Palette,
 } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import TemasPanel from "./carpeta/TemasPanel";
+import {
+  CSS_TEMAS, ESTADO_INICIAL, TEMA_ORIGINAL, buscarTema, guardarCache, leerCache, variablesTema,
+  type EstadoTemas, type TemaCarpeta,
+} from "./carpeta/temas";
 
 // Esta página usa /api/me (existente) y /api/citizen/* (router adjunto).
 // Los cambios de propietario de un Pokémon NUNCA se hacen desde el navegador.
@@ -41,7 +46,7 @@ type PokemonCatch = {
   id: number | null; pokemon_id: number; pokemon_name: string; level: number;
   is_shiny: boolean; ball_used: string; created_at: string | null;
 };
-type Tab = "identidad" | "familia" | "rotomi" | "roles" | "carpetas";
+type Tab = "identidad" | "familia" | "rotomi" | "roles" | "carpetas" | "temas";
 type SearchPerson = { id: string; username: string; avatar: string; };
 type PublicCitizen = {
   username: string; avatar: string; level: number | null;
@@ -219,6 +224,24 @@ export default function Carpeta() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
+  // Temas: la copia local evita un parpadeo con el tema por defecto mientras llega el guardado.
+  const [temas, setTemas] = useState<EstadoTemas>(() => leerCache() ?? ESTADO_INICIAL);
+  const [temaPrevio, setTemaPrevio] = useState<TemaCarpeta | null>(null);
+  const [temaGuardando, setTemaGuardando] = useState(false);
+  const [temaMensaje, setTemaMensaje] = useState("");
+  const temaVisible = temaPrevio ?? buscarTema(temas, temas.activo);
+  const guardarTemas = useCallback(async (nuevo: EstadoTemas) => {
+    const anterior = temas;
+    setTemas(nuevo); setTemaGuardando(true); setTemaMensaje("");
+    try {
+      const r = await api<{ theme: EstadoTemas; }>("/api/citizen/theme", { method: "PUT", body: JSON.stringify(nuevo) });
+      setTemas(r.theme); guardarCache(r.theme); setTemaMensaje("Tema guardado en tu cuenta.");
+      return true;
+    } catch (e) {
+      setTemas(anterior); setTemaMensaje(e instanceof Error ? `No se pudo guardar: ${e.message}` : "No se pudo guardar el tema.");
+      return false;
+    } finally { setTemaGuardando(false); }
+  }, [temas]);
 
   useEffect(() => {
     let alive = true;
@@ -239,6 +262,10 @@ export default function Carpeta() {
         const result = await api<{ progress: LevelProgress; }>("/api/citizen/progress");
         if (alive) setProgress(result.progress);
       } catch (err) { if (alive) console.warn("Progreso:", err); }
+      try {
+        const t = await api<{ theme: EstadoTemas | null; }>("/api/citizen/theme");
+        if (alive) { const v = t.theme ?? ESTADO_INICIAL; setTemas(v); guardarCache(v); }
+      } catch (err) { if (alive) console.warn("Temas:", err); }
       // El perfil adicional se recupera a través del mismo backend autenticado.
       try {
         const d = await api<{ profile: Profile | null; }>("/api/citizen/profile");
@@ -335,6 +362,7 @@ export default function Carpeta() {
     { key: "rotomi", label: "Rotomi PC", icon: Database },
     { key: "roles", label: "Mis roles", icon: Award },
     { key: "carpetas", label: "Otras carpetas", icon: FolderOpen },
+    { key: "temas", label: "Temas", icon: Palette },
   ];
 
   async function downloadCertificate(acta: Acta) {
@@ -414,7 +442,7 @@ export default function Carpeta() {
     finally { setTransferBusy(false); }
   }
 
-  return <div className="cp-page">
+  return <div className="cp-page" data-themed={temaVisible.id !== TEMA_ORIGINAL} style={variablesTema(temaVisible)}>
     <style>{`
 /* CARPETA 4.0 · Estado Paniense — Liquid Glass / RMNeue */
 .cp-page{--cp-font:"RMNeue","RM Neue",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--cp-ink:#30263b;--cp-muted:#73687c;--cp-plum:#6e447f;--cp-frost:rgba(255,255,255,.60);--cp-edge:rgba(255,255,255,.87);--cp-focus:#8651b0;color:var(--cp-ink);min-height:100vh;overflow-x:clip;background:radial-gradient(ellipse 600px 550px at 96% 5%,rgba(198,161,242,.32),transparent 75%),radial-gradient(ellipse 580px 510px at 0% 28%,rgba(247,218,215,.38),transparent 75%),radial-gradient(ellipse 670px 510px at 65% 96%,rgba(218,203,241,.48),transparent 75%),linear-gradient(155deg,#f9f7fb 0%,#f5eff7 55%,#f4eef9 100%)}
@@ -598,6 +626,7 @@ export default function Carpeta() {
 .cp-page .cp-mini-stats{align-items:stretch}
 .cp-page .cp-mini{display:flex;flex-direction:column;gap:0}
 .cp-page .cp-money-below{margin-top:auto;padding-top:14px}
+${CSS_TEMAS}
 @media(max-width:620px){.cp-page .cp-panel-title{font-size:clamp(26px,7.2vw,34px)!important}.cp-page .cp-hero-intro>.cp-title{font-size:clamp(33px,8.5vw,43px)!important}.cp-page .cp-panel-action{align-self:flex-start}.cp-page .cp-panel-heading{flex-basis:100%}.cp-page .cp-hero-intro{gap:11px!important}}
     `}</style>
     <Header />
@@ -770,6 +799,9 @@ export default function Carpeta() {
                         <p className="cp-public-privacy"><LockKeyhole size={15} /> Por privacidad, no se publican DPI, datos de nacimiento, domicilio, economía, relaciones familiares ni documentos del Registro Civil.</p>
                       </Panel>}
                     </>}
+                    {tab === "temas" && <Panel title="Temas de tu Carpeta" eyebrow="Personalización" action={<Palette size={26} />}>
+                      <TemasPanel estado={temas} guardando={temaGuardando} mensaje={temaMensaje} onGuardar={guardarTemas} onPrevisualizar={setTemaPrevio} />
+                    </Panel>}
                     <div className="cp-footer-action"><a href="/auth/logout" className="cp-btn cp-btn-light"><LogOut size={15} /> Cerrar sesión de Discord</a></div>
                   </div>
                 </>}

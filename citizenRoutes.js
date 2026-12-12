@@ -107,6 +107,42 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
     } catch (error) { next(error); }
   });
 
+  // Temas de la Carpeta: se guardan en usuarios.carpeta_tema tras validarlos aquí.
+  const HEX = /^#[0-9a-f]{6}$/i;
+  const THEME_ID = /^(p|c)-[a-z0-9-]{1,24}$/;
+  function cleanTheme(body) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw appError(400, 'Tema no válido.');
+    const list = Array.isArray(body.personalizados) ? body.personalizados : [];
+    if (list.length > 8) throw appError(400, 'Puedes guardar como máximo 8 temas propios.');
+    const personalizados = list.map(t => {
+      const nombre = typeof t?.nombre === 'string' ? t.nombre.trim().slice(0, 24) : '';
+      if (!nombre || !THEME_ID.test(String(t?.id || '')) || !String(t.id).startsWith('c-') ||
+        !HEX.test(String(t?.acento || '')) || !HEX.test(String(t?.fondo || '')) || typeof t?.oscuro !== 'boolean')
+        throw appError(400, 'Uno de tus temas tiene datos no válidos.');
+      return { id: t.id, nombre, acento: t.acento.toLowerCase(), fondo: t.fondo.toLowerCase(), oscuro: t.oscuro };
+    });
+    if (new Set(personalizados.map(t => t.id)).size !== personalizados.length) throw appError(400, 'Hay temas repetidos.');
+    const activo = String(body.activo || 'p-lavanda');
+    if (!THEME_ID.test(activo) || (activo.startsWith('c-') && !personalizados.some(t => t.id === activo)))
+      throw appError(400, 'El tema activo no existe.');
+    return { activo, personalizados };
+  }
+  router.get('/theme', async (req, res, next) => {
+    try {
+      const rows = requireResult(await supabaseAdmin.from('usuarios').select('carpeta_tema').eq('discord_id', req.citizenId).limit(1));
+      res.json({ theme: rows?.[0]?.carpeta_tema || null });
+    } catch (error) { next(error); }
+  });
+  router.put('/theme', async (req, res, next) => {
+    try {
+      const theme = cleanTheme(req.body);
+      const data = requireResult(await supabaseAdmin.from('usuarios').update({ carpeta_tema: theme })
+        .eq('discord_id', req.citizenId).select('carpeta_tema'));
+      if (!data?.length) throw appError(404, 'Tu perfil aún no existe en usuarios. Usa el bot para inicializarlo.');
+      res.json({ theme: data[0].carpeta_tema });
+    } catch (error) { next(error); }
+  });
+
   // Las fotos se suben desde el dispositivo al Storage del proyecto. No se piden URLs.
   // Crear antes el bucket público `carpeta-cantantes` (SQL incluido).
   router.post('/profile/image', raw({ type: ['image/png', 'image/jpeg', 'image/webp'], limit: '2mb' }), async (req, res, next) => {

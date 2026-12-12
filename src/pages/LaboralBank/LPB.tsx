@@ -23,6 +23,7 @@ type RoomHistory = { room_id: string; wager: number; payout: number; status: str
 const NAMES: Record<Game, string> = { blackjack: 'Blackjack', roulette: 'Ruleta', slots: 'Tragaperras', coin: 'Cara o cruz', dice: 'Dados', krule: 'Modo Krule', bingo: 'Bingo en vivo' };
 const ICONS: Record<Game, string> = { blackjack: '♠', roulette: '◉', slots: '🎰', coin: '🪙', dice: '⚄', krule: '♛', bingo: '🎱' };
 const GAME_RULES: Record<Game, string> = { blackjack: 'Acércate a 21 sin pasarte. Solo: decides cada carta. En mesa: eliges estrategia antes del reparto.', roulette: 'Un único número compartido para toda la sala. El 0 es verde; pleno ×36, rojo/negro/par/impar ×2.', slots: 'Los tres rodillos son iguales para todos en la sala. Tres 7️⃣ ×40; otro trío ×12; pareja: recuperas la mitad.', coin: 'La misma moneda cae para todos los jugadores. Acierta para cobrar ×2.', dice: 'Un dado para todos. Adivina del 1 al 6 para ganar ×6.', krule: 'Tres dados compartidos. Trío ×12, pareja ×1,2, tres distintos que sumen 14 o más ×2.', bingo: 'Cartones 5×5 diferentes por persona, mínimo 5 jugadores. Bolas en vivo. El bote reparte 20 % para la primera línea y 80 % para el primer bingo.' };
+const TAGLINES: Record<Game, string> = { bingo: 'Bolas en vivo: línea y bingo se llevan el bote.', roulette: 'Rojo, negro, par o pleno ×36.', blackjack: 'Llega a 21 sin pasarte.', slots: 'Tres rodillos y el 777 ×40.', coin: 'Una moneda para todos. Acierta y ×2.', dice: 'Adivina del 1 al 6 y gana ×6.', krule: 'Tres dados: trío ×12, suma 14+ ×2.' };
 const fmt = (n: any) => Number(n ?? 0).toLocaleString('es-ES');
 const dt = (s?: string) => s ? new Date(s).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 const uuid = () => crypto.randomUUID();
@@ -106,7 +107,7 @@ function SportsMatch({ e, stats, onBet, busy, valid, now }: { e: Match; stats?: 
             <div className="bp2-team"><Shield src={e.away_crest} teamId={e.away_team_id} name={e.away_team} /><strong>{e.away_team}</strong><small>VISITANTE</small></div>
         </div>
         <div className="bp2-match-pool"><span>◉ {fmt(stats?.participants)} boletos</span><span>Bote virtual · {fmt(stats?.total)} PND</span></div>
-        <div className="bp2-markets bp3-markets" aria-label={`Pronósticos: ${e.home_team} contra ${e.away_team}`}>{([['home', '1', 'LOCAL'], ['draw', 'X', 'EMPATE'], ['away', '2', 'VISITANTE']] as const).map(([p, t, desc]) => { const onPick = Number(stats?.stakes?.[p] ?? 0); const total = Number(stats?.total ?? 0); const quote = onPick > 0 ? `×${(total / onPick).toFixed(2)}` : 'Sin apuestas'; return <button key={p} disabled={!upcoming || busy || !valid} onClick={() => onBet(e, p)} aria-label={`Apostar a ${desc.toLowerCase()}, cuota estimada ${quote}`}><span><small>{t}</small><em>{desc}</em></span><strong>{quote}</strong></button> })}</div>
+        <div className="bp2-markets bp3-markets" aria-label={`Pronósticos: ${e.home_team} contra ${e.away_team}`}>{([['home', '1', 'LOCAL'], ['draw', 'X', 'EMPATE'], ['away', '2', 'VISITANTE']] as const).map(([p, t, desc]) => { const onPick = Number(stats?.stakes?.[p] ?? 0); const total = Number(stats?.total ?? 0); const quote = onPick > 0 ? `×${(total / onPick).toFixed(2)}` : 'Sin apuestas'; return <button key={p} disabled={!upcoming || busy || !valid} onClick={() => onBet(e, p)} aria-label={`Apostar a ${desc.toLowerCase()}, cuota estimada ${quote}`}><span><small>{t}</small><em>{desc}</em></span><strong className={onPick > 0 ? '' : 'is-empty'}>{quote}</strong></button> })}</div>
         {upcoming ? <p className="bp3-match-hint">Cierre preventivo en {remaining > 60 ? `${Math.floor(remaining / 60)} h ${remaining % 60} min` : `${remaining} min`} · hora local {dt(e.starts_at)}</p> :
             <p className="bp2-match-closed">{e.status === 'finished' ? 'Consulta el resultado y tu premio en «Mis apuestas».' : e.status === 'scheduled' && kickedOff ? 'Ya ha llegado la hora de inicio; pendiente de la siguiente actualización del proveedor.' : e.status === 'scheduled' ? 'A menos de dos minutos del inicio, el mercado está cerrado.' : 'No se aceptan apuestas durante o después del partido.'}</p>}
     </article>;
@@ -162,6 +163,140 @@ const CSS = String.raw`
 @media(prefers-reduced-motion:reduce){.bp2 .bp3-roulette.is-rolling .bp3-wheel-disc,.bp2 .bp3-slots.is-rolling .bp3-reel span,.bp2 .bp3-game-symbol.is-rolling,.bp2 .bp3-game-symbol.is-rolling span,.bp2 .bp2-last{animation:none!important}.bp2 .bp2-match{transition:none!important}}
 
 @media(prefers-reduced-motion:reduce){.bp2 *,.bp2 *:before,.bp2 *:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* BetPan 4: rediseño visual. Misma estructura y textos; capa de estilo encima de 2.x/3.x. */
+.bp2{--bg:#060d12;--surface:#0d1a22;--surface2:#122430;--edge:#203743;--edge2:#2c4a58;--txt:#eef7fa;--muted:#8ea7b3;--gold:#ecc878;--gold2:#c99a4b;--cyan:#7fdbe6;--green:#6fe0ae;--red:#ff8f98;background:radial-gradient(1200px 600px at 85% -10%,#173b4566,transparent 60%),radial-gradient(900px 520px at -10% 30%,#2a241455,transparent 60%),var(--bg);background-attachment:fixed}
+.bp2{overflow:clip}
+.bp2 h1,.bp2 h2,.bp2 h3{font-size-adjust:none}
+.bp2 :is(h2,h3){font-family:Inter,ui-sans-serif,system-ui,sans-serif;font-weight:850;text-transform:none}
+.bp2 .bp2-secondary{font-size:12px}.bp2 .bp2-primary{font-size:14px}.bp2 .bp2-brand h1{font-size:clamp(62px,7.4vw,108px);line-height:.9}
+.bp2 .bp2-iconbtn{font-size:12px;line-height:1;display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 15px;background:#132a35;border-color:var(--edge2)}
+.bp2 .bp2-iconbtn:hover:not(:disabled){border-color:var(--gold);color:#fff3d6}
+.bp2-kicker{font-size:10px;letter-spacing:.2em;color:var(--cyan);font-weight:850}
+/* Cabecera */
+.bp2-ticker{padding:16px 2px 14px}
+.bp2-hero{grid-template-columns:minmax(0,1fr) minmax(250px,320px);align-items:center;min-height:0;padding:30px clamp(22px,3.6vw,46px);border-radius:26px;border:1px solid #23404c;background:radial-gradient(520px 260px at 88% 0%,#e8c46f26,transparent 70%),radial-gradient(600px 300px at 0% 100%,#3fc7c81f,transparent 70%),linear-gradient(130deg,#0e212b,#08141b 70%);box-shadow:0 30px 60px -30px #000c,inset 0 1px 0 #ffffff0d}
+.bp2-hero:before{opacity:.05}
+.bp2-hero:after{content:'';position:absolute;right:-60px;top:-80px;width:280px;height:280px;border-radius:50%;border:1px solid #e8c46f2b;box-shadow:0 0 0 30px #e8c46f0a,0 0 0 60px #e8c46f07;pointer-events:none}
+.bp2-brand{margin-top:12px}.bp2-brand h1 span{background:linear-gradient(100deg,#f8dd9c,#d7a552 45%,#fff0c4 55%,#d7a552);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:bp4shine 6s ease-in-out infinite}
+.bp2-hero p{color:#a7c0ca;font-size:13.5px;max-width:560px}
+.bp2-chip-row span{background:#ffffff08;border-color:#ffffff1a;color:#c6dde3;padding:7px 12px;backdrop-filter:blur(6px)}
+.bp2-hero-right{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bp2-hero-stat{padding:16px;border-radius:18px;background:#ffffff07;border:1px solid #ffffff14;backdrop-filter:blur(10px)}
+.bp2-hero-stat small{font-size:9px;letter-spacing:.14em;color:#8fb3bf}
+.bp2-hero-stat b{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:clamp(24px,2.6vw,32px);font-variant-numeric:tabular-nums}
+.bp2-hero-stat b strong{font-size:.62em;opacity:.9}
+/* Cartera */
+.bp2-wallet{position:relative;margin:14px 0 24px;padding:14px 16px 14px 20px;border-radius:20px;background:linear-gradient(100deg,#151f1d,#0e1d25 45%);border:1px solid #3b4a3f;box-shadow:inset 0 1px 0 #ffffff0a;overflow:hidden}
+.bp2-wallet:before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:linear-gradient(var(--gold),var(--gold2))}
+.bp2-balance .coin{width:46px;height:46px;font-size:24px;background:radial-gradient(circle at 35% 30%,#fff1c2,#d8a957 55%,#8c6526);color:#3a2a0d;border:0;box-shadow:0 6px 16px #d8a95733,inset 0 -3px 6px #0003}
+.bp2-balance small{font-size:10px;color:#a59f80;letter-spacing:.14em}
+.bp2-balance strong{font-variant-numeric:tabular-nums;font-size:clamp(24px,2.8vw,34px)}
+.bp2-wallet-choice{background:#071118;border-color:#2b4250;border-radius:13px}
+.bp2-wallet-choice button{border-radius:9px;font-variant-numeric:tabular-nums}
+.bp2-wallet-choice button.active{background:linear-gradient(120deg,#f3d48d,#d0a258);color:#1b1408;box-shadow:0 4px 12px #d0a25833}
+/* Navegación */
+.bp2-layout{grid-template-columns:232px minmax(0,1fr);gap:26px}
+.bp2-sidebar{top:96px;padding:10px;border-radius:20px;background:linear-gradient(180deg,#0e1c25,#0a161d);border-color:#1d3440}
+.bp2-nav-label{font-size:9px;letter-spacing:.18em;color:#5f8495;padding:12px 10px 7px}
+.bp2-nav{gap:2px}
+.bp2-nav button{padding:9px 10px;border-radius:12px;color:#a9c0cb;font-weight:700;font-size:12.5px;position:relative}
+.bp2-nav button i{display:grid;place-items:center;width:30px;height:30px;min-width:30px;border-radius:9px;background:#ffffff08;border:1px solid #ffffff0d;font-size:15px}
+.bp2-nav button:hover{background:#ffffff08;color:#e5f3f7}
+.bp2-nav button.active{background:linear-gradient(90deg,#e8c46f1f,#e8c46f05);color:#fbe7b8;box-shadow:inset 0 0 0 1px #e8c46f33}
+.bp2-nav button.active i{background:linear-gradient(140deg,#f3d48d,#c99a4b);border-color:transparent;color:#24190a}
+.bp2 .bp2-nav button:not(:disabled):hover{transform:none}
+.bp2-sidebar-note{margin-top:12px;border-radius:14px;border-color:#3d3a28;background:#1b1a12;font-size:10.5px}
+/* Encabezados de sección */
+.bp2-section{align-items:end;margin:2px 0 18px;padding-bottom:16px;border-bottom:1px solid #1b313c}
+.bp2-section h2{display:flex;align-items:center;gap:12px;font-size:clamp(26px,2.8vw,36px);letter-spacing:-.04em;margin:8px 0 6px;line-height:1.08}
+.bp2-section p{color:#8fa9b5;max-width:640px}
+.bp2-tag{border-color:#2c5c4c;background:#0f2a22;color:#8eeabd;letter-spacing:.08em;padding:8px 12px;display:inline-flex;align-items:center;gap:6px}
+.bp2-info{background:#0d1f28;border-color:#1f3a47;border-left:3px solid #4fb7c4;border-radius:14px;color:#a9c5cf}
+.bp2-empty{background:repeating-linear-gradient(135deg,#0d1f28,#0d1f28 12px,#0f222c 12px,#0f222c 24px);border-color:#2a4653;border-radius:18px}
+/* Lanzador de juegos */
+.bp4-launch-head{display:flex;justify-content:space-between;align-items:end;gap:14px;flex-wrap:wrap;margin:28px 0 14px}
+.bp4-launch-head h3{margin:6px 0 0;font-size:22px;letter-spacing:-.03em}
+.bp4-launch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.bp2 .bp4-game{--g:#7fdbe6;position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-height:168px;padding:18px;border-radius:20px;text-align:left;border:1px solid #ffffff12;color:var(--txt);background:radial-gradient(160px 120px at 100% 0%,color-mix(in srgb,var(--g) 26%,transparent),transparent 70%),linear-gradient(160deg,#112630,#0a171e);overflow:hidden;transition:transform .2s,border-color .2s,box-shadow .2s}
+.bp2 .bp4-game:not(:disabled):hover{transform:translateY(-4px);border-color:color-mix(in srgb,var(--g) 55%,transparent);box-shadow:0 18px 34px -16px color-mix(in srgb,var(--g) 60%,transparent)}
+.bp4-game i{font-style:normal;display:grid;place-items:center;width:46px;height:46px;margin-bottom:8px;border-radius:14px;font-size:24px;background:color-mix(in srgb,var(--g) 16%,#0a171e);border:1px solid color-mix(in srgb,var(--g) 35%,transparent);color:var(--g)}
+.bp4-game strong{font-size:15px}
+.bp2 .bp4-game small{margin-top:auto;padding-top:8px}
+.bp4-game span{font-size:11.5px;color:#93adb8;line-height:1.45}
+.bp4-game small{margin-top:6px;font-size:9.5px;font-weight:850;letter-spacing:.1em;text-transform:uppercase;color:var(--g)}
+.bp2 .bp4-game.bp4-game-bingo{--g:#f2b35b}.bp2 .bp4-game.bp4-game-roulette{--g:#ff7d8c}.bp2 .bp4-game.bp4-game-blackjack{--g:#8de0b8}.bp2 .bp4-game.bp4-game-slots{--g:#f3d48d}.bp2 .bp4-game.bp4-game-coin{--g:#f0c661}.bp2 .bp4-game.bp4-game-dice{--g:#a9b8ff}.bp2 .bp4-game.bp4-game-krule{--g:#d59cff}.bp2 .bp4-game.bp4-game-sports{--g:#6fe0ae}
+/* Mesa de casino */
+.bp2-mode{border-radius:13px;background:#08131a;border-color:#243e4b}
+.bp2-mode button{border-radius:9px}
+.bp2-mode button.active{background:#1d4250;color:#fff;box-shadow:inset 0 0 0 1px #4f8794}
+.bp2-panel{border-radius:24px;border-color:#22404c;background:linear-gradient(150deg,#0f222c,#0a171e);box-shadow:0 30px 60px -36px #000}
+.bp2-casino{grid-template-columns:minmax(0,1.3fr) minmax(300px,.7fr);min-height:400px}
+.bp2-stage{min-height:400px;border-right:1px solid #1f3a46;background:radial-gradient(circle at 50% 45%,#1d5a4e 0%,#11392f 38%,#0a2026 72%,#08171d 100%)}
+.bp2-stage:before{width:340px;height:340px;border:1px solid #e8c46f22;box-shadow:0 0 0 22px #e8c46f08}
+.bp2-stage:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(transparent 55%,#0007);}
+.bp2-stage-caption{z-index:1;padding:7px 13px;border-radius:99px;background:#0006;border:1px solid #ffffff14;color:#d8efe8;font-size:10px}
+.bp2-stage>*{position:relative;z-index:1}
+.bp3-wheel-hub strong{white-space:nowrap;font-size:clamp(22px,2.4vw,30px);font-variant-numeric:tabular-nums}
+.bp2-config{padding:28px;display:flex;flex-direction:column;background:linear-gradient(180deg,#0f212a,#0b1820)}
+.bp2-config h3{font-size:20px;margin-bottom:4px}
+.bp2-config label{color:#9fbac4;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:800}
+.bp2-stake-input{border-radius:14px;background:#061017;border-color:#2b4a58;padding:12px 16px;transition:border-color .2s,box-shadow .2s}
+.bp2-stake-input:focus-within{border-color:var(--gold);box-shadow:0 0 0 3px #e8c46f22}
+.bp2 .bp2-stake-input input{font-variant-numeric:tabular-nums}
+.bp2-preset button{border-radius:10px;background:#11262f;border-color:#2a4452;font-variant-numeric:tabular-nums}
+.bp2-preset button:hover:not(:disabled){border-color:var(--gold);color:#fbe7b8}
+.bp2-select{border-radius:12px;background:#061017;border-color:#2b4a58;padding:13px}
+.bp2-primary{margin-top:auto;border-radius:14px;padding:16px;font-size:14px;background:linear-gradient(120deg,#fde7a8,#e1b463 50%,#c99543);box-shadow:0 14px 28px -12px #e1b463aa,inset 0 1px 0 #fff8}
+.bp2-config .bp2-primary{margin-top:24px}
+.bp2-secondary{border-radius:12px;background:#132e39;border-color:#2e5260}
+.bp2-secondary:hover:not(:disabled){border-color:var(--gold)}
+.bp2-last{border-radius:18px;background:linear-gradient(100deg,#123227,#0e222a);border-color:#2c5a48}
+/* Salas */
+.bp2-room-card{border-radius:20px;background:linear-gradient(160deg,#12303a,#0b1a21);border-color:#264553}
+.bp2-room-big{border-radius:24px;background:radial-gradient(700px 300px at 50% -10%,#1d4e4f,transparent 70%),#0b1a21;border-color:#29505d}
+.bp2-progress{height:8px;background:#ffffff0d}
+.bp2-progress i{background:linear-gradient(90deg,#6fe0ae,#ecc878);box-shadow:0 0 14px #ecc87866}
+.bp2-room-stage,.bp2-room-aside{border-radius:18px}
+/* Deportes */
+.bp2-bet-form{padding:12px 14px;border-radius:16px;background:#0c1c24;border:1px solid #1f3946;align-items:center}
+.bp2-bet-form label{display:flex;align-items:center;gap:9px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#9fbac4}
+.bp2 .bp2-bet-form input{background:#061017;border-color:#2b4a58;border-radius:10px;font-weight:800;font-variant-numeric:tabular-nums;width:110px}
+.bp2-bet-form .bp2-secondary{margin-left:auto}
+.bp3-leagues button{border-radius:16px;background:#0e2029;border-color:#1f3946;min-height:92px}
+.bp3-leagues button:hover,.bp3-leagues button.active{background:linear-gradient(160deg,#2a2a1c,#141c1a);border-color:#c9a45f;color:#fbe7b8}
+.bp2-filters button{background:#0e2029;border-color:#26424f}
+.bp2-filters button.active{background:linear-gradient(120deg,#f3d48d,#d0a258);border-color:transparent;color:#1b1408}
+.bp2-match{border-radius:22px;background:linear-gradient(165deg,#112630,#0a171e)}
+.bp3-match-open{border-left:1px solid #294754;box-shadow:inset 0 3px 0 #4fd1a4,0 12px 26px #0002}
+.bp3-markets button{border-radius:13px;background:#0f2530;min-width:0;gap:6px}
+.bp3-markets strong{white-space:nowrap}
+.bp3-markets strong.is-empty{font-size:10.5px;font-weight:750;color:#7fa2ae;letter-spacing:.02em}
+/* Boletos */
+.bp2-bet-card{border-radius:20px;background:linear-gradient(130deg,#112630,#0a171e);border-color:#22404c}
+.bp2-bet-stats{border-color:#1f3946}
+.bp2-hist-row{transition:background .15s}.bp2-hist-row:hover{background:#ffffff05}
+.bp2-footer{border-color:#1b313c}
+@keyframes bp4shine{0%,100%{background-position:100% 0}50%{background-position:0 0}}
+@media(max-width:1250px){.bp4-launch{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1100px){.bp2-casino{grid-template-columns:1fr}.bp2-stage{border-right:0;border-bottom:1px solid #1f3a46;min-height:340px}.bp2-config .bp2-primary{margin-top:22px}}
+@media(max-width:800px){
+.bp2-hero{grid-template-columns:1fr}.bp2-hero:after{display:none}
+.bp2-sidebar{position:sticky;top:84px;z-index:20;display:flex;gap:6px;overflow-x:auto;padding:6px;border-radius:16px;margin:0 0 18px;background:#0a161dee;backdrop-filter:blur(12px);scrollbar-width:none}
+.bp2-sidebar::-webkit-scrollbar{display:none}
+.bp2-sidebar .bp2-nav-label{display:none}
+.bp2 .bp2-sidebar .bp2-nav{display:flex;gap:6px;grid-template-columns:none}
+.bp2 .bp2-sidebar .bp2-nav button{flex:none;flex-direction:row;gap:7px;padding:7px 12px 7px 7px;font-size:12px;white-space:nowrap;border-radius:11px}
+.bp2 .bp2-sidebar .bp2-nav button i{width:26px;height:26px;min-width:26px;font-size:13px}
+.bp4-launch{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:580px){
+.bp2-hero{padding:22px 18px}.bp2 .bp2-brand h1{font-size:clamp(46px,14vw,64px)}.bp2-hero-right{display:grid;grid-template-columns:1fr 1fr}
+.bp2-chip-row span:nth-child(n+3){display:none}
+.bp2-wallet{padding:14px}
+.bp2 .bp2-iconbtn{margin-left:auto}
+.bp2-section{align-items:start}
+.bp2-stage{min-height:300px}.bp2-stage:before{width:260px;height:260px}
+.bp4-game{min-height:150px;padding:15px}
+.bp2-bet-form .bp2-secondary{margin-left:0;width:100%}}
 /* La ventana de confirmación se pinta fuera de .bp2: necesita sus propios colores y tipografía. */
 .bp2-modal{color:#f1fafc;font-family:Inter,ui-sans-serif,system-ui,sans-serif}.bp2-modal *{box-sizing:border-box}.bp2-modal h3{font-family:inherit;font-size-adjust:none;font-weight:800;color:#f1fafc;letter-spacing:-.02em}.bp2-modal .bp2-bet-stats strong{color:#f1fafc}.bp2-modal .bp2-bet-stats small{color:#9cb8c3}.bp2-modal button{font:inherit;font-size:13px;font-weight:800;cursor:pointer}.bp2-modal .bp3-modal-teams h3{font-size:18px;line-height:1.25}.bp2-modal button:disabled{opacity:.5;cursor:not-allowed}
 `;
@@ -266,7 +401,7 @@ export default function BetPan() {
         <div className="bp2-layout"><aside className="bp2-sidebar"><div className="bp2-nav-label">EXPLORAR BETPAN</div><div className="bp2-nav"><button className={tab === 'lobby' ? 'active' : ''} onClick={() => section('lobby')}><i>◉</i> Salas en directo</button>{(['bingo', 'roulette', 'blackjack', 'slots', 'coin', 'dice', 'krule'] as Game[]).map(g => <button className={tab === g ? 'active' : ''} onClick={() => section(g)} key={g}><i>{ICONS[g]}</i>{NAMES[g]}</button>)}</div><div className="bp2-nav-label">DEPORTES Y ACTIVIDAD</div><div className="bp2-nav"><button className={tab === 'sports' ? 'active' : ''} onClick={() => section('sports')}><i>⚽</i> Partidos y resultados</button><button className={tab === 'mybets' ? 'active' : ''} onClick={() => section('mybets')}><i>▤</i> Mis apuestas ({myBets.length})</button><button className={tab === 'history' ? 'active' : ''} onClick={() => section('history')}><i>◷</i> Mi historial</button></div><div className="bp2-sidebar-note"><b>JUEGO FICTICIO</b><br />Los saldos son Panedas virtuales. No existen compras, conversiones ni retiradas en euros.</div></aside>
             <main className="bp2-content" key={tab}><div className="bp2-banners">{error && <div role="alert" className="bp2-banner error">{error} {error.includes('Discord') && <a href="/auth/discord">Iniciar sesión ↗</a>}</div>}{notice && <div role="status" className="bp2-banner success">{notice}</div>}</div>
                 {tab === 'lobby' && <><div className="bp2-section"><div><div className="bp2-kicker">SOCIAL / TODAS LAS MESAS</div><h2>La sala de juego</h2><p>Juega con ciudadanos reales. Las partidas se sincronizan entre todos los participantes.</p></div><span className="bp2-tag">◉ EN DIRECTO</span></div><div className="bp2-info">Las salas cierran inscripciones a los 30 segundos. El mínimo es de 2 personas en el casino y 5 en el bingo. Si no se alcanza, la apuesta se devuelve íntegramente. Las partidas avanzan mientras hay participantes consultando la sala.</div>
-                    {liveRooms.length === 0 ? <div className="bp2-empty">No hay mesas abiertas ahora mismo. Selecciona un juego en el menú y pulsa «Crear o unirme a una sala».</div> : <div className="bp2-rooms-grid">{liveRooms.map(r => <div className="bp2-room-card" key={r.id}><div><span>{ICONS[r.game]} {NAMES[r.game]}</span><small>{statusName(r.status)}</small></div><h3>{r.participants} / {r.minPlayers} <small>mínimo</small></h3><div><b>{r.joined ? 'Ya participas' : 'Mesa compartida'}</b>{r.status === 'joining' ? <Timer end={r.starts_at} now={clock} /> : <span>Jugando</span>}</div><button className="bp2-secondary" onClick={() => { setRoomId(r.id); setRoom(null) }}>Ver sala →</button></div>)}</div>}</>}
+                    {liveRooms.length === 0 ? <div className="bp2-empty">No hay mesas abiertas ahora mismo. Selecciona un juego en el menú y pulsa «Crear o unirme a una sala».</div> : <div className="bp2-rooms-grid">{liveRooms.map(r => <div className="bp2-room-card" key={r.id}><div><span>{ICONS[r.game]} {NAMES[r.game]}</span><small>{statusName(r.status)}</small></div><h3>{r.participants} / {r.minPlayers} <small>mínimo</small></h3><div><b>{r.joined ? 'Ya participas' : 'Mesa compartida'}</b>{r.status === 'joining' ? <Timer end={r.starts_at} now={clock} /> : <span>Jugando</span>}</div><button className="bp2-secondary" onClick={() => { setRoomId(r.id); setRoom(null) }}>Ver sala →</button></div>)}</div>}<div className="bp4-launch-head"><div><div className="bp2-kicker">ELIGE TU MESA</div><h3>¿A qué jugamos hoy?</h3></div><span className="bp2-muted">Juega solo al instante o abre una mesa compartida.</span></div><div className="bp4-launch">{(['bingo', 'roulette', 'blackjack', 'slots', 'coin', 'dice', 'krule'] as Game[]).map(g => { const open = liveRooms.filter(r => r.game === g).length; return <button key={g} className={'bp4-game bp4-game-' + g} onClick={() => section(g)}><i aria-hidden="true">{ICONS[g]}</i><strong>{NAMES[g]}</strong><span>{TAGLINES[g]}</span><small>{open ? `${open} ${open === 1 ? 'mesa abierta' : 'mesas abiertas'}` : g === 'bingo' ? 'Mínimo 5 jugadores' : 'Solo o en mesa'}</small></button> })}<button className="bp4-game bp4-game-sports" onClick={() => section('sports')}><i aria-hidden="true">⚽</i><strong>Fútbol</strong><span>Bote compartido en partidos europeos.</span><small>{totalOpen} partidos abiertos</small></button></div></>}
                 {game && <><div className="bp2-section"><div><div className="bp2-kicker">CASINO / {game.toUpperCase()}</div><h2>{ICONS[game]} {NAMES[game]}</h2><p>{GAME_RULES[game]}</p></div><span className="bp2-tag">100 % VIRTUAL</span></div>
                     <div className="bp2-mode"><button className={gameMode === 'social' || game === 'bingo' ? 'active' : ''} onClick={() => setGameMode('social')}>◉ Mesa compartida</button>{game !== 'bingo' && <button className={gameMode === 'solo' ? 'active' : ''} onClick={() => setGameMode('solo')}>♠ Jugar solo</button>}</div>
                     <div className="bp2-panel bp2-casino"><div className="bp2-stage">
