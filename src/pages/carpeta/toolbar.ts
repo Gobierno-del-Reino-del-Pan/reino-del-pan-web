@@ -12,10 +12,10 @@ export const CSS_TOOLBAR = `
     position: fixed; z-index: 70; left: 50%; transform: translateX(-50%);
     bottom: calc(10px + env(safe-area-inset-bottom));
     width: calc(100% - 20px); max-width: 480px; margin: 0;
-    display: flex; flex-wrap: nowrap; gap: 2px; padding: 6px;
+    display: flex; flex-wrap: nowrap; gap: 2px; padding: 5px;
     overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
     scrollbar-width: none; -webkit-overflow-scrolling: touch;
-    border-radius: 34px;
+    border-radius: 30px;
     background:
       linear-gradient(180deg, rgba(255,255,255,.58) 0%, rgba(255,255,255,.30) 55%, rgba(255,255,255,.38) 100%);
     -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(1.05);
@@ -28,8 +28,8 @@ export const CSS_TOOLBAR = `
   }
   .cp-page nav.cp-tabs::-webkit-scrollbar { display: none; }
   .cp-page nav.cp-tabs .cp-tab {
-    flex: 0 0 auto; min-width: 68px; scroll-snap-align: center;
-    flex-direction: column; gap: 3px; padding: 8px 10px 6px;
+    flex: 1 0 auto; min-width: 46px; height: 46px; scroll-snap-align: center;
+    gap: 0; padding: 0 10px;
     border: 0; border-radius: 26px; background: transparent;
     color: rgba(46,32,54,.72); font-size: 10px; font-weight: 650; letter-spacing: -.01em; line-height: 1.1;
     white-space: nowrap; box-shadow: none !important;
@@ -38,7 +38,12 @@ export const CSS_TOOLBAR = `
   }
   .cp-page nav.cp-tabs .cp-tab:first-child { margin-left: auto; }
   .cp-page nav.cp-tabs .cp-tab:last-child { margin-right: auto; }
-  .cp-page nav.cp-tabs .cp-tab svg { width: 22px; height: 22px; stroke-width: 1.9; }
+  .cp-page nav.cp-tabs .cp-tab svg { width: 23px; height: 23px; stroke-width: 1.9; flex: none; }
+  /* Solo iconos: el nombre queda para lectores de pantalla y como título. */
+  .cp-page nav.cp-tabs .cp-tab-label {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
   .cp-page nav.cp-tabs .cp-tab:hover { background: transparent; }
   .cp-page nav.cp-tabs .cp-tab:active { transform: scale(.92); }
   .cp-page nav.cp-tabs .cp-tab[data-active=true] {

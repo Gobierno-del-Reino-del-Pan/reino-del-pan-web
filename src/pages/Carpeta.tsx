@@ -703,7 +703,7 @@ ${CSS_HERO_MOVIL}
 
                   <div className="cp-nav-intro"><div><p className="cp-eyebrow">Tu espacio digital</p><p>Explora tus secciones y descubre a otros ciudadanos.</p></div><button className="cp-btn cp-btn-light" type="button" onClick={() => setTab("carpetas")}><FolderOpen size={16} /> Buscar carpetas</button></div>
                   <nav className="cp-tabs" aria-label="Secciones de carpeta ciudadana">
-                    {tabList.map(t => <button key={t.key} className="cp-tab" data-active={tab === t.key} aria-current={tab === t.key ? "page" : undefined} onClick={ev => elegirTab(t.key, ev.currentTarget)}><t.icon size={16} />{t.label}</button>)}
+                    {tabList.map(t => <button key={t.key} className="cp-tab" data-active={tab === t.key} aria-current={tab === t.key ? "page" : undefined} title={t.label} onClick={ev => elegirTab(t.key, ev.currentTarget)}><t.icon size={16} aria-hidden="true" /><span className="cp-tab-label">{t.label}</span></button>)}
                   </nav>
                   <div className="cp-content">
                     {tab === "identidad" && <>
