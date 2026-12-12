@@ -57,28 +57,28 @@ function Resultado({ e }: { e: Ejecucion }) {
   const est = estadoDe(e.estado);
   const respuesta = Array.isArray(e.respuesta) ? e.respuesta : [];
   const archivos = Array.isArray(e.archivos) ? e.archivos : [];
-  return <div className="ad-res">
-    <div className="ad-res-head"><span className={`ad-chip ad-${est.clase}`}>{est.texto}</span><code>/{e.comando}</code><small>{fecha(e.creado_en)}</small></div>
-    {!e.final && <p className="ad-sub">{e.estado === "pendiente" ? "Esperando a que el bot lo recoja…"
+  return <div className="gst-res">
+    <div className="gst-res-head"><span className={`gst-chip gst-${est.clase}`}>{est.texto}</span><code>/{e.comando}</code><small>{fecha(e.creado_en)}</small></div>
+    {!e.final && <p className="gst-sub">{e.estado === "pendiente" ? "Esperando a que el bot lo recoja…"
       : e.estado === "en_curso" ? "El bot sigue trabajando (envíos por tandas, confirmaciones…). Esto es lo que ha respondido de momento:"
       : "El bot lo está ejecutando…"}</p>}
-    {e.error && <p className="ad-aviso ad-error" role="alert">{e.error}</p>}
-    {e.requiere_discord && <p className="ad-aviso ad-warn">Este comando espera que se pulse un botón o se rellene un formulario: termínalo en Discord.</p>}
-    {respuesta.map((r, i) => <div key={i} className="ad-msg">
-      {r.tipo === "edicion" && <small className="ad-sub">Respuesta actualizada</small>}
-      {r.contenido && <p className="ad-msg-text"><Rich t={r.contenido} /></p>}
-      {(r.embeds || []).map((em, j) => <div key={j} className="ad-embed" style={em.color ? { borderLeftColor: `#${em.color.toString(16).padStart(6, "0")}` } : undefined}>
-        {em.titulo && <p className="ad-embed-t"><Rich t={em.titulo} /></p>}
-        {em.descripcion && <p className="ad-msg-text"><Rich t={em.descripcion} /></p>}
+    {e.error && <p className="gst-aviso gst-error" role="alert">{e.error}</p>}
+    {e.requiere_discord && <p className="gst-aviso gst-warn">Este comando espera que se pulse un botón o se rellene un formulario: termínalo en Discord.</p>}
+    {respuesta.map((r, i) => <div key={i} className="gst-msg">
+      {r.tipo === "edicion" && <small className="gst-sub">Respuesta actualizada</small>}
+      {r.contenido && <p className="gst-msg-text"><Rich t={r.contenido} /></p>}
+      {(r.embeds || []).map((em, j) => <div key={j} className="gst-embed" style={em.color ? { borderLeftColor: `#${em.color.toString(16).padStart(6, "0")}` } : undefined}>
+        {em.titulo && <p className="gst-embed-t"><Rich t={em.titulo} /></p>}
+        {em.descripcion && <p className="gst-msg-text"><Rich t={em.descripcion} /></p>}
         {!!em.campos?.length && <dl>{em.campos.map((c, k) => <div key={k}><dt><Rich t={c.nombre} /></dt><dd><Rich t={c.valor} /></dd></div>)}</dl>}
-        {em.pie && <small className="ad-sub"><Rich t={em.pie} /></small>}
+        {em.pie && <small className="gst-sub"><Rich t={em.pie} /></small>}
       </div>)}
-      {!!r.componentes?.length && <p className="ad-sub">Incluye botones ({r.componentes.join(", ")}). Para pulsarlos, abre Discord.</p>}
+      {!!r.componentes?.length && <p className="gst-sub">Incluye botones ({r.componentes.join(", ")}). Para pulsarlos, abre Discord.</p>}
     </div>)}
-    {!!archivos.length && <div className="ad-files">{archivos.map(a => a.omitido
-      ? <span key={a.indice} className="ad-sub">{a.nombre}: {a.omitido}</span>
+    {!!archivos.length && <div className="gst-files">{archivos.map(a => a.omitido
+      ? <span key={a.indice} className="gst-sub">{a.nombre}: {a.omitido}</span>
       : <a key={a.indice} className="cp-btn cp-btn-light" href={`/api/admin/comandos/${e.id}/archivo/${a.indice}`}><Download size={14} />{a.nombre}</a>)}</div>}
-    {e.final && e.estado === "hecho" && !respuesta.length && !archivos.length && <p className="ad-sub">El comando terminó sin respuesta.</p>}
+    {e.final && e.estado === "hecho" && !respuesta.length && !archivos.length && <p className="gst-sub">El comando terminó sin respuesta.</p>}
   </div>;
 }
 
@@ -96,7 +96,7 @@ function CampoParam({ p, valor, onChange, servidor }: { p: Param; valor: string;
     return () => { vivo = false; clearTimeout(t); };
   }, [esPersona, valor]);
 
-  const id = `ad-p-${p.nombre}`;
+  const id = `gst-p-${p.nombre}`;
   const vacio = p.obligatorio ? "Elige…" : "— (sin indicar)";
   let control: ReactNode;
   if (p.opciones?.length) {
@@ -120,7 +120,7 @@ function CampoParam({ p, valor, onChange, servidor }: { p: Param; valor: string;
       {servidor.canales.filter(c => !tipos.length || tipos.includes(c.tipo)).map(c => <option key={c.id} value={c.id}>{c.tipo === "categoria" ? "▸ " : "#"}{c.nombre}</option>)}
     </select>;
   } else if (p.tipo === "adjunto") {
-    control = <p className="ad-sub">Hay que adjuntar un archivo: este parámetro solo se puede usar desde Discord.</p>;
+    control = <p className="gst-sub">Hay que adjuntar un archivo: este parámetro solo se puede usar desde Discord.</p>;
   } else {
     const num = p.tipo === "entero" || p.tipo === "decimal";
     const idDiscord = ["usuario", "mencionable", "rol", "canal"].includes(p.tipo);
@@ -130,10 +130,10 @@ function CampoParam({ p, valor, onChange, servidor }: { p: Param; valor: string;
       placeholder={idDiscord ? "ID de Discord" : p.autocompletar ? "Escribe el valor exacto (en Discord se autocompleta)" : ""}
       onChange={e => onChange(idDiscord ? e.target.value.replace(/\D/g, "") : e.target.value)} />;
   }
-  return <div className="ad-field">
-    <label htmlFor={id} className="ad-label">{p.nombre}{p.obligatorio && <span aria-hidden="true"> *</span>}{p.descripcion && <small>{p.descripcion}</small>}</label>
+  return <div className="gst-field">
+    <label htmlFor={id} className="gst-label">{p.nombre}{p.obligatorio && <span aria-hidden="true"> *</span>}{p.descripcion && <small>{p.descripcion}</small>}</label>
     {control}
-    {ficha && <small className="ad-ficha">{ficha}</small>}
+    {ficha && <small className="gst-ficha">{ficha}</small>}
   </div>;
 }
 
@@ -161,25 +161,25 @@ function Formulario({ bot, cmd, servidor, onVolver, onEncolado }: {
     finally { setEnviando(false); }
   }
 
-  return <form className="ad-block" onSubmit={enviar}>
-    <button type="button" className="ad-back" onClick={onVolver}><ChevronLeft size={15} />Todos los comandos</button>
-    <div className="ad-h" role="heading" aria-level={3}><Terminal size={16} /> /{cmd.comando}<small className="ad-sub">· {bot.nombre}</small></div>
-    {cmd.descripcion && <p className="ad-sub">{cmd.descripcion}</p>}
-    {!bot.conectado && <p className="ad-aviso ad-warn">Este bot no ha dado señales recientemente. El comando se quedará en cola hasta que vuelva.</p>}
-    <div className="ad-fields">
+  return <form className="gst-block" onSubmit={enviar}>
+    <button type="button" className="gst-back" onClick={onVolver}><ChevronLeft size={15} />Todos los comandos</button>
+    <div className="gst-h" role="heading" aria-level={3}><Terminal size={16} /> /{cmd.comando}<small className="gst-sub">· {bot.nombre}</small></div>
+    {cmd.descripcion && <p className="gst-sub">{cmd.descripcion}</p>}
+    {!bot.conectado && <p className="gst-aviso gst-warn">Este bot no ha dado señales recientemente. El comando se quedará en cola hasta que vuelva.</p>}
+    <div className="gst-fields">
       {parametros.map(p => <CampoParam key={p.nombre} p={p} servidor={servidor} valor={vals[p.nombre] ?? ""} onChange={v => setVals(s => ({ ...s, [p.nombre]: v }))} />)}
-      <div className="ad-field">
-        <label htmlFor="ad-canal" className="ad-label">Canal donde se ejecuta<small>Como si escribieras el comando en ese canal. Por defecto, el canal del sistema.</small></label>
+      <div className="gst-field">
+        <label htmlFor="gst-canal" className="gst-label">Canal donde se ejecuta<small>Como si escribieras el comando en ese canal. Por defecto, el canal del sistema.</small></label>
         {servidor
-          ? <select id="ad-canal" className="cp-input" value={canal} onChange={e => setCanal(e.target.value)}>
+          ? <select id="gst-canal" className="cp-input" value={canal} onChange={e => setCanal(e.target.value)}>
             <option value="">Por defecto</option>
             {servidor.canales.filter(c => ["texto", "anuncios", "foro"].includes(c.tipo)).map(c => <option key={c.id} value={c.id}>#{c.nombre}</option>)}
           </select>
-          : <input id="ad-canal" className="cp-input" inputMode="numeric" placeholder="ID del canal (opcional)" value={canal} onChange={e => setCanal(e.target.value.replace(/\D/g, ""))} />}
+          : <input id="gst-canal" className="cp-input" inputMode="numeric" placeholder="ID del canal (opcional)" value={canal} onChange={e => setCanal(e.target.value.replace(/\D/g, ""))} />}
       </div>
     </div>
-    {!parametros.length && <p className="ad-sub" style={{ marginTop: 10 }}>Este comando no tiene opciones.</p>}
-    {error && <p className="ad-aviso ad-error" role="alert">{error}</p>}
+    {!parametros.length && <p className="gst-sub" style={{ marginTop: 10 }}>Este comando no tiene opciones.</p>}
+    {error && <p className="gst-aviso gst-error" role="alert">{error}</p>}
     <button className="cp-btn" type="submit" disabled={enviando || soloDiscord} style={{ marginTop: 14 }}>
       <Play size={15} />{enviando ? "Enviando…" : `Ejecutar /${cmd.comando}`}
     </button>
@@ -236,25 +236,25 @@ function Panel() {
   }, [estado, filtro]);
   const nombreBot = (id: string) => estado?.bots.find(b => b.id === id)?.nombre || id;
 
-  return <div className="ad-wrap">
-    <p className="cp-notice ad-notice"><ShieldAlert size={15} aria-hidden="true" />
+  return <div className="gst-wrap">
+    <p className="cp-notice gst-notice"><ShieldAlert size={15} aria-hidden="true" />
       <span>Solo ves esta sección porque tienes el rol de administrador en Discord. Los comandos los ejecuta el propio bot, con el mismo código que en Discord, y quedan registrados.</span></p>
 
-    {errorCarga && <div className="ad-aviso ad-error ad-row" role="alert"><span>No se pudo cargar el panel: {errorCarga}</span>
-      <button type="button" className="ad-copy" onClick={cargar}><RefreshCw size={13} />Reintentar</button></div>}
+    {errorCarga && <div className="gst-aviso gst-error gst-row" role="alert"><span>No se pudo cargar el panel: {errorCarga}</span>
+      <button type="button" className="gst-copy" onClick={cargar}><RefreshCw size={13} />Reintentar</button></div>}
 
-    {estado && <section className="ad-bots" aria-label="Estado de los bots">
-      {estado.bots.map(b => <div key={b.id} className="ad-bot"><span className={`ad-dot ${b.conectado ? "on" : "off"}`} aria-hidden="true" />
+    {estado && <section className="gst-bots" aria-label="Estado de los bots">
+      {estado.bots.map(b => <div key={b.id} className="gst-bot"><span className={`gst-dot ${b.conectado ? "on" : "off"}`} aria-hidden="true" />
         <div><strong>{b.nombre}</strong><small>{b.conectado ? "Conectado" : "Sin señal"} · {(b.comandos || []).length} comandos · {hace(b.actualizado)}</small></div></div>)}
-      {estado.esperados.map(b => <div key={b.id} className="ad-bot"><span className="ad-dot off" aria-hidden="true" />
+      {estado.esperados.map(b => <div key={b.id} className="gst-bot"><span className="gst-dot off" aria-hidden="true" />
         <div><strong>{b.nombre}</strong><small>Puente aún no instalado</small></div></div>)}
     </section>}
 
-    {activa && <section className="ad-block" aria-live="polite">
-      <div className="ad-res-top"><div className="ad-h" role="heading" aria-level={3}><Play size={16} /> Última ejecución · {nombreBot(activa.bot)}</div>
-        <div className="ad-row">
-          {activa.estado === "pendiente" && <button type="button" className="ad-copy" onClick={() => cancelar(activa.id)}><X size={13} />Cancelar</button>}
-          <button type="button" className="ad-copy" onClick={() => { if (sondeo.current) clearTimeout(sondeo.current); setActiva(null); }} aria-label="Cerrar resultado"><X size={13} /></button>
+    {activa && <section className="gst-block" aria-live="polite">
+      <div className="gst-res-top"><div className="gst-h" role="heading" aria-level={3}><Play size={16} /> Última ejecución · {nombreBot(activa.bot)}</div>
+        <div className="gst-row">
+          {activa.estado === "pendiente" && <button type="button" className="gst-copy" onClick={() => cancelar(activa.id)}><X size={13} />Cancelar</button>}
+          <button type="button" className="gst-copy" onClick={() => { if (sondeo.current) clearTimeout(sondeo.current); setActiva(null); }} aria-label="Cerrar resultado"><X size={13} /></button>
         </div></div>
       <Resultado e={activa} />
     </section>}
@@ -262,18 +262,18 @@ function Panel() {
     {sel
       ? <Formulario bot={sel.bot} cmd={sel.cmd} servidor={servidor} onVolver={() => setSel(null)}
         onEncolado={id => { setActiva(null); seguir(id); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
-      : <section className="ad-block">
-        <div className="ad-h" role="heading" aria-level={3}><Terminal size={16} /> Comandos de administración</div>
-        <p className="ad-sub">Elige un comando para rellenar sus opciones y ejecutarlo.</p>
-        <div className="ad-search"><Search size={15} aria-hidden="true" />
+      : <section className="gst-block">
+        <div className="gst-h" role="heading" aria-level={3}><Terminal size={16} /> Comandos de administración</div>
+        <p className="gst-sub">Elige un comando para rellenar sus opciones y ejecutarlo.</p>
+        <div className="gst-search"><Search size={15} aria-hidden="true" />
           <input className="cp-input" placeholder="Buscar comando…" value={filtro} onChange={e => setFiltro(e.target.value)} aria-label="Buscar comando" /></div>
-        {!estado && !errorCarga && <p className="ad-sub">Cargando comandos…</p>}
-        {estado && !estado.bots.length && <p className="ad-aviso ad-warn">Ningún bot ha publicado todavía sus comandos. Instala el puente en los bots (bot/PUENTE_WEB_ADMIN.md) y reinícialos.</p>}
-        {estado && !!estado.bots.length && !grupos.length && <p className="ad-sub" style={{ marginTop: 10 }}>Ningún comando coincide con «{filtro}».</p>}
-        {grupos.map(g => <div key={g.bot.id} className="ad-cmd-group">
-          <p className="ad-cmd-title">{g.bot.nombre}</p>
+        {!estado && !errorCarga && <p className="gst-sub">Cargando comandos…</p>}
+        {estado && !estado.bots.length && <p className="gst-aviso gst-warn">Ningún bot ha publicado todavía sus comandos. Instala el puente en los bots (bot/PUENTE_WEB_ADMIN.md) y reinícialos.</p>}
+        {estado && !!estado.bots.length && !grupos.length && <p className="gst-sub" style={{ marginTop: 10 }}>Ningún comando coincide con «{filtro}».</p>}
+        {grupos.map(g => <div key={g.bot.id} className="gst-cmd-group">
+          <p className="gst-cmd-title">{g.bot.nombre}</p>
           <ul>{g.comandos.map(c => <li key={c.comando}>
-            <button type="button" className="ad-cmd" onClick={() => setSel({ bot: g.bot, cmd: c })}>
+            <button type="button" className="gst-cmd" onClick={() => setSel({ bot: g.bot, cmd: c })}>
               <code>/{c.comando}</code><span>{c.descripcion}</span>
               <small>{(c.parametros || []).length ? `${c.parametros.length} ${c.parametros.length > 1 ? "opciones" : "opción"}` : "sin opciones"}</small>
             </button>
@@ -281,14 +281,14 @@ function Panel() {
         </div>)}
       </section>}
 
-    <section className="ad-block">
-      <div className="ad-res-top"><div className="ad-h" role="heading" aria-level={3}><History size={16} /> Historial</div>
-        <button type="button" className="ad-copy" onClick={cargar}><RefreshCw size={13} />Actualizar</button></div>
-      {!historial.length ? <p className="ad-sub">Todavía no se ha ejecutado ningún comando desde la web.</p> :
-        <ul className="ad-log">{historial.map(h => <li key={h.id}>
-          <button type="button" className="ad-log-row" aria-expanded={abierta === h.id} onClick={() => setAbierta(abierta === h.id ? null : h.id)}>
-            <span className={`ad-chip ad-${estadoDe(h.estado).clase}`}>{estadoDe(h.estado).texto}</span>
-            <code>/{h.comando}</code><span className="ad-sub">{nombreBot(h.bot)} · admin {h.admin_id} · {fecha(h.creado_en)}</span>
+    <section className="gst-block">
+      <div className="gst-res-top"><div className="gst-h" role="heading" aria-level={3}><History size={16} /> Historial</div>
+        <button type="button" className="gst-copy" onClick={cargar}><RefreshCw size={13} />Actualizar</button></div>
+      {!historial.length ? <p className="gst-sub">Todavía no se ha ejecutado ningún comando desde la web.</p> :
+        <ul className="gst-log">{historial.map(h => <li key={h.id}>
+          <button type="button" className="gst-log-row" aria-expanded={abierta === h.id} onClick={() => setAbierta(abierta === h.id ? null : h.id)}>
+            <span className={`gst-chip gst-${estadoDe(h.estado).clase}`}>{estadoDe(h.estado).texto}</span>
+            <code>/{h.comando}</code><span className="gst-sub">{nombreBot(h.bot)} · admin {h.admin_id} · {fecha(h.creado_en)}</span>
           </button>
           {abierta === h.id && <Resultado e={{ ...h, final: true }} />}
         </li>)}</ul>}
@@ -301,7 +301,7 @@ class Protector extends Component<{ children: ReactNode }, { error: Error | null
   static getDerivedStateFromError(error: Error) { return { error }; }
   componentDidCatch(error: Error, info: ErrorInfo) { console.error("[admin]", error, info.componentStack); }
   render() {
-    if (this.state.error) return <p className="ad-aviso ad-error" role="alert">El panel de administración ha fallado: {this.state.error.message}. Recarga la página; si se repite, avisa con este mensaje.</p>;
+    if (this.state.error) return <p className="gst-aviso gst-error" role="alert">El panel de administración ha fallado: {this.state.error.message}. Recarga la página; si se repite, avisa con este mensaje.</p>;
     return this.props.children;
   }
 }
@@ -311,74 +311,74 @@ export default function AdminPanel() {
 }
 
 const ADMIN_CSS = `
-.ad-wrap{display:grid;gap:16px}
-.ad-notice{display:flex;gap:8px;align-items:flex-start}
-.ad-notice svg{flex:none;margin-top:2px}
-.ad-block{border-radius:18px;padding:16px;background:rgba(255,255,255,.45);border:1px solid rgba(131,102,147,.16);min-width:0}
-.ad-h{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;letter-spacing:0;margin:0 0 6px;color:var(--cp-ink)}
-.ad-h small{font-weight:600}
-.ad-sub{font-size:12px;line-height:1.55;color:#6b5a72;margin:0}
-.ad-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.ad-aviso{margin:10px 0 0;font-size:12.5px;line-height:1.5;border-radius:12px;padding:10px 12px}
-.ad-error{background:rgba(220,38,38,.1);color:#991b1b}
-.ad-warn{background:rgba(217,119,6,.12);color:#92400e}
-.ad-bots{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
-.ad-bot{display:flex;gap:10px;align-items:center;border-radius:14px;padding:10px 12px;background:rgba(255,255,255,.4);border:1px solid rgba(131,102,147,.14)}
-.ad-bot strong{display:block;font-size:13px}
-.ad-bot small{display:block;font-size:11px;color:#6b5a72}
-.ad-dot{width:10px;height:10px;border-radius:50%;flex:none}
-.ad-dot.on{background:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.18)}
-.ad-dot.off{background:#9ca3af}
-.ad-search{position:relative;margin:10px 0 4px}
-.ad-search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);opacity:.6;pointer-events:none}
-.ad-search .cp-input{padding-left:40px}
-.ad-cmd-group{margin-top:12px}
-.ad-cmd-title{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#7b5c86;margin:0 0 6px}
-.ad-cmd-group ul,.ad-log{list-style:none;margin:0;padding:0;display:grid;gap:5px}
-.ad-cmd{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:minmax(160px,auto) 1fr auto;gap:10px;align-items:center;font-size:12.5px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.45);cursor:pointer;color:inherit}
-.ad-cmd:hover,.ad-cmd:focus-visible{background:rgba(255,255,255,.8);outline:2px solid rgba(136,96,160,.3)}
-.ad-cmd small{font-size:11px;color:#7b6a82;white-space:nowrap}
-.ad-wrap code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace!important;font-weight:700;color:#5b2a67;overflow-wrap:anywhere}
-.ad-back{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#6b5a72;margin-bottom:8px}
-.ad-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
-.ad-field{display:grid;gap:5px;align-content:start}
-.ad-label{font-size:12.5px;font-weight:800}
-.ad-label small{display:block;font-weight:500;font-size:11.5px;color:#6b5a72;margin-top:2px}
-.ad-ficha{font-size:11.5px;color:#166534}
-.ad-copy{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;border-radius:9px;padding:5px 9px;border:1px solid rgba(131,102,147,.25);background:transparent;color:#665073;cursor:pointer}
-.ad-wrap .cp-btn:disabled{opacity:.45;cursor:not-allowed}
-.ad-res-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-.ad-res{display:grid;gap:8px;margin-top:8px}
-.ad-res-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.ad-res-head small{font-size:11px;color:#7b6a82}
-.ad-chip{font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:99px;white-space:nowrap}
-.ad-ok{background:rgba(22,163,74,.14);color:#166534}
-.ad-err{background:rgba(220,38,38,.12);color:#991b1b}
-.ad-esp{background:rgba(217,119,6,.14);color:#92400e}
-.ad-neu{background:rgba(107,114,128,.14);color:#374151}
-.ad-msg{display:grid;gap:6px}
-.ad-msg-text{font-size:13px;line-height:1.55;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.ad-embed{border-left:4px solid #8660a0;border-radius:8px;padding:10px 12px;background:rgba(255,255,255,.5);display:grid;gap:6px}
-.ad-embed-t{font-weight:800;font-size:13.5px;margin:0}
-.ad-embed dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:0}
-.ad-embed dt{font-size:11.5px;font-weight:800}
-.ad-embed dd{margin:2px 0 0;font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere}
-.ad-files{display:flex;flex-wrap:wrap;gap:8px}
-.ad-log-row{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:7px 8px;border-radius:10px}
-.ad-log-row:hover,.ad-log-row:focus-visible{background:rgba(255,255,255,.5)}
-.ad-log li>.ad-res{padding:0 8px 10px}
-@media(max-width:620px){.ad-cmd{grid-template-columns:1fr auto}.ad-cmd span{grid-column:1/-1;order:3}}
-.cp-page[data-themed=true] :is(.ad-block,.ad-bot){background:var(--t-surface,rgba(255,255,255,.06));border-color:var(--t-edge,rgba(255,255,255,.12))}
-.cp-page[data-themed=true] :is(.ad-sub,.ad-label small,.ad-bot small,.ad-cmd small,.ad-res-head small,.ad-back){color:var(--t-muted)}
-.cp-page[data-themed=true] :is(.ad-cmd,.ad-embed){background:color-mix(in srgb,var(--t-ink) 6%,transparent)}
-.cp-page[data-themed=true] :is(.ad-cmd:hover,.ad-cmd:focus-visible,.ad-log-row:hover,.ad-log-row:focus-visible){background:color-mix(in srgb,var(--t-ink) 11%,transparent)}
-.cp-page[data-themed=true] :is(.ad-wrap code,.ad-cmd-title){color:var(--t-accent-text)}
-.cp-page[data-themed=true] :is(.ad-copy,.ad-h,.ad-label,.ad-bot strong,.ad-msg-text,.ad-embed){color:var(--t-ink)}
-.cp-page[data-themed=true] .ad-copy{border-color:var(--t-edge)}
-.cp-page[data-themed=true] :is(.ad-ok,.ad-ficha){color:color-mix(in srgb,#16a34a 55%,var(--t-ink))}
-.cp-page[data-themed=true] .ad-ok{background:color-mix(in srgb,#16a34a 16%,transparent)}
-.cp-page[data-themed=true] :is(.ad-err,.ad-error){color:color-mix(in srgb,#dc2626 55%,var(--t-ink));background:color-mix(in srgb,#dc2626 14%,transparent)}
-.cp-page[data-themed=true] :is(.ad-esp,.ad-warn){color:color-mix(in srgb,#d97706 55%,var(--t-ink));background:color-mix(in srgb,#d97706 15%,transparent)}
-.cp-page[data-themed=true] :is(.ad-block,.ad-bot,.cp-input){border-color:color-mix(in srgb,var(--t-ink) 14%,transparent)}
-.cp-page[data-themed=true] .ad-neu{color:var(--t-muted)}
+.gst-wrap{display:grid;gap:16px}
+.gst-notice{display:flex;gap:8px;align-items:flex-start}
+.gst-notice svg{flex:none;margin-top:2px}
+.gst-block{border-radius:18px;padding:16px;background:rgba(255,255,255,.45);border:1px solid rgba(131,102,147,.16);min-width:0}
+.gst-h{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;letter-spacing:0;margin:0 0 6px;color:var(--cp-ink)}
+.gst-h small{font-weight:600}
+.gst-sub{font-size:12px;line-height:1.55;color:#6b5a72;margin:0}
+.gst-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.gst-aviso{margin:10px 0 0;font-size:12.5px;line-height:1.5;border-radius:12px;padding:10px 12px}
+.gst-error{background:rgba(220,38,38,.1);color:#991b1b}
+.gst-warn{background:rgba(217,119,6,.12);color:#92400e}
+.gst-bots{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.gst-bot{display:flex;gap:10px;align-items:center;border-radius:14px;padding:10px 12px;background:rgba(255,255,255,.4);border:1px solid rgba(131,102,147,.14)}
+.gst-bot strong{display:block;font-size:13px}
+.gst-bot small{display:block;font-size:11px;color:#6b5a72}
+.gst-dot{width:10px;height:10px;border-radius:50%;flex:none}
+.gst-dot.on{background:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.18)}
+.gst-dot.off{background:#9ca3af}
+.gst-search{position:relative;margin:10px 0 4px}
+.gst-search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);opacity:.6;pointer-events:none}
+.gst-search .cp-input{padding-left:40px}
+.gst-cmd-group{margin-top:12px}
+.gst-cmd-title{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#7b5c86;margin:0 0 6px}
+.gst-cmd-group ul,.gst-log{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.gst-cmd{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:minmax(160px,auto) 1fr auto;gap:10px;align-items:center;font-size:12.5px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.45);cursor:pointer;color:inherit}
+.gst-cmd:hover,.gst-cmd:focus-visible{background:rgba(255,255,255,.8);outline:2px solid rgba(136,96,160,.3)}
+.gst-cmd small{font-size:11px;color:#7b6a82;white-space:nowrap}
+.gst-wrap code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace!important;font-weight:700;color:#5b2a67;overflow-wrap:anywhere}
+.gst-back{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#6b5a72;margin-bottom:8px}
+.gst-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.gst-field{display:grid;gap:5px;align-content:start}
+.gst-label{font-size:12.5px;font-weight:800}
+.gst-label small{display:block;font-weight:500;font-size:11.5px;color:#6b5a72;margin-top:2px}
+.gst-ficha{font-size:11.5px;color:#166534}
+.gst-copy{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;border-radius:9px;padding:5px 9px;border:1px solid rgba(131,102,147,.25);background:transparent;color:#665073;cursor:pointer}
+.gst-wrap .cp-btn:disabled{opacity:.45;cursor:not-allowed}
+.gst-res-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.gst-res{display:grid;gap:8px;margin-top:8px}
+.gst-res-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.gst-res-head small{font-size:11px;color:#7b6a82}
+.gst-chip{font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.gst-ok{background:rgba(22,163,74,.14);color:#166534}
+.gst-err{background:rgba(220,38,38,.12);color:#991b1b}
+.gst-esp{background:rgba(217,119,6,.14);color:#92400e}
+.gst-neu{background:rgba(107,114,128,.14);color:#374151}
+.gst-msg{display:grid;gap:6px}
+.gst-msg-text{font-size:13px;line-height:1.55;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.gst-embed{border-left:4px solid #8660a0;border-radius:8px;padding:10px 12px;background:rgba(255,255,255,.5);display:grid;gap:6px}
+.gst-embed-t{font-weight:800;font-size:13.5px;margin:0}
+.gst-embed dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:0}
+.gst-embed dt{font-size:11.5px;font-weight:800}
+.gst-embed dd{margin:2px 0 0;font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.gst-files{display:flex;flex-wrap:wrap;gap:8px}
+.gst-log-row{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:7px 8px;border-radius:10px}
+.gst-log-row:hover,.gst-log-row:focus-visible{background:rgba(255,255,255,.5)}
+.gst-log li>.gst-res{padding:0 8px 10px}
+@media(max-width:620px){.gst-cmd{grid-template-columns:1fr auto}.gst-cmd span{grid-column:1/-1;order:3}}
+.cp-page[data-themed=true] :is(.gst-block,.gst-bot){background:var(--t-surface,rgba(255,255,255,.06));border-color:var(--t-edge,rgba(255,255,255,.12))}
+.cp-page[data-themed=true] :is(.gst-sub,.gst-label small,.gst-bot small,.gst-cmd small,.gst-res-head small,.gst-back){color:var(--t-muted)}
+.cp-page[data-themed=true] :is(.gst-cmd,.gst-embed){background:color-mix(in srgb,var(--t-ink) 6%,transparent)}
+.cp-page[data-themed=true] :is(.gst-cmd:hover,.gst-cmd:focus-visible,.gst-log-row:hover,.gst-log-row:focus-visible){background:color-mix(in srgb,var(--t-ink) 11%,transparent)}
+.cp-page[data-themed=true] :is(.gst-wrap code,.gst-cmd-title){color:var(--t-accent-text)}
+.cp-page[data-themed=true] :is(.gst-copy,.gst-h,.gst-label,.gst-bot strong,.gst-msg-text,.gst-embed){color:var(--t-ink)}
+.cp-page[data-themed=true] .gst-copy{border-color:var(--t-edge)}
+.cp-page[data-themed=true] :is(.gst-ok,.gst-ficha){color:color-mix(in srgb,#16a34a 55%,var(--t-ink))}
+.cp-page[data-themed=true] .gst-ok{background:color-mix(in srgb,#16a34a 16%,transparent)}
+.cp-page[data-themed=true] :is(.gst-err,.gst-error){color:color-mix(in srgb,#dc2626 55%,var(--t-ink));background:color-mix(in srgb,#dc2626 14%,transparent)}
+.cp-page[data-themed=true] :is(.gst-esp,.gst-warn){color:color-mix(in srgb,#d97706 55%,var(--t-ink));background:color-mix(in srgb,#d97706 15%,transparent)}
+.cp-page[data-themed=true] :is(.gst-block,.gst-bot,.cp-input){border-color:color-mix(in srgb,var(--t-ink) 14%,transparent)}
+.cp-page[data-themed=true] .gst-neu{color:var(--t-muted)}
 `;
