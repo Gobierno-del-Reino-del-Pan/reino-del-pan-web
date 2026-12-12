@@ -135,7 +135,7 @@ export async function publicarEnCanal(canalId, { titulo, texto = '', color = COL
 }
 
 // ── Cierre del canal del expediente (comprobado contra Discord) ─────────────
-const CONCLUIDOS = ['resuelto', 'rechazado', 'cancelado'];
+export const CONCLUIDOS = ['resuelto', 'rechazado', 'cancelado'];
 const ABIERTOS_EXP = ['recibido', 'en_revision', 'requerido'];
 const rolesTramitadores = () => [ROLES.staff, ROLES.funcionario, ROLES.admin];
 const bits = v => { try { return BigInt(v || 0); } catch { return 0n; } };
@@ -185,7 +185,8 @@ export async function eliminarCanal(canalId) {
  */
 export function estadoCanal(t) {
   if (t.estado === 'archivado') return t.canal_id ? 'pendiente' : 'borrado';
-  if (!t.canal_id) return 'sin_canal';
+  // Sin canal: «borrado» si se borró a mano (queda la fecha de cierre), «sin_canal» si nunca lo tuvo.
+  if (!t.canal_id) return t.canal_cerrado_at ? 'borrado' : 'sin_canal';
   if (CONCLUIDOS.includes(t.estado)) return t.canal_cerrado_at ? 'cerrado' : 'pendiente';
   return t.canal_cerrado_at ? 'pendiente' : 'abierto';
 }

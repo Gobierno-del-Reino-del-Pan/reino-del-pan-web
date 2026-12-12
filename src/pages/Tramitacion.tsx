@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Archive, ArrowRightLeft, Lock, ChevronLeft, FileText, Gavel, Hash, Inbox, KeyRound, Landmark, LogIn, Mail,
-  MessageSquare, RefreshCw, RotateCcw, Search, Send, StickyNote, Undo2, UserCheck, UserMinus,
+  MessageSquare, RefreshCw, RotateCcw, Search, Send, StickyNote, Trash2, Undo2, UserCheck, UserMinus,
 } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
@@ -74,12 +74,14 @@ function DetalleTram({ id, yo, procs, firmas, onVolver, onCambio, irFirmas }: {
   const [exp, setExp] = useState<ExpInterno | null>(null);
   const [error, setError] = useState("");
   const [editor, setEditor] = useState<TipoDoc | null>(null);
-  const [dialogo, setDialogo] = useState<null | "derivar" | "devolver" | "rechazar" | "resolver" | "archivar" | "reabrir">(null);
+  const [dialogo, setDialogo] = useState<null | "derivar" | "devolver" | "rechazar" | "resolver" | "archivar" | "reabrir" | "borrarCanal">(null);
   const cargar = useCallback(() => api<{ expediente: ExpInterno }>(`${BASE}/expedientes/${id}`).then(r => { setExp(r.expediente); setError(""); }).catch(e => setError(e.message)), [id]);
   useEffect(() => { void cargar(); }, [cargar]);
   const actualizar = (e: ExpInterno) => { setExp(prev => ({ ...e, puedo_actuar: e.puedo_actuar ?? prev?.puedo_actuar ?? true })); onCambio(); void cargar(); };
   const [canalMsg, setCanalMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [comprobando, setComprobando] = useState(false);
+  const [borrando, setBorrando] = useState(false);
+  const [errorBorrar, setErrorBorrar] = useState("");
   async function accion(ruta: string, body: object = {}) {
     const r = await post<{ expediente: ExpInterno; canal?: { estado: string; error?: string } }>(`${BASE}/expedientes/${id}/${ruta}`, body);
     setDialogo(null); actualizar(r.expediente);
@@ -126,7 +128,7 @@ function DetalleTram({ id, yo, procs, firmas, onVolver, onCambio, irFirmas }: {
         {(exp.canal_id || exp.canal_estado === "pendiente") && <button type="button" className="rg-btn rg-btn-ghost rg-btn-sm" disabled={comprobando} onClick={() => void comprobarCanal()}><RefreshCw size={14} /> {comprobando ? "Comprobando…" : "Comprobar canal"}</button>}
       </div>
       {exp.canal_estado === "cerrado" && <p className="rg-muted" style={{ margin: "8px 0 0", display: "flex", gap: 6, alignItems: "center" }}><Lock size={13} style={{ flex: "none" }} /> Canal cerrado: se puede leer, pero nadie puede escribir.</p>}
-      {exp.canal_estado === "borrado" && <p className="rg-muted" style={{ margin: "8px 0 0", display: "flex", gap: 6, alignItems: "center" }}><Lock size={13} style={{ flex: "none" }} /> Canal borrado al archivar el expediente.</p>}
+      {exp.canal_estado === "borrado" && <p className="rg-muted" style={{ margin: "8px 0 0", display: "flex", gap: 6, alignItems: "center" }}><Lock size={13} style={{ flex: "none" }} /> {exp.estado === "archivado" ? "Canal de Discord borrado al archivar el expediente." : "Canal de Discord borrado (la historia sigue aquí)."}</p>}
       {exp.canal_estado === "pendiente" && <p className="rg-aviso"><Hash size={16} style={{ flex: "none" }} /><span>El canal de Discord está pendiente de {exp.estado === "archivado" ? "borrar" : ABIERTOS.includes(exp.estado) ? "reabrir" : "cerrar"}: Discord no lo ha aplicado todavía. Se reintenta solo; pulsa «Comprobar canal» para hacerlo ahora.</span></p>}
       {canalMsg && <p className={`rg-msg ${canalMsg.ok ? "ok" : "mal"}`}>{canalMsg.t}</p>}
     </div>
@@ -150,6 +152,7 @@ function DetalleTram({ id, yo, procs, firmas, onVolver, onCambio, irFirmas }: {
       <div className="rg-acciones">
         {exp.en_administracion && yo.rol === "admin" && <button className="rg-btn rg-btn-ghost rg-btn-sm" onClick={() => setDialogo("devolver")}><Undo2 size={14} /> Devolver a tramitación ordinaria</button>}
         {["resuelto", "rechazado"].includes(exp.estado) && <button className="rg-btn rg-btn-ghost rg-btn-sm" onClick={() => setDialogo("reabrir")}><RotateCcw size={14} /> Reabrir</button>}
+        {["resuelto", "rechazado", "cancelado"].includes(exp.estado) && exp.canal_id && <button className="rg-btn rg-btn-ghost rg-btn-sm" onClick={() => setDialogo("borrarCanal")}><Trash2 size={14} /> Borrar canal de Discord</button>}
         {exp.estado !== "archivado" && <button className="rg-btn rg-btn-ghost rg-btn-sm" onClick={() => setDialogo("archivar")}><Archive size={14} /> Archivar</button>}
       </div>
       {!firmas.length && abierto && <p className="rg-muted">Para notificar, requerir o resolver con firma necesitas una firma electrónica. <button className="rg-volver" style={{ display: "inline", margin: 0 }} onClick={irFirmas}>Crear mi firma en el Portafirmas</button></p>}
@@ -168,6 +171,14 @@ function DetalleTram({ id, yo, procs, firmas, onVolver, onCambio, irFirmas }: {
     {dialogo === "rechazar" && <Dialogo titulo="Desestimar" texto="Se cierra el expediente y se avisa al interesado con el motivo. Para una resolución con valor de documento, usa «Resolución firmada»." etiqueta="Motivo para el interesado" obligatorio boton="Desestimar" peligro onCerrar={() => setDialogo(null)} onOk={t => accion("estado", { estado: "rechazado", texto: t })} />}
     {dialogo === "resolver" && <Dialogo titulo="Marcar como resuelto" texto="Se cierra el expediente y se avisa al interesado." etiqueta="Respuesta para el interesado" boton="Resolver" onCerrar={() => setDialogo(null)} onOk={t => accion("estado", { estado: "resuelto", texto: t })} />}
     {dialogo === "reabrir" && <Dialogo titulo="Reabrir el expediente" texto="Vuelve a estar en tramitación y el interesado podrá escribir otra vez en su canal." etiqueta="Motivo" boton="Reabrir" onCerrar={() => setDialogo(null)} onOk={t => accion("estado", { estado: "en_revision", texto: t })} />}
+    {dialogo === "borrarCanal" && <div className="rg-modal-fondo" role="dialog" aria-modal="true" aria-labelledby="tr-bc-t" onClick={e => { if (e.target === e.currentTarget) setDialogo(null); }}>
+      <form className="rg-modal rg-form" onSubmit={async e => { e.preventDefault(); setBorrando(true); setErrorBorrar(""); try { await accion("canal/borrar"); setCanalMsg({ ok: true, t: "Canal de Discord borrado." }); } catch (err) { setErrorBorrar(err instanceof Error ? err.message : "Error"); } finally { setBorrando(false); } }}>
+        <h2 id="tr-bc-t">Borrar el canal de Discord</h2>
+        <p className="rg-muted" style={{ margin: 0 }}>Se borra el canal <b>#{exp.numero.toLowerCase().replace(/[^a-z0-9]+/g, "-")}</b> con todos sus mensajes. No se puede deshacer. El expediente y su historia siguen en la sede; si se reabre, ya no tendrá canal.</p>
+        {errorBorrar && <p className="rg-msg mal">{errorBorrar}</p>}
+        <div className="rg-acciones"><button className="rg-btn rg-btn-danger" disabled={borrando}><Trash2 size={15} /> {borrando ? "Borrando…" : "Borrar canal"}</button><button type="button" className="rg-btn rg-btn-ghost" onClick={() => setDialogo(null)}>Cancelar</button></div>
+      </form>
+    </div>}
     {dialogo === "archivar" && <Dialogo titulo="Archivar" texto="El expediente se cierra definitivamente y se borra su canal de Discord (la historia queda en la sede)." etiqueta="Motivo" boton="Archivar" peligro onCerrar={() => setDialogo(null)} onOk={t => accion("estado", { estado: "archivado", texto: t })} />}
   </div>;
 }
