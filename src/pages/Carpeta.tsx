@@ -11,7 +11,7 @@ import {
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import TemasPanel from "./carpeta/TemasPanel";
-import AdminPanel, { type ComandoAdmin } from "./carpeta/AdminPanel";
+import AdminPanel from "./carpeta/AdminPanel";
 import { useTemaGlobal } from "../theme/TemaGlobal";
 import {
   CSS_TEMAS, TEMA_ORIGINAL, variablesTema,
@@ -195,15 +195,15 @@ export default function Carpeta() {
     return t === "temas" || t === "admin" ? t : "identidad";
   });
   // Pestaña de administración: solo aparece si el servidor confirma el rol de admin.
-  const [comandosAdmin, setComandosAdmin] = useState<ComandoAdmin[] | null | undefined>(undefined);
+  const [esAdmin, setEsAdmin] = useState<boolean | undefined>(undefined);
   useEffect(() => {
     let vivo = true;
     fetch("/api/admin/estado").then(r => r.ok ? r.json() : null)
-      .then(d => { if (vivo) setComandosAdmin(Array.isArray(d?.comandos) ? d.comandos : null); })
-      .catch(() => { if (vivo) setComandosAdmin(null); });
+      .then(d => { if (vivo) setEsAdmin(d?.admin === true); })
+      .catch(() => { if (vivo) setEsAdmin(false); });
     return () => { vivo = false; };
   }, []);
-  useEffect(() => { if (tab === "admin" && comandosAdmin === null) setTab("identidad"); }, [tab, comandosAdmin]); // undefined = aún comprobando
+  useEffect(() => { if (tab === "admin" && esAdmin === false) setTab("identidad"); }, [tab, esAdmin]); // undefined = aún comprobando
   const [dpiVisible, setDpiVisible] = useState(false);
   const [copied, setCopied] = useState(false);
   const [family, setFamily] = useState<FamilyState>({ matrimonio: null, hijos: [], actas: [] });
@@ -357,7 +357,7 @@ export default function Carpeta() {
     { key: "roles", label: "Mis roles", icon: Award },
     { key: "carpetas", label: "Otras carpetas", icon: FolderOpen },
     { key: "temas", label: "Temas", icon: Palette },
-    ...(comandosAdmin ? [{ key: "admin" as Tab, label: "Administración", icon: ShieldAlert }] : []),
+    ...(esAdmin ? [{ key: "admin" as Tab, label: "Administración", icon: ShieldAlert }] : []),
   ];
 
   async function downloadCertificate(acta: Acta) {
@@ -797,8 +797,8 @@ ${CSS_TEMAS}
                     {tab === "temas" && <Panel title="Temas de la web" eyebrow="Personalización" action={<Palette size={26} />}>
                       <TemasPanel estado={temas} guardando={temaGuardando} mensaje={temaMensaje} onGuardar={guardarTemas} onPrevisualizar={setTemaPrevio} />
                     </Panel>}
-                    {tab === "admin" && comandosAdmin && <Panel title="Administración" eyebrow="Comandos de los bots" action={<ShieldAlert size={26} />}>
-                      <AdminPanel comandos={comandosAdmin} />
+                    {tab === "admin" && esAdmin && <Panel title="Administración" eyebrow="Comandos de los bots" action={<ShieldAlert size={26} />}>
+                      <AdminPanel />
                     </Panel>}
                     <div className="cp-footer-action"><a href="/auth/logout" className="cp-btn cp-btn-light"><LogOut size={15} /> Cerrar sesión de Discord</a></div>
                   </div>
