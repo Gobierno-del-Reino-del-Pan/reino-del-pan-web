@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { AlertCircle, ArrowLeft, ArrowUpRight, Home, Terminal } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
+import LogoPan from "../components/LogoPan";
 
 /**
  * Página 404 · Artis Panis
@@ -94,7 +95,7 @@ export default function NotFound() {
           className="ap-404-focus inline-flex min-w-0 items-center gap-3 rounded-2xl px-1 py-1 transition-opacity hover:opacity-80"
         >
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] border border-white/90 bg-white/70 shadow-[0_4px_16px_rgba(99,11,87,.1)] backdrop-blur-xl">
-            <img src="/logo.png" alt="" className="h-9 w-9 object-contain" />
+            <LogoPan className="block h-9 w-9" />
           </span>
           <span className="flex min-w-0 flex-col gap-1 leading-none">
             <span className="text-[9px] font-bold uppercase tracking-[.25em] text-[#98638F]">Artis Panis</span>

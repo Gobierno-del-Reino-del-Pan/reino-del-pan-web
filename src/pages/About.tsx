@@ -104,7 +104,7 @@ export default function About() {
                   {/* Marca de agua de fondo mejorada */}
                   <div
                     className="absolute inset-0 pointer-events-none bg-center bg-no-repeat bg-contain opacity-[0.05] group-hover:opacity-[0.08] mix-blend-luminosity scale-90 group-hover:scale-100 transition-all duration-500"
-                    style={{ backgroundImage: "url('/logo.png')" }}
+                    style={{ backgroundImage: "url('/logo.svg')" }}
                   />
 
                   {/* Efecto de 'Glow' suave en el borde inferior */}

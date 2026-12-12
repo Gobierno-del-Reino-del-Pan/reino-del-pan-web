@@ -234,7 +234,7 @@ function Hemiciclo({ bloques, total }: { bloques: { id: string; siglas: string; 
 
 function PantallaAviso({ icono, titulo, children }: { icono: string; titulo: string; children: ReactNode }) {
     return (
-        <div className="min-h-screen flex flex-col bg-transparent text-foreground">
+        <div className="electa-page min-h-screen flex flex-col bg-transparent text-foreground">
             <Header />
             <main className="flex-1 flex items-center justify-center py-16 px-4">
                 <motion.div
@@ -600,7 +600,7 @@ export default function Electa() {
 
     if (loading) {
         return (
-            <div className="min-h-screen flex flex-col bg-transparent text-foreground">
+            <div className="electa-page min-h-screen flex flex-col bg-transparent text-foreground">
                 <Header />
                 <main className="flex-1 flex items-center justify-center">
                     <div className="text-center space-y-4">
@@ -667,7 +667,7 @@ export default function Electa() {
         : opcionElegida?.titulo;
 
     return (
-        <div className="min-h-screen flex flex-col bg-transparent text-foreground relative">
+        <div className="electa-page min-h-screen flex flex-col bg-transparent text-foreground relative">
             <Header />
 
             {/* Aviso de mantenimiento */}
@@ -730,7 +730,7 @@ export default function Electa() {
                         <div aria-hidden="true" className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-[#A6659D]/30 blur-3xl" />
                         <div aria-hidden="true" className="absolute -bottom-32 -left-16 w-80 h-80 rounded-full bg-amber-400/15 blur-3xl" />
                         <div className="relative flex flex-col sm:flex-row items-center sm:items-end gap-6 text-center sm:text-left">
-                            <div className="w-24 h-24 shrink-0 rounded-[28px] bg-white flex items-center justify-center shadow-xl">
+                            <div className="w-24 h-24 shrink-0 rounded-[28px] bg-white electa-logo flex items-center justify-center shadow-xl">
                                 <img src="/electa/electa.png" alt="Logo de Electa" className="w-16 h-16 object-contain" />
                             </div>
                             <div className="flex-1">

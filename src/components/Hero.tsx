@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import LogoPan from "./LogoPan";
 
 export default function Hero() {
   return (
@@ -45,7 +46,7 @@ export default function Hero() {
               </div>
             </div>
             <div className="mt-4 flex items-center gap-4 rounded-3xl border border-border bg-background p-5">
-              <img src="/logo.png" alt="Escudo Estado Paniense" className="h-16 w-16 rounded-full" />
+              <LogoPan titulo="Escudo Estado Paniense" className="block h-16 w-16" />
               <div>
                 <p className="text-sm uppercase tracking-[0.3em] text-foreground/50">Escudo oficial</p>
                 <p className="mt-2 text-base font-semibold text-foreground">Gobierno soberano</p>

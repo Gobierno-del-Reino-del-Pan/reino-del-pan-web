@@ -1,44 +1,48 @@
+import { lazy, Suspense } from "react";
 import { Router, Route, Switch } from "wouter";
 
 import Home from "./pages/Home";
-import About from "./pages/About";
-import DPI from "./pages/DPI";
-import Gobierno from "./pages/Gobierno";
-import Politics from "./pages/Politics";
-import Donations from "./pages/Donations";
-import Privacy from "./pages/Privacy";
-import Terms from "./pages/Terms";
-import NotFound from "./pages/NotFound";
-import RestoreDPI from "./pages/RestoreDPI";
-import CreateDPI from "./pages/CreateDPI";
-import Carpeta from "./pages/Carpeta";
-import PKMN from "./pages/PKMN";
-import LaLiga from "./pages/LaLiga";
-import TVP from "./pages/TVP";
-import CSD from "./pages/LALIGA/CSD";
-import JuegoLimpio from "./pages/LALIGA/juego-limpio";
-import Reglamento from "./pages/LALIGA/reglamento";
-import LPB from "./pages/LaboralBank/LPB";
-import Level from "./pages/level";
-import PanelDeControl from "./pages/TVP/PanelDeControl.tsx";
-import Consorcio from "./pages/Consorcio/consorcio";
-import Maps from "./pages/TerritorialDivisions.tsx";
-import BORP from "./pages/BORP";
-import PKMNpokedex from "./pages/PKMN/pokedex.tsx";
-import Policía from "./pages/Policía/PolicíaPanacional.tsx";
-import Turismo from "./pages/Otros/VisitPan.tsx";
-import Patrimonio from "./pages/Otros/Patrimonio.tsx";
-import Selección from "./pages/Otros/SelecciónPaniense.tsx"
-import PanedaContest from "./pages/concursos/PanedaContest.tsx";
-import PKMNCContest from "./pages/concursos/PKMNContest.tsx";
-import tvpContest from "./pages/concursos/tvpContest.tsx";
-import Elecciones from "./pages/Otros/Electa.tsx";
-import Alertas from "./pages/Alerta.tsx"
-import FuerzaTech from "./pages/Otros/FuerzaTech.tsx";
-import Pandora from "./pages/Otros/Pandora.tsx";
-import ePAN from "./pages/PDRN/ePAN.tsx";
-import Acceso from "./pages/Acceso";
 import { TemaGlobalProvider } from "./theme/TemaGlobal";
+
+// El resto de páginas se descargan solo cuando se visitan.
+const About = lazy(() => import("./pages/About"));
+const DPI = lazy(() => import("./pages/DPI"));
+const Gobierno = lazy(() => import("./pages/Gobierno"));
+const Politics = lazy(() => import("./pages/Politics"));
+const Donations = lazy(() => import("./pages/Donations"));
+const Privacy = lazy(() => import("./pages/Privacy"));
+const Terms = lazy(() => import("./pages/Terms"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const RestoreDPI = lazy(() => import("./pages/RestoreDPI"));
+const CreateDPI = lazy(() => import("./pages/CreateDPI"));
+const Carpeta = lazy(() => import("./pages/Carpeta"));
+const PKMN = lazy(() => import("./pages/PKMN"));
+const LaLiga = lazy(() => import("./pages/LaLiga"));
+const TVP = lazy(() => import("./pages/TVP"));
+const CSD = lazy(() => import("./pages/LALIGA/CSD"));
+const JuegoLimpio = lazy(() => import("./pages/LALIGA/juego-limpio"));
+const Reglamento = lazy(() => import("./pages/LALIGA/reglamento"));
+const LPB = lazy(() => import("./pages/LaboralBank/LPB"));
+const Level = lazy(() => import("./pages/level"));
+const PanelDeControl = lazy(() => import("./pages/TVP/PanelDeControl.tsx"));
+const Consorcio = lazy(() => import("./pages/Consorcio/consorcio"));
+const Maps = lazy(() => import("./pages/TerritorialDivisions.tsx"));
+const BORP = lazy(() => import("./pages/BORP"));
+const PKMNpokedex = lazy(() => import("./pages/PKMN/pokedex.tsx"));
+const Policía = lazy(() => import("./pages/Policía/PolicíaPanacional.tsx"));
+const Turismo = lazy(() => import("./pages/Otros/VisitPan.tsx"));
+const Patrimonio = lazy(() => import("./pages/Otros/Patrimonio.tsx"));
+const Selección = lazy(() => import("./pages/Otros/SelecciónPaniense.tsx"));
+const PanedaContest = lazy(() => import("./pages/concursos/PanedaContest.tsx"));
+const PKMNCContest = lazy(() => import("./pages/concursos/PKMNContest.tsx"));
+const tvpContest = lazy(() => import("./pages/concursos/tvpContest.tsx"));
+const Elecciones = lazy(() => import("./pages/Otros/Electa.tsx"));
+const Alertas = lazy(() => import("./pages/Alerta.tsx"));
+const FuerzaTech = lazy(() => import("./pages/Otros/FuerzaTech.tsx"));
+const Pandora = lazy(() => import("./pages/Otros/Pandora.tsx"));
+const ePAN = lazy(() => import("./pages/PDRN/ePAN.tsx"));
+const Acceso = lazy(() => import("./pages/Acceso"));
+const Igualdad = lazy(() => import("./pages/Igualdad"));
 
 
 
@@ -47,6 +51,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground">
       <Router>
         <TemaGlobalProvider>
+        <Suspense fallback={<div className="route-loading" role="status" aria-label="Cargando página" />}>
         <Switch>
           <Route path="/" component={Home} />
           <Route path="/about" component={About} />
@@ -73,7 +78,7 @@ function App() {
           <Route path="/policia" component={Policía} />
           <Route path="/turismo" component={Turismo} />
           <Route path="/patrimonio-panacional" component={Patrimonio} />
-          <Route path="alertas" component={Alertas} />
+          <Route path="/alertas" component={Alertas} />
           <Route path="/elecciones" component={Elecciones} />
           <Route path="/tvp" component={TVP} />
           <Route path="/tvp/paneldecontrol" component={PanelDeControl} />
@@ -82,6 +87,8 @@ function App() {
           <Route path="/dpi/restore" component={RestoreDPI} />
           <Route path="/carpeta" component={Carpeta} />
           <Route path="/acceso" component={Acceso} />
+          <Route path="/Igualdad" component={Igualdad} />
+          <Route path="/igualdad" component={Igualdad} />
           <Route path="/privacy" component={Privacy} />
           <Route path="/terms" component={Terms} />
           <Route path="/404" component={NotFound} />
@@ -91,6 +98,7 @@ function App() {
 
           <Route component={NotFound} />
         </Switch>
+        </Suspense>
         </TemaGlobalProvider>
       </Router>
     </div>

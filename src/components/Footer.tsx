@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Link } from "wouter";
+import LogoPan from "./LogoPan";
 
 // Conservamos los enlaces originales y los iconos vectoriales.
 const SOCIALS = [
@@ -118,7 +119,7 @@ export default function Footer() {
             <motion.div {...rise} className="flex min-w-0 flex-col items-start">
               <Link href="/" aria-label="Ir al inicio de Artis Panis" className={`pan-footer-brand group inline-flex items-center gap-3.5 rounded-xl ${focusRing}`}>
                 <span className="pan-footer-mark grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-[20px]">
-                  <img src="/logo.png" alt="" loading="lazy" width={48} height={48} className="h-12 w-12 object-contain" />
+                  <LogoPan className="logo-pan-footer block h-12 w-12" />
                 </span>
                 <span className="flex min-w-0 flex-col gap-1">
                   <span className="pan-footer-eyebrow text-[10px] font-semibold uppercase tracking-[.3em] text-[#8C6488]">ARTIS PANIS</span>

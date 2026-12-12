@@ -86,12 +86,12 @@ export const CSS_TEMAS = `
 .cp-page[data-themed=true] .cp-panel-action>svg{stroke:var(--t-accent-text)}
 .cp-page[data-themed=true] :is(.cp-tab,.cp-btn-light,.cp-public-result,.cp-upload-tile):hover{background:color-mix(in srgb,var(--t-accent) 12%,var(--t-surface-2))}
 .cp-page[data-themed=true] .cp-poke-card[data-shiny=true]{background:color-mix(in srgb,#f3c648 18%,var(--t-surface-2))}
-.cp-page[data-themed=true] :is(.cp-eyebrow,.cp-hero-topline,.cp-mini-head,.cp-pokemon-topline,.cp-money-below span,.cp-favorite-link,.cp-title em,.cp-chip-label,.cp-upload-tile,.cp-shiny-label){color:var(--t-accent-text)}
+.cp-page[data-themed=true] :is(.cp-eyebrow,.cp-hero-topline,.cp-mini-head,.cp-pokemon-topline,.cp-money-below span,.cp-favorite-link,.cp-title em,.cp-upload-tile,.cp-shiny-label){color:var(--t-accent-text)}
 .cp-page[data-themed=true] :is(.cp-handle,.cp-fact small,.cp-person-row small,.cp-certificate small,.cp-poke-meta,.cp-progress-label,.cp-level-progress small,.cp-mini-points small,.cp-nav-intro>div>p:last-child,.cp-public-result small,.cp-label,.cp-upload-tile small,.cp-fav-placeholder,.cp-upload-preview,.cp-hero-split,.cp-search-wrap>svg){color:var(--t-muted)}
 .cp-page[data-themed=true] :is(.cp-money-below b,.cp-panel-title,.cp-title,.cp-name){color:var(--t-ink)!important}
 .cp-page[data-themed=true] :is(.cp-tab[data-active=true],.cp-btn:not(.cp-btn-light):not(.cp-btn-red)){background:var(--t-accent);border-color:var(--t-accent);color:var(--t-on-accent)}
 .cp-page[data-themed=true] .cp-btn:not(.cp-btn-light):not(.cp-btn-red):hover{background:color-mix(in srgb,var(--t-accent) 84%,black);border-color:color-mix(in srgb,var(--t-accent) 84%,black)}
-.cp-page[data-themed=true] .cp-id-chip{background:linear-gradient(120deg,color-mix(in srgb,var(--t-accent) 62%,black),color-mix(in srgb,var(--t-accent) 88%,black) 58%,var(--t-accent));border-color:color-mix(in srgb,white 14%,transparent)}
+.cp-page[data-themed=true] .cp-id-chip{background:linear-gradient(120deg,color-mix(in srgb,var(--t-accent) 42%,black),color-mix(in srgb,var(--t-accent) 58%,black) 58%,color-mix(in srgb,var(--t-accent) 72%,black));border-color:color-mix(in srgb,white 14%,transparent)}
 .cp-page[data-themed=true] .cp-progress-track{background:color-mix(in srgb,var(--t-accent) 14%,transparent);border-color:color-mix(in srgb,var(--t-accent) 12%,transparent)}
 .cp-page[data-themed=true] .cp-progress-track>span{background:linear-gradient(90deg,color-mix(in srgb,var(--t-accent) 55%,white),var(--t-accent))}
 .cp-page[data-themed=true] .cp-money-below{border-top-color:color-mix(in srgb,var(--t-accent) 18%,transparent)}
