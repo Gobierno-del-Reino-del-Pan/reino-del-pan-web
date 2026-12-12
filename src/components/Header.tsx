@@ -82,55 +82,10 @@ function ThemePicker({ onElegir }: { onElegir?: () => void }) {
   </>;
 }
 
-/** El escudo mira hacia el cursor: si el cursor está abajo, el logo se inclina hacia abajo. */
-function useLogoMiraCursor() {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const MAX = 32; // grados
-    let objX = 0, objY = 0, rx = 0, ry = 0, frame = 0;
-    const pinta = () => {
-      rx += (objX - rx) * 0.12;
-      ry += (objY - ry) * 0.12;
-      el.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
-      el.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
-      el.style.setProperty("--sx", `${(-ry / MAX * 4).toFixed(2)}px`);
-      el.style.setProperty("--sy", `${(rx / MAX * 4 + 3).toFixed(2)}px`);
-      frame = Math.abs(objX - rx) + Math.abs(objY - ry) > 0.05 ? requestAnimationFrame(pinta) : 0;
-    };
-    const mueve = (x: number, y: number) => {
-      const r = el.getBoundingClientRect();
-      const dx = (x - (r.left + r.width / 2)) / (window.innerWidth / 2);
-      const dy = (y - (r.top + r.height / 2)) / (window.innerHeight / 2);
-      const lim = (v: number) => Math.max(-1, Math.min(1, v));
-      objX = lim(dy) * MAX;  // rotateX positivo: la cara mira hacia abajo
-      objY = lim(dx) * MAX;  // rotateY positivo: la cara mira a la derecha
-      if (!frame) frame = requestAnimationFrame(pinta);
-    };
-    const onMove = (e: PointerEvent) => mueve(e.clientX, e.clientY);
-    const onLeave = () => { objX = 0; objY = 0; if (!frame) frame = requestAnimationFrame(pinta); };
-    window.addEventListener("pointermove", onMove, { passive: true });
-    document.documentElement.addEventListener("pointerleave", onLeave);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      document.documentElement.removeEventListener("pointerleave", onLeave);
-      cancelAnimationFrame(frame);
-    };
-  }, []);
-  return ref;
-}
-
 function Brand() {
-  const markRef = useLogoMiraCursor();
   return (
     <Link href="/" className="ap-brand" aria-label="Artis Panis: ir al inicio">
-      <span className="ap-mark" ref={markRef}>
-        <span className="ap-mark-3d">
-          {[4, 3, 2, 1].map(i => <LogoPan key={i} className="ap-mark-capa" style={{ transform: `translateZ(${-i * 0.6}px)` }} />)}
-          <LogoPan className="ap-mark-logo" />
-        </span>
-      </span>
+      <span className="ap-mark"><LogoPan className="ap-mark-logo" /></span>
       <span className="ap-brand-wordmark">
         <span className="ap-brand-eyebrow">ARTIS PANIS</span>
         <span className="ap-brand-name"><strong>ESTADO PANIENSE</strong></span>
@@ -145,13 +100,10 @@ const styles = `
   .ap-shell {position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:16px; width:min(100%,1480px); min-height:66px; margin:0 auto; padding:9px 15px 9px 13px; border-radius:22px; border:1px solid rgba(255,255,255,.84); background:linear-gradient(120deg,rgba(255,255,255,.88),rgba(255,249,254,.77) 45%,rgba(251,241,249,.87)); -webkit-backdrop-filter:blur(28px) saturate(170%); backdrop-filter:blur(28px) saturate(170%); box-shadow:inset 0 1.5px 0 rgba(255,255,255,.99),inset 0 -1px 0 rgba(99,11,87,.08),0 5px 25px rgba(49,14,43,.11),0 1px 3px rgba(44,14,38,.06); }
   .ap-shell::before {content:""; position:absolute; inset:1px 8% auto; height:18px; border-radius:100%; pointer-events:none; background:rgba(255,255,255,.65); filter:blur(14px); opacity:.7;}
   .ap-brand {display:inline-flex; align-items:center; justify-self:start; gap:10px; min-width:0; width:max-content; max-width:100%; border-radius:14px; color:var(--ap-purple); text-decoration:none;}
-  .ap-mark {display:grid; place-items:center; flex:none; width:50px; height:50px; margin:-8px -2px -8px 0; perspective:420px; --logo-ink:#600D53; --logo-ink-base:#600D53; --logo-letters:#fff}
-  .ap-mark {filter:drop-shadow(var(--sx,0px) var(--sy,3px) 4px rgba(56,16,50,.28))}
-  .ap-mark-3d {position:relative; display:block; width:100%; height:100%; transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)); transform-style:preserve-3d; will-change:transform; transition:scale .25s}
-  .ap-mark-logo, .ap-mark-capa {position:absolute; inset:0; display:block}
-  .ap-mark-capa {--logo-ink:color-mix(in srgb, var(--logo-ink-base,#600D53) 62%, #000); --logo-letters:var(--logo-ink)}
-  .ap-mark-logo svg, .ap-mark-capa svg {display:block; width:100%; height:100%; overflow:visible}
-  .ap-brand:hover .ap-mark-3d {scale:1.08}
+  .ap-mark {display:grid; place-items:center; flex:none; width:50px; height:50px; margin:-8px -2px -8px 0; --logo-ink:#600D53; --logo-letters:#fff}
+  .ap-mark-logo {display:block; width:100%; height:100%; transition:transform .25s}
+  .ap-mark-logo svg {display:block; width:100%; height:100%}
+  .ap-brand:hover .ap-mark-logo {transform:translateY(-2px)}
   .ap-brand-wordmark {display:flex; flex-direction:column; gap:4px; white-space:nowrap; line-height:1.1; min-width:0}
   .ap-brand-eyebrow {color:#98618e; font-size:10px; font-weight:700; letter-spacing:.2em}
   .ap-brand-name {display:flex; align-items:center; font-size:13px; font-weight:800; letter-spacing:.03em}
