@@ -108,8 +108,8 @@ export default function Footer() {
         }
       `}</style>
 
-      <div className="pointer-events-none absolute -left-20 top-0 h-72 w-72 rounded-full bg-[#A6659D]/15 blur-[90px]" aria-hidden="true" />
-      <div className="pointer-events-none absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-[#630B57]/10 blur-[110px]" aria-hidden="true" />
+      <div className="pan-footer-orb pointer-events-none absolute -left-20 top-0 h-72 w-72 rounded-full bg-[#A6659D]/15 blur-[90px]" aria-hidden="true" />
+      <div className="pan-footer-orb pointer-events-none absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-[#630B57]/10 blur-[110px]" aria-hidden="true" />
 
       <div className="relative z-10 mx-auto max-w-7xl">
         <div className="pan-footer-glass overflow-hidden rounded-[30px] p-6 sm:rounded-[36px] sm:p-9 lg:p-12">
@@ -121,17 +121,17 @@ export default function Footer() {
                   <img src="/logo.png" alt="" loading="lazy" width={48} height={48} className="h-12 w-12 object-contain" />
                 </span>
                 <span className="flex min-w-0 flex-col gap-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-[.3em] text-[#8C6488]">ARTIS PANIS</span>
-                  <span className="flex flex-wrap items-baseline gap-x-1.5 text-[17px] font-extrabold uppercase tracking-[.055em] text-[#630B57] sm:text-lg">
+                  <span className="pan-footer-eyebrow text-[10px] font-semibold uppercase tracking-[.3em] text-[#8C6488]">ARTIS PANIS</span>
+                  <span className="pan-footer-name flex flex-wrap items-baseline gap-x-1.5 text-[17px] font-extrabold uppercase tracking-[.055em] text-[#630B57] sm:text-lg">
                     ESTADO PANIENSE
                   </span>
                 </span>
               </Link>
-              <p className="mt-6 max-w-sm text-[13px] leading-7 text-[#6F5B6C] sm:text-sm">
+              <p className="pan-footer-text mt-6 max-w-sm text-[13px] leading-7 text-[#6F5B6C] sm:text-sm">
                 Infraestructura digital y registro institucional oficial. Coordinando el desarrollo tecnológico, legal y administrativo del ecosistema.
               </p>
-              <div className="mt-7 flex items-center gap-2 rounded-full border border-[#630B57]/10 bg-white/55 px-4 py-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#7D5276] shadow-[inset_0_1px_0_rgba(255,255,255,.9)]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#630B57]" aria-hidden="true" />
+              <div className="pan-footer-pill mt-7 flex items-center gap-2 rounded-full border border-[#630B57]/10 bg-white/55 px-4 py-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#7D5276] shadow-[inset_0_1px_0_rgba(255,255,255,.9)]">
+                <span className="pan-footer-dot h-1.5 w-1.5 rounded-full bg-[#630B57]" aria-hidden="true" />
                 Desde 2025
               </div>
             </motion.div>
@@ -144,7 +144,7 @@ export default function Footer() {
                     <li key={link.href}><FooterLink href={link.href} external={link.isExternal}>{link.label}</FooterLink></li>
                   ))}
                 </ul>
-                <p className="mt-3 text-[11px] italic text-[#988693]">Más en el futuro...</p>
+                <p className="pan-footer-note mt-3 text-[11px] italic text-[#988693]">Más en el futuro...</p>
               </nav>
 
               <div>
@@ -178,11 +178,11 @@ export default function Footer() {
           </div>
 
           <div className="pan-footer-bottom mt-12 flex flex-col items-start justify-between gap-4 pt-6 sm:flex-row sm:items-center">
-            <p className="text-[11px] leading-relaxed text-[#816D7C]">
-              <span className="font-semibold text-[#630B57]">ESTADO PANIENSE</span>{" "}
+            <p className="pan-footer-copy text-[11px] leading-relaxed text-[#816D7C]">
+              <strong className="font-semibold text-[#630B57]">ESTADO PANIENSE</strong>{" "}
               © {new Date().getFullYear()} · Todos los derechos reservados.
             </p>
-            <span className="rounded-full border border-[#630B57]/10 bg-white/45 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-[#886580]">
+            <span className="pan-footer-pill rounded-full border border-[#630B57]/10 bg-white/45 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.18em] text-[#886580]">
               EST. 2025
             </span>
           </div>

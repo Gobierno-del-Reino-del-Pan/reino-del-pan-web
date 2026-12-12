@@ -1,5 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTemaGlobal } from "../theme/TemaGlobal";
+import { TEMAS_PREDEFINIDOS, type TemaCarpeta } from "../pages/carpeta/temas";
 
 /**
  * Artis Panis · Header responsive (Liquid Glass)
@@ -33,7 +35,7 @@ const INFO_LINKS = [
 ];
 
 type NavLink = { href: string; label: string; external?: boolean; };
-type Dropdown = "community" | "info" | "account" | null;
+type Dropdown = "community" | "info" | "account" | "theme" | null;
 
 interface DiscordUser {
   id: string;
@@ -45,7 +47,7 @@ interface DiscordUser {
   roles: Array<string | { id?: string; discord_role_id?: string; nombre?: string; name?: string; }>;
 }
 
-const Icon = ({ name, size = 18 }: { name: "chevron" | "menu" | "close" | "login" | "arrow" | "folder"; size?: number; }) => {
+const Icon = ({ name, size = 18 }: { name: "chevron" | "menu" | "close" | "login" | "arrow" | "folder" | "palette"; size?: number; }) => {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
   const shapes = {
     chevron: <path d="m6 9 6 6 6-6" />,
@@ -54,9 +56,30 @@ const Icon = ({ name, size = 18 }: { name: "chevron" | "menu" | "close" | "login
     login: <><path d="M10 17l5-5-5-5" /><path d="M15 12H3" /><path d="M12 3h6a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-6" /></>,
     arrow: <><path d="M7 17 17 7" /><path d="M8 7h9v9" /></>,
     folder: <><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10H3Z" /></>,
+    palette: <><path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 3.5-4 3.5h-1.8a1.7 1.7 0 0 0-1.2 2.9c.8.8.3 3.6-3 3.6Z" /><circle cx="7.5" cy="11" r="1" /><circle cx="10" cy="7" r="1" /><circle cx="14.5" cy="7" r="1" /><circle cx="17" cy="11" r="1" /></>,
   };
   return <svg {...common}>{shapes[name]}</svg>;
 };
+
+/** Selector rápido de tema: los temas del Estado y los propios. Se crean y editan en la Carpeta. */
+function ThemePicker({ onElegir }: { onElegir?: () => void }) {
+  const { estado, tema, aplicado, guardadoEn, guardando, usar } = useTemaGlobal();
+  const muestra = (t: TemaCarpeta) => (
+    <button key={t.id} type="button" className="ap-theme-swatch" aria-pressed={estado.activo === t.id} disabled={guardando}
+      onClick={() => { void usar(t.id); onElegir?.(); }} title={t.nombre}>
+      <span className="ap-theme-dot" style={{ background: t.fondo }} aria-hidden="true"><i style={{ background: t.acento }} /></span>
+      <span>{t.nombre}</span>
+    </button>
+  );
+  return <>
+    <div className="ap-theme-head"><strong>Tema de la web</strong><small>{guardadoEn === "cuenta" ? "Se guarda en tu cuenta" : "Se guarda en este navegador"}</small></div>
+    <span className="ap-theme-label">Temas del Estado</span>
+    <div className="ap-theme-grid">{TEMAS_PREDEFINIDOS.map(muestra)}</div>
+    {estado.personalizados.length > 0 && <><span className="ap-theme-label">Mis temas</span><div className="ap-theme-grid">{estado.personalizados.map(muestra)}</div></>}
+    {!aplicado && <p className="ap-theme-note">Esta sección mantiene su diseño propio. Tu tema «{tema.nombre}» se verá en el resto de la web.</p>}
+    <Link href="/carpeta?tab=temas" className="ap-theme-link" onClick={onElegir}>Crear o editar mis temas <Icon name="arrow" size={14} /></Link>
+  </>;
+}
 
 function Brand() {
   return (
@@ -252,6 +275,10 @@ export default function Header() {
           </nav>
 
           <div className="ap-actions">
+            <div className="ap-anchor ap-theme-button">
+              <button type="button" className="ap-icon-button" aria-label="Cambiar el tema de la web" title="Tema" aria-expanded={drop === "theme"} aria-controls="ap-theme-menu" onClick={() => toggleDrop("theme")}><Icon name="palette" size={19} /></button>
+              {drop === "theme" && <div id="ap-theme-menu" className="ap-glass ap-popover ap-theme-pop"><ThemePicker onElegir={() => setDrop(null)} /></div>}
+            </div>
             {loading ? <span className="ap-loading" role="status" aria-label="Cargando sesión" /> : user ? (
               <div className="ap-anchor">
                 <button type="button" className="ap-icon-button" aria-label={`Cuenta de ${user.username}`} aria-expanded={drop === "account"} aria-controls="ap-account-menu" onClick={() => toggleDrop("account")}>
@@ -272,6 +299,7 @@ export default function Header() {
             <section className="ap-drawer-section"><span className="ap-drawer-heading">Navegación</span><div className="ap-drawer-grid">{MAIN_LINKS.map(item => renderLink(item, "ap-drawer-link"))}</div></section>
             <section className="ap-drawer-section"><span className="ap-drawer-heading">Comunidad</span><div className="ap-drawer-grid">{COMMUNITY_LINKS.map(item => renderLink(item, "ap-drawer-link"))}</div></section>
             <section className="ap-drawer-section"><span className="ap-drawer-heading">Información y servicios</span><div className="ap-drawer-grid">{INFO_LINKS.map(item => renderLink(item, "ap-drawer-link"))}</div></section>
+            <section className="ap-drawer-section"><ThemePicker /></section>
           </nav>
         </div>}
       </header>
