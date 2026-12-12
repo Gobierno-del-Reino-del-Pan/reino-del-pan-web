@@ -95,8 +95,6 @@ function useLogoMiraCursor() {
       ry += (objY - ry) * 0.12;
       el.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
       el.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
-      el.style.setProperty("--sx", `${(-ry / MAX * 4).toFixed(2)}px`);
-      el.style.setProperty("--sy", `${(rx / MAX * 4 + 3).toFixed(2)}px`);
       frame = Math.abs(objX - rx) + Math.abs(objY - ry) > 0.05 ? requestAnimationFrame(pinta) : 0;
     };
     const mueve = (x: number, y: number) => {
@@ -146,7 +144,6 @@ const styles = `
   .ap-shell::before {content:""; position:absolute; inset:1px 8% auto; height:18px; border-radius:100%; pointer-events:none; background:rgba(255,255,255,.65); filter:blur(14px); opacity:.7;}
   .ap-brand {display:inline-flex; align-items:center; justify-self:start; gap:10px; min-width:0; width:max-content; max-width:100%; border-radius:14px; color:var(--ap-purple); text-decoration:none;}
   .ap-mark {display:grid; place-items:center; flex:none; width:50px; height:50px; margin:-8px -2px -8px 0; perspective:420px; --logo-ink:#600D53; --logo-ink-base:#600D53; --logo-letters:#fff}
-  .ap-mark {filter:drop-shadow(var(--sx,0px) var(--sy,3px) 4px rgba(56,16,50,.28))}
   .ap-mark-3d {position:relative; display:block; width:100%; height:100%; transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)); transform-style:preserve-3d; will-change:transform; transition:scale .25s}
   .ap-mark-logo, .ap-mark-capa {position:absolute; inset:0; display:block}
   .ap-mark-capa {--logo-ink:color-mix(in srgb, var(--logo-ink-base,#600D53) 62%, #000); --logo-letters:var(--logo-ink)}

@@ -96,6 +96,5 @@ html[data-tema] :is(.bg-primary, .bg-accent).text-white { color: var(--tm-on-acc
 
 /* Escudo SVG: toma el color del tema */
 html[data-tema] .ap-mark { --logo-ink: var(--tm-accent); --logo-ink-base: var(--tm-accent); --logo-letters: var(--tm-on-accent); }
-html[data-tema] .ap-mark { filter: drop-shadow(var(--sx,0px) var(--sy,3px) 5px var(--tm-shadow, rgba(0,0,0,.35))); }
 html[data-tema] .logo-pan:not(.ap-mark-capa) { --logo-ink: var(--tm-accent); --logo-letters: var(--tm-on-accent); }
 .logo-pan svg { display: block; width: 100%; height: 100%; }
