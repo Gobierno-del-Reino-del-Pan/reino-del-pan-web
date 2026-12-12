@@ -19,7 +19,6 @@ export type Resumen = {
   noLeidas: number; tramitesAbiertos: number; push: boolean;
 };
 type Notificacion = { id: number; tipo: string; titulo: string; cuerpo: string; enlace: string | null; general: boolean; fecha: string; leida: boolean; };
-type Tramite = { numero: string; tipo: string; asunto: string; detalle: string; datos: Record<string, string>; estado: string; respuesta: string | null; created_at: string; updated_at: string; notificaciones?: { csv: string; titulo: string; emitida_at: string }[]; };
 type NotiOficial = { csv: string; expediente: string | null; titulo: string; emitida_at: string; abierta_at: string | null; firmante: { nombre: string; cargo: string } | null; };
 type Movimiento = { fecha: string; importe: number; concepto: string; origen: string; };
 type Sancion = { numero: number; tipo: string; nombre: string; motivo: string | null; fecha: string; };
@@ -36,8 +35,8 @@ type Historial = {
 
 const TIPO_PROCESO: Record<string, string> = { referendum: "Referéndum", generales: "Elecciones generales", regionales: "Elecciones regionales" };
 const ESTADO_TRAMITE: Record<string, { texto: string; clase: string; }> = {
-  recibido: { texto: "Recibido", clase: "info" }, en_revision: { texto: "En revisión", clase: "aviso" },
-  resuelto: { texto: "Resuelto", clase: "ok" }, rechazado: { texto: "Rechazado", clase: "mal" }, cancelado: { texto: "Cancelado", clase: "neutro" },
+  recibido: { texto: "Recibido", clase: "info" }, en_revision: { texto: "En tramitación", clase: "aviso" }, requerido: { texto: "Pendiente de subsanar", clase: "mal" },
+  resuelto: { texto: "Resuelto", clase: "ok" }, rechazado: { texto: "Desestimado", clase: "mal" }, cancelado: { texto: "Desistido", clase: "neutro" }, archivado: { texto: "Archivado", clase: "neutro" },
 };
 const fmtHora = (s?: string | null) => s ? new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(s)) : "—";
 const fmtCorta = (s?: string | null) => s ? new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(s)) : "—";
@@ -215,112 +214,26 @@ function NotificacionesOficiales() {
   </Panel>;
 }
 
-// ── Trámites ────────────────────────────────────────────────────────────────
-const AYUDA_TRAMITE: Record<string, string> = {
-  cambio_datos: "Corrige un dato de tu DPI (nombre, apellidos, fecha…). Indica qué dato cambia y el valor correcto.",
-  cambio_region: "Pide el traslado a otra región del Estado.",
-  matrimonio: "Solicita el matrimonio con otro ciudadano. El Registro Civil lo confirmará con los dos en Discord.",
-  adopcion: "Solicita adoptar a otro ciudadano. El Registro Civil lo confirmará con ambos en Discord.",
-  denuncia: "Denuncia un hecho ante la CPNP. Recibirás un número de expediente para seguirla.",
-  reclamacion: "Reclama una sanción, una multa o una decisión de la Administración.",
-  afiliacion: "Pide afiliarte a un partido. El partido y la Administración lo revisarán.",
-  baja_partido: "Solicita darte de baja de un partido.",
-  candidatura: "Presenta tu candidatura a un proceso electoral.",
-  borrado_datos: "Pide que se borren tus datos del Estado. Se revisará a mano: perderás tu DPI y tu carpeta.",
-  otro: "Cualquier otra solicitud a la Administración.",
-};
-const CAMPOS_DPI = ["Nombre", "Apellidos", "Fecha de nacimiento", "Género"];
+// ── Trámites: ahora en el Registro General ─────────────────────────────────
+type ExpedienteBreve = { id: number; numero: string; asunto: string; estado: string; estado_texto: string; emoji: string | null; procedimiento_nombre: string | null; plazo_hasta: string | null; ultima_actividad_at: string };
 
-export function Tramites({ onCambio, regiones }: { onCambio: () => void; regiones: string[]; }) {
-  const { datos, error, cargando, recargar } = useCarga<{ tramites: Tramite[]; tipos: Record<string, string> }>("/api/citizen/tramites");
-  const [abierto, setAbierto] = useState(false);
-  const [tipo, setTipo] = useState("cambio_datos");
-  const [asunto, setAsunto] = useState("");
-  const [detalle, setDetalle] = useState("");
-  const [extra, setExtra] = useState<Record<string, string>>({});
-  const [partidos, setPartidos] = useState<{ siglas: string; nombre: string }[]>([]);
-  const [enviando, setEnviando] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
-  const tipos = datos?.tipos || {};
-  useEffect(() => {
-    if (abierto && ["afiliacion", "baja_partido", "candidatura"].includes(tipo) && !partidos.length)
-      void api<{ partidos: { siglas: string; nombre: string }[] }>("/api/citizen/partidos").then(d => setPartidos(d.partidos)).catch(() => {});
-  }, [abierto, tipo, partidos.length]);
-  function asuntoPorDefecto(t: string, e: Record<string, string>) {
-    if (t === "cambio_datos" && e.campo) return `Cambio de ${e.campo.toLowerCase()}`;
-    if (t === "cambio_region" && e.region) return `Traslado a ${e.region}`;
-    if ((t === "afiliacion" || t === "baja_partido") && e.partido) return `${t === "afiliacion" ? "Afiliación a" : "Baja de"} ${e.partido}`;
-    if (t === "matrimonio") return "Solicitud de matrimonio";
-    if (t === "adopcion") return "Solicitud de adopción";
-    if (t === "borrado_datos") return "Supresión de mis datos";
-    return "";
-  }
-  async function enviar(ev: React.FormEvent) {
-    ev.preventDefault(); setEnviando(true); setMsg(null);
-    try {
-      const a = asunto.trim() || asuntoPorDefecto(tipo, extra);
-      const r = await api<{ tramite: Tramite }>("/api/citizen/tramites", { method: "POST", body: JSON.stringify({ tipo, asunto: a, detalle, datos: extra }) });
-      setMsg({ ok: true, texto: `Trámite registrado con el expediente ${r.tramite.numero}.` });
-      setAsunto(""); setDetalle(""); setExtra({}); setAbierto(false); recargar(); onCambio();
-    } catch (e) { setMsg({ ok: false, texto: e instanceof Error ? e.message : "No se pudo enviar." }); }
-    finally { setEnviando(false); }
-  }
-  async function cancelar(numero: string) {
-    if (!window.confirm(`¿Cancelar el trámite ${numero}?`)) return;
-    try { await api(`/api/citizen/tramites/${encodeURIComponent(numero)}/cancelar`, { method: "POST" }); recargar(); onCambio(); }
-    catch (e) { setMsg({ ok: false, texto: e instanceof Error ? e.message : "No se pudo cancelar." }); }
-  }
-  const set = (k: string, v: string) => setExtra(x => ({ ...x, [k]: v }));
+export function Tramites(_props: { onCambio: () => void; regiones: string[]; }) {
+  const { datos, error, cargando } = useCarga<{ expedientes: ExpedienteBreve[] }>("/api/registro/expedientes");
+  const lista = datos?.expedientes || [];
+  const abiertos = lista.filter(t => ["recibido", "en_revision", "requerido"].includes(t.estado));
   return <>
-    <Panel title="Mis trámites" eyebrow="Sede electrónica" action={!abierto ? <button className="cp-btn" onClick={() => { setAbierto(true); setMsg(null); }}><Plus size={15} /> Nuevo trámite</button> : <FileText size={26} />}>
-      {msg && <p className={`cp-notice ${msg.ok ? "" : "cp-danger"}`} role="status" style={{ marginBottom: 16 }}>{msg.texto}</p>}
-      {abierto && <form className="cp-form cpe-form" onSubmit={e => void enviar(e)}>
-        <div className="cpe-form-cabecera"><strong>Nueva solicitud</strong><button type="button" className="cp-icon-btn cpe-icono-btn" aria-label="Cerrar" onClick={() => setAbierto(false)}><X size={16} /></button></div>
-        <label><span className="cp-label">Tipo de trámite</span>
-          <select className="cp-input" value={tipo} onChange={e => { setTipo(e.target.value); setExtra({}); }}>
-            {Object.entries(tipos).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select></label>
-        <p className="cp-sub cpe-ayuda">{AYUDA_TRAMITE[tipo]}</p>
-        {tipo === "cambio_datos" && <div className="cp-two">
-          <label><span className="cp-label">Dato que cambia</span><select className="cp-input" required value={extra.campo || ""} onChange={e => set("campo", e.target.value)}><option value="">Elige…</option>{CAMPOS_DPI.map(c => <option key={c}>{c}</option>)}</select></label>
-          <label><span className="cp-label">Valor correcto</span><input className="cp-input" required maxLength={120} value={extra.valor_nuevo || ""} onChange={e => set("valor_nuevo", e.target.value)} /></label>
-        </div>}
-        {tipo === "cambio_region" && <label><span className="cp-label">Nueva región</span>
-          {regiones.length ? <select className="cp-input" required value={extra.region || ""} onChange={e => set("region", e.target.value)}><option value="">Elige…</option>{regiones.map(r => <option key={r}>{r}</option>)}</select>
-            : <input className="cp-input" required maxLength={60} value={extra.region || ""} onChange={e => set("region", e.target.value)} />}</label>}
-        {(tipo === "matrimonio" || tipo === "adopcion") && <label><span className="cp-label">ID de Discord de la otra persona</span>
-          <input className="cp-input" required inputMode="numeric" pattern="\d{15,22}" placeholder="Ej. 123456789012345678" value={extra.persona_id || ""} onChange={e => set("persona_id", e.target.value.trim())} />
-          <small className="cp-sub">En Discord: clic derecho sobre su nombre → Copiar ID de usuario.</small></label>}
-        {["afiliacion", "baja_partido", "candidatura"].includes(tipo) && <label><span className="cp-label">Partido</span>
-          <select className="cp-input" required={tipo !== "candidatura"} value={extra.partido || ""} onChange={e => set("partido", e.target.value)}><option value="">{tipo === "candidatura" ? "Independiente" : "Elige…"}</option>{partidos.map(p => <option key={p.siglas} value={p.siglas}>{p.nombre} ({p.siglas})</option>)}</select></label>}
-        <label><span className="cp-label">Asunto {asuntoPorDefecto(tipo, extra) ? "(opcional)" : ""}</span>
-          <input className="cp-input" maxLength={120} required={!asuntoPorDefecto(tipo, extra)} value={asunto} placeholder={asuntoPorDefecto(tipo, extra) || "Resume tu solicitud"} onChange={e => setAsunto(e.target.value)} /></label>
-        <label><span className="cp-label">Explicación {["denuncia", "reclamacion"].includes(tipo) ? "(mínimo 20 caracteres)" : "(opcional)"}</span>
-          <textarea className="cp-input cpe-textarea" maxLength={2000} rows={4} required={["denuncia", "reclamacion"].includes(tipo)} minLength={["denuncia", "reclamacion"].includes(tipo) ? 20 : undefined} value={detalle} onChange={e => setDetalle(e.target.value)} placeholder={tipo === "denuncia" ? "Qué pasó, cuándo, dónde y quién estaba implicado. Puedes pegar enlaces a mensajes de Discord." : ""} /></label>
-        <div className="cpe-form-botones"><button className="cp-btn" disabled={enviando}><Send size={15} />{enviando ? "Enviando…" : "Enviar solicitud"}</button><button type="button" className="cp-btn cp-btn-light" onClick={() => setAbierto(false)}>Cancelar</button></div>
-      </form>}
+    <Panel title="Mis trámites" eyebrow="Registro General" action={<a className="cp-btn" href="/registro?nuevo="><Plus size={15} /> Nuevo escrito</a>}>
+      <p className="cp-sub" style={{ marginTop: 0 }}>Los trámites se presentan en el <a href="/registro">Registro General</a>: cada escrito recibe un número (por ejemplo 0001/2026/PQUE), un justificante y un canal privado en Discord. Puedes adjuntar documentos y contestar a los requerimientos.</p>
       {error && <p className="cp-notice cp-danger">{error}</p>}
-      {cargando && !datos ? <p className="cp-sub">Cargando trámites…</p> : datos?.tramites.length ? <div className="cpe-lista" style={{ marginTop: abierto ? 22 : 0 }}>
-        {datos.tramites.map(t => <details key={t.numero} className="cpe-tramite">
-          <summary>
-            <span className="cpe-item-icono"><FileText size={19} /></span>
-            <span className="cpe-item-texto"><strong>{t.asunto}</strong><small>{t.numero} · {tipos[t.tipo] || t.tipo} · {fmtCorta(t.created_at)}</small></span>
-            <Estado estado={t.estado} />
-          </summary>
-          <ol className="cpe-pasos" aria-label="Seguimiento">
-            <li data-hecho="true"><b>Recibido</b><small>{fmtHora(t.created_at)}</small></li>
-            <li data-hecho={["en_revision", "resuelto", "rechazado"].includes(t.estado)}><b>En revisión</b></li>
-            <li data-hecho={["resuelto", "rechazado", "cancelado"].includes(t.estado)} data-mal={t.estado === "rechazado" || t.estado === "cancelado" || undefined}>
-              <b>{t.estado === "rechazado" ? "Rechazado" : t.estado === "cancelado" ? "Cancelado" : "Resuelto"}</b>{["resuelto", "rechazado", "cancelado"].includes(t.estado) && <small>{fmtHora(t.updated_at)}</small>}</li>
-          </ol>
-          {t.detalle && <p className="cpe-detalle">{t.detalle}</p>}
-          {Object.keys(t.datos || {}).length > 0 && <p className="cp-sub">{Object.entries(t.datos).map(([k, v]) => `${k.replace("_", " ")}: ${v}`).join(" · ")}</p>}
-          {t.respuesta && <div className="cp-notice"><b>Respuesta de la Administración:</b> {t.respuesta}</div>}
-          {!!t.notificaciones?.length && <div className="cpe-lista" style={{ marginTop: 8 }}>{t.notificaciones.map(n => <a key={n.csv} className="cp-certificate cpe-noti-link" href={`/api/citizen/notificaciones-oficiales/${n.csv}/pdf`} target="_blank" rel="noreferrer">
-            <span style={{ display: "flex", gap: 10, alignItems: "center" }}><FileSignature size={19} /><span><strong>{n.titulo}</strong><small>Notificación firmada · {n.csv} · {fmtCorta(n.emitida_at)}</small></span></span><span className="cp-btn cp-btn-light">Abrir PDF</span></a>)}</div>}
-          {t.estado === "recibido" && <button className="cp-btn cp-btn-light" style={{ marginTop: 10 }} onClick={() => void cancelar(t.numero)}><X size={14} /> Cancelar trámite</button>}
-        </details>)}
-      </div> : !abierto && <Vacio icono={<FileText size={28} />}>No has presentado ningún trámite. Pulsa «Nuevo trámite» para empezar.</Vacio>}
+      {cargando && !datos ? <p className="cp-sub">Cargando expedientes…</p> : lista.length ? <div className="cpe-lista">
+        {lista.slice(0, 8).map(t => <a key={t.id} className="cpe-item cpe-noti-link" href={`/registro?exp=${t.id}`} data-urgente={t.estado === "requerido" || undefined} style={{ textDecoration: "none", color: "inherit" }}>
+          <span className="cpe-item-icono" aria-hidden="true">{t.emoji || <FileText size={19} />}</span>
+          <div className="cpe-item-texto"><strong>{t.asunto}</strong><small>{t.numero} · {t.procedimiento_nombre || "Trámite"} · {fmtCorta(t.ultima_actividad_at)}</small>
+            {t.estado === "requerido" && <small style={{ color: "#8a5a00", fontWeight: 700 }}>Pendiente de subsanar{t.plazo_hasta ? ` hasta el ${fmtHora(t.plazo_hasta)}` : ""}</small>}</div>
+          <Estado estado={t.estado} />
+        </a>)}
+      </div> : <Vacio icono={<FileText size={28} />}>No has presentado ningún escrito. Pulsa «Nuevo escrito» para empezar.</Vacio>}
+      {lista.length > 0 && <p className="cp-sub" style={{ marginTop: 12 }}>{abiertos.length} abiertos · <a href="/registro">Ver todos en el Registro General</a></p>}
     </Panel>
     <Hacienda />
   </>;

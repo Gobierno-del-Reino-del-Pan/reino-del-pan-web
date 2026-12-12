@@ -11,6 +11,7 @@
 import { randomBytes } from 'node:crypto';
 import { clavePublicaPush, pushDisponible } from './push.js';
 import { esCsvNotificacion, montarNotificacionesCiudadano, verificarNotificacion } from './firmaRoutes.js';
+import { esJustificante, verificarJustificante } from './registroRoutes.js';
 
 const DISCORD_ID = /^\d{15,22}$/;
 
@@ -29,20 +30,6 @@ export const TIPOS_SANCION = {
   baneo_externo: 'Expulsión definitiva',
 };
 
-export const TIPOS_TRAMITE = {
-  cambio_datos: 'Cambio de datos personales',
-  cambio_region: 'Cambio de región',
-  matrimonio: 'Solicitud de matrimonio',
-  adopcion: 'Solicitud de adopción',
-  denuncia: 'Denuncia a la CPNP',
-  reclamacion: 'Reclamación',
-  afiliacion: 'Afiliación a un partido',
-  baja_partido: 'Baja de un partido',
-  candidatura: 'Presentar candidatura',
-  borrado_datos: 'Supresión de mis datos',
-  otro: 'Otra solicitud',
-};
-const MAX_TRAMITES_ABIERTOS = 5;
 
 /** "12/02/2028" (formato del bot) o ISO → Date | null */
 export function fechaDpi(texto) {
@@ -127,7 +114,7 @@ export function montarEstado(router, { supabaseAdmin: db, guildId, appError, req
         sanciones(id),
         notificacionesVisibles(id, 50),
         db.from('carpeta_tramites').select('id', { count: 'exact', head: true }).eq('discord_id', id)
-          .in('estado', ['recibido', 'en_revision']),
+          .in('estado', ['recibido', 'en_revision', 'requerido']),
       ]);
       const ids = (procesos || []).map(p => p.id);
       const votos = ids.length ? requireResult(await db.from('electa_votos').select('proceso_id')
@@ -252,62 +239,14 @@ export function montarEstado(router, { supabaseAdmin: db, guildId, appError, req
     } catch (e) { next(e); }
   });
 
-  // ── Trámites con número de expediente ─────────────────────────────────────
+  // ── Trámites: ahora se presentan en el Registro General (/api/registro) ──
+  // Se mantiene la lista (solo lectura) para la Carpeta y la descarga de datos.
   router.get('/tramites', async (req, res, next) => {
     try {
       const filas = requireResult(await db.from('carpeta_tramites')
-        .select('id,numero,tipo,asunto,detalle,datos,estado,respuesta,created_at,updated_at')
-        .eq('discord_id', req.citizenId).order('created_at', { ascending: false }).limit(50)) || [];
-      const ids = filas.map(f => f.id);
-      const notis = ids.length ? requireResult(await db.from('notificaciones_oficiales').select('csv,titulo,emitida_at,tramite_id')
-        .eq('discord_id', req.citizenId).in('tramite_id', ids)) : [];
-      res.json({ tipos: TIPOS_TRAMITE, tramites: filas.map(({ id, ...f }) => ({ ...f,
-        notificaciones: (notis || []).filter(x => x.tramite_id === id).map(({ tramite_id, ...x }) => x) })) });
-    } catch (e) { next(e); }
-  });
-
-  router.post('/tramites', async (req, res, next) => {
-    try {
-      const { tipo, asunto, detalle = '', datos = {} } = req.body || {};
-      if (!Object.hasOwn(TIPOS_TRAMITE, tipo)) throw appError(400, 'Tipo de trámite no válido.');
-      const a = typeof asunto === 'string' ? asunto.trim() : '';
-      const d = typeof detalle === 'string' ? detalle.trim() : '';
-      if (a.length < 3 || a.length > 120) throw appError(400, 'El asunto debe tener entre 3 y 120 caracteres.');
-      if (d.length > 2000) throw appError(400, 'La descripción admite como mucho 2000 caracteres.');
-      if (['denuncia', 'reclamacion'].includes(tipo) && d.length < 20) throw appError(400, 'Explica lo ocurrido con al menos 20 caracteres.');
-      // Solo se guardan datos auxiliares conocidos (IDs y textos cortos).
-      const limpio = {};
-      if (datos && typeof datos === 'object' && !Array.isArray(datos)) {
-        for (const [k, v] of Object.entries(datos)) {
-          if (!['persona_id', 'partido', 'region', 'campo', 'valor_nuevo'].includes(k)) continue;
-          const s = String(v ?? '').trim().slice(0, 120);
-          if (!s) continue;
-          if (k === 'persona_id' && !DISCORD_ID.test(s)) throw appError(400, 'El ID de Discord de la otra persona no es válido.');
-          limpio[k] = s;
-        }
-      }
-      if (['matrimonio', 'adopcion'].includes(tipo) && !limpio.persona_id)
-        throw appError(400, 'Indica el ID de Discord de la otra persona.');
-      if (['afiliacion', 'baja_partido'].includes(tipo) && !limpio.partido) throw appError(400, 'Elige el partido.');
-      const { count } = await db.from('carpeta_tramites').select('id', { count: 'exact', head: true })
-        .eq('discord_id', req.citizenId).in('estado', ['recibido', 'en_revision']);
-      if ((count || 0) >= MAX_TRAMITES_ABIERTOS) throw appError(429, `Tienes ${count} trámites abiertos. Espera a que se resuelva alguno.`);
-      const fila = requireResult(await db.from('carpeta_tramites')
-        .insert({ discord_id: req.citizenId, tipo, asunto: a, detalle: d, datos: limpio })
-        .select('numero,tipo,asunto,detalle,datos,estado,respuesta,created_at,updated_at').single());
-      res.status(201).json({ tramite: fila });
-    } catch (e) { next(e); }
-  });
-
-  router.post('/tramites/:numero/cancelar', async (req, res, next) => {
-    try {
-      const numero = String(req.params.numero || '');
-      if (!/^EXP-\d{4}-\d{6}$/.test(numero)) throw appError(400, 'Expediente no válido.');
-      const filas = requireResult(await db.from('carpeta_tramites')
-        .update({ estado: 'cancelado', updated_at: new Date().toISOString() })
-        .eq('discord_id', req.citizenId).eq('numero', numero).eq('estado', 'recibido').select('numero'));
-      if (!filas?.length) throw appError(409, 'Solo puedes cancelar trámites que aún no se están revisando.');
-      res.json({ ok: true });
+        .select('id,numero,procedimiento,asunto,estado,respuesta,plazo_hasta,created_at,updated_at,ultima_actividad_at')
+        .eq('discord_id', req.citizenId).order('ultima_actividad_at', { ascending: false }).limit(50)) || [];
+      res.json({ tramites: filas });
     } catch (e) { next(e); }
   });
 
@@ -380,7 +319,7 @@ export function montarEstado(router, { supabaseAdmin: db, guildId, appError, req
         uno(db.from('usuarios').select('username,avatar_url,insta,tiktok,x_twitter,cantante_favorito,pokemon_favorito,animal_favorito,equipo_futbol,puntos_elo,carpeta_tema,updated_at').eq('discord_id', id).limit(1)),
         uno(db.from('user_levels').select('level,xp,total_xp').eq('user_id', id).limit(1)),
         uno(db.from('users_economy').select('cash,bank').eq('id', id).limit(1)),
-        db.from('carpeta_tramites').select('numero,tipo,asunto,detalle,estado,respuesta,created_at').eq('discord_id', id).then(requireResult),
+        db.from('carpeta_tramites').select('numero,procedimiento,asunto,expone,solicita,datos,estado,respuesta,justificante_csv,created_at').eq('discord_id', id).then(requireResult),
         db.from('carpeta_accesos').select('accion,dispositivo,pais,created_at').eq('discord_id', id).limit(500).then(requireResult),
         sanciones(id),
         db.from('carpeta_certificados').select('codigo,tipo,datos,emitido_at').eq('discord_id', id).then(requireResult),
@@ -446,6 +385,12 @@ export function verificarCertificado(db) {
       try {
         const n = await verificarNotificacion(db, codigo);
         return n ? res.json({ notificacion: n }) : res.status(404).json({ error: 'No existe ninguna notificación con ese código.' });
+      } catch { return res.status(500).json({ error: 'No se pudo comprobar ahora mismo.' }); }
+    }
+    if (esJustificante(codigo)) {
+      try {
+        const j = await verificarJustificante(db, codigo);
+        return j ? res.json({ justificante: j }) : res.status(404).json({ error: 'No existe ningún justificante con ese código.' });
       } catch { return res.status(500).json({ error: 'No se pudo comprobar ahora mismo.' }); }
     }
     if (!/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(codigo)) return res.status(400).json({ error: 'Código no válido.' });

@@ -9,8 +9,13 @@ type Cert = {
   tipo: string; nombre: string; dpi: string | null; region: string | null; resultado: string;
   anotaciones: number; periodo_meses: number; emitido: string; caduca: string; vigente: boolean;
 };
+type Justificante = {
+  tipo: "justificante"; csv: string; numero: string; presentado: string; asunto: string; estado: string;
+  procedimiento: { codigo: string; nombre: string | null }; interesado: { nombre: string; dpi: string | null };
+  documentos: { nombre: string; bytes: number; sha256: string }[]; huella: string;
+};
 type Noti = {
-  tipo: "notificacion"; csv: string; expediente: string | null; titulo: string;
+  tipo: "notificacion"; clase?: "notificacion" | "requerimiento" | "resolucion"; plazo_hasta?: string | null; documentos?: { nombre: string; bytes: number; sha256: string }[]; csv: string; expediente: string | null; titulo: string;
   destinatario: { nombre: string; dpi: string | null }; emitida: string; notificada: string | null;
   firmante: { nombre: string; cargo: string; huella: string; creada: string; revocada: string | null } | null;
   firma_valida: boolean; pdf_sha256: string;
@@ -41,11 +46,13 @@ function ResultadoNotificacion({ n }: { n: Noti }) {
   return <div className={`vf-res ${valida ? "ok" : "mal"}`} role="status">
     <div className="vf-res-top">{valida ? <CircleCheck size={22} /> : <CircleX size={22} />}{valida ? "Notificación auténtica con firma válida" : "La firma NO es válida"}</div>
     <dl className="vf-datos">
-      <dt>Documento</dt><dd>Notificación oficial</dd>
+      <dt>Documento</dt><dd>{n.clase === "requerimiento" ? "Requerimiento de subsanación" : n.clase === "resolucion" ? "Resolución" : "Notificación oficial"}</dd>
       <dt>Asunto</dt><dd>{n.titulo}</dd>
       {n.expediente && <><dt>Expediente</dt><dd>{n.expediente}</dd></>}
       <dt>Destinatario</dt><dd>{n.destinatario.nombre}{n.destinatario.dpi ? ` · DPI ${n.destinatario.dpi}` : ""}</dd>
       <dt>Firmada</dt><dd>{fechaHora(n.emitida)}</dd>
+      {n.plazo_hasta && <><dt>Plazo</dt><dd>Hasta el {fechaHora(n.plazo_hasta)}</dd></>}
+      {!!n.documentos?.length && <><dt>Adjuntos</dt><dd>{n.documentos.map(d => <span key={d.sha256} style={{ display: "block" }}><b>{d.nombre}</b> <code className="vf-code">{d.sha256}</code></span>)}</dd></>}
       <dt>Notificada</dt><dd>{n.notificada ? `Abierta por el destinatario el ${fechaHora(n.notificada)}` : "El destinatario aún no la ha abierto"}</dd>
       {n.firmante && <><dt>Firmante</dt><dd><b>{n.firmante.nombre}</b> · {n.firmante.cargo}</dd>
         <dt>Huella de la clave</dt><dd><code className="vf-code">{n.firmante.huella.match(/.{1,16}/g)!.join(" ")}</code></dd>
@@ -64,6 +71,32 @@ function ResultadoNotificacion({ n }: { n: Noti }) {
   </div>;
 }
 
+function ResultadoJustificante({ j }: { j: Justificante }) {
+  const [archivo, setArchivo] = useState<{ nombre: string; doc: string | null } | null>(null);
+  async function comparar(f?: File) {
+    if (!f) return;
+    const h = hex(await crypto.subtle.digest("SHA-256", await f.arrayBuffer()));
+    setArchivo({ nombre: f.name, doc: j.documentos.find(d => d.sha256 === h)?.nombre || null });
+  }
+  return <div className="vf-res ok" role="status">
+    <div className="vf-res-top"><CircleCheck size={22} /> Asiento auténtico del Registro General</div>
+    <dl className="vf-datos">
+      <dt>Nº de registro</dt><dd><b>{j.numero}</b></dd>
+      <dt>Presentado</dt><dd>{fechaHora(j.presentado)}</dd>
+      <dt>Interesado</dt><dd>{j.interesado.nombre}{j.interesado.dpi ? ` · DPI ${j.interesado.dpi}` : ""}</dd>
+      <dt>Procedimiento</dt><dd>{j.procedimiento.codigo}{j.procedimiento.nombre ? ` · ${j.procedimiento.nombre}` : ""}</dd>
+      <dt>Asunto</dt><dd>{j.asunto}</dd>
+      <dt>Estado actual</dt><dd>{j.estado}</dd>
+      {j.documentos.length > 0 && <><dt>Documentos</dt><dd>{j.documentos.map(d => <span key={d.sha256} style={{ display: "block" }}><b>{d.nombre}</b> <code className="vf-code">{d.sha256}</code></span>)}</dd></>}
+      <dt>Huella del asiento</dt><dd><code className="vf-code">{j.huella}</code></dd>
+    </dl>
+    {j.documentos.length > 0 && <label className="vf-subir"><FileSearch size={16} /> ¿Tienes uno de los documentos presentados? Compruébalo aquí
+      <input type="file" onChange={e => void comparar(e.currentTarget.files?.[0])} /></label>}
+    {archivo && <p className={`vf-pdf ${archivo.doc ? "ok" : "mal"}`}>{archivo.doc ? `✔ «${archivo.nombre}» es exactamente el documento «${archivo.doc}» presentado.` : `✘ «${archivo.nombre}» no coincide con ningún documento de este asiento.`}</p>}
+    <p className="vf-pdf" style={{ color: "#3a2d42", fontWeight: 500 }}>Compara la huella del asiento con la que aparece en tu justificante PDF: si coinciden, el justificante no se ha modificado.</p>
+  </div>;
+}
+
 const fecha = (s: string) => new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "long", year: "numeric" }).format(new Date(s));
 
 export default function Verificar() {
@@ -71,16 +104,17 @@ export default function Verificar() {
   const [codigo, setCodigo] = useState((params.codigo || "").toUpperCase());
   const [cert, setCert] = useState<Cert | null>(null);
   const [noti, setNoti] = useState<Noti | null>(null);
+  const [just, setJust] = useState<Justificante | null>(null);
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
 
   async function comprobar(c: string) {
-    setCargando(true); setError(""); setCert(null); setNoti(null);
+    setCargando(true); setError(""); setCert(null); setNoti(null); setJust(null);
     try {
       const r = await fetch(`/api/verificar/${encodeURIComponent(c.trim().toUpperCase())}`);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "No se pudo comprobar.");
-      if (j.notificacion) setNoti(j.notificacion); else setCert(j.certificado);
+      if (j.notificacion) setNoti(j.notificacion); else if (j.justificante) setJust(j.justificante); else setCert(j.certificado);
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo comprobar."); }
     finally { setCargando(false); }
   }
@@ -121,13 +155,14 @@ export default function Verificar() {
       <div className="vf-caja">
         <p className="vf-eyebrow"><ShieldCheck size={14} /> Estado Paniense · Verificación</p>
         <h1>Comprobar un documento</h1>
-        <p className="vf-sub">Escribe el código seguro de verificación (CSV) que aparece al pie del certificado o de la notificación, o escanea su código QR.</p>
+        <p className="vf-sub">Escribe el código seguro de verificación (CSV) que aparece al pie del certificado, de la notificación o del justificante de registro, o escanea su código QR.</p>
         <form className="vf-form" onSubmit={e => { e.preventDefault(); void comprobar(codigo); }}>
-          <input aria-label="Código de verificación" placeholder="XXXX-XXXX-XXXX o NOT-XXXX-XXXX-XXXX" value={codigo} maxLength={18} onChange={e => setCodigo(e.target.value)} />
+          <input aria-label="Código de verificación" placeholder="NOT-…, REG-… o XXXX-XXXX-XXXX" value={codigo} maxLength={18} onChange={e => setCodigo(e.target.value)} />
           <button disabled={cargando || codigo.trim().length < 14}>{cargando ? "Comprobando…" : "Comprobar"}</button>
         </form>
         {error && <div className="vf-res mal"><div className="vf-res-top"><CircleX size={22} /> {error}</div></div>}
         {noti && <ResultadoNotificacion n={noti} />}
+        {just && <ResultadoJustificante j={just} />}
         {cert && <div className={`vf-res ${valido ? "ok" : "mal"}`} role="status">
           <div className="vf-res-top">{valido ? <CircleCheck size={22} /> : <CircleX size={22} />}{valido ? "Certificado auténtico y vigente" : "Certificado auténtico pero caducado"}</div>
           <dl className="vf-datos">
