@@ -37,6 +37,8 @@ INTERVALO = float(os.getenv("PUENTE_INTERVALO", "4"))
 ESPERA_RESPUESTA = float(os.getenv("PUENTE_ESPERA_RESPUESTA", "90"))
 MAX_ARCHIVO = 6 * 1024 * 1024
 RETENCION_DIAS = int(os.getenv("PUENTE_RETENCION_DIAS", "30"))
+VIDA_CONTROLES = 15 * 60  # botones/menús pulsables desde la web, como máximo 15 min
+COMANDO_COMPONENTE = "__componente__"
 
 # Comandos de admin cuyo permiso se comprueba DENTRO del comando (no con
 # default_permissions). Los que sí usan default_permissions se detectan solos.
@@ -51,6 +53,9 @@ ADMIN_EXPLICITOS = {
     "limpiar-infracciones", "palabra-add", "palabra-del", "palabras", "seguridad-status", "caso",
     "verificar-cadena", "banear", "unban", "silenciar", "expulsar", "expediente",
     "noticias", "noticia-reenviar",
+    # Electa (el bot exige además el rol de Notificador)
+    "crear-referendum", "crear-elecciones-generales", "crear-elecciones-regionales", "abrir-votacion",
+    "cerrar-proceso", "auditar-proceso", "recontar-proceso",
     # CPNP (DPI)
     "regularización", "dpi-crear", "dpi-bienvenida", "dpi-recordatorio",
     # IRENE
@@ -99,8 +104,36 @@ class _Salida:
     def __init__(self):
         self.entradas: list[dict] = []
         self.archivos: list[dict] = []
-        self.tiene_componentes = False
+        self.tiene_componentes = False   # hay componentes que la web no puede usar
+        self.controles: dict[str, tuple] = {}  # clave -> (vista, componente)
         self.evento = asyncio.Event()
+
+    def _componentes(self, indice: int, view) -> list[dict]:
+        """Describe botones y menús para que la web pueda pulsarlos (se ejecutan aquí, en el bot)."""
+        out = []
+        for n, c in enumerate(view.children):
+            clave = f"{indice}:{n}"
+            d: dict = {"clave": clave, "deshabilitado": bool(getattr(c, "disabled", False))}
+            if isinstance(c, discord.ui.Button):
+                if c.url:
+                    d.update(tipo="enlace", etiqueta=c.label or "Abrir", url=c.url)
+                else:
+                    d.update(tipo="boton", etiqueta=c.label or (str(c.emoji) if c.emoji else "Botón"),
+                             emoji=str(c.emoji) if c.emoji and c.label else None,
+                             estilo=getattr(c.style, "name", "secondary"))
+                    self.controles[clave] = (view, c)
+            elif isinstance(c, discord.ui.Select) and getattr(c, "options", None) is not None \
+                    and getattr(c, "type", None) == discord.ComponentType.string_select:
+                d.update(tipo="menu", etiqueta=c.placeholder or "Elige una opción",
+                         minimo=c.min_values, maximo=c.max_values,
+                         opciones=[{"etiqueta": o.label, "valor": o.value, "descripcion": o.description,
+                                    "emoji": str(o.emoji) if o.emoji else None} for o in c.options])
+                self.controles[clave] = (view, c)
+            else:
+                d.update(tipo="otro", etiqueta=type(c).__name__)
+                self.tiene_componentes = True
+            out.append(d)
+        return out
 
     @staticmethod
     def _embed(e: discord.Embed) -> dict:
@@ -139,8 +172,9 @@ class _Salida:
             if isinstance(f, discord.File):
                 await self._archivo(f)
         if view is not None and getattr(view, "children", None):
-            self.tiene_componentes = True
-            entrada["componentes"] = [getattr(c, "label", None) or type(c).__name__ for c in view.children]
+            entrada["componentes"] = self._componentes(len(self.entradas), view)
+            entrada["caduca"] = (datetime.now(timezone.utc) + timedelta(
+                seconds=min(view.timeout or VIDA_CONTROLES, VIDA_CONTROLES))).isoformat()
         self.entradas.append(entrada)
         self.evento.set()
         return len(self.entradas) - 1
@@ -255,6 +289,7 @@ class PuenteWebAdmin:
         self.solo_guilds = {int(g) for g in solo_guilds}
         self._tarea: Optional[asyncio.Task] = None
         self._en_curso: set[asyncio.Task] = set()
+        self._vivas: dict[int, dict] = {}  # id de ejecución -> salida con botones/menús pulsables
 
     # Supabase: acepta un cliente normal o el ScopedSupabase del bot de Niveles.
     def _tabla(self, nombre: str, guild_id: Optional[int] = None):
@@ -394,6 +429,11 @@ class PuenteWebAdmin:
                 tarea.add_done_callback(self._en_curso.discard)
 
     async def _terminar(self, fila, guild_id, estado: str, salida: Optional[_Salida] = None, error: Optional[str] = None):
+        if salida is not None and salida.controles:
+            self._vivas[int(fila["id"])] = {"salida": salida, "desde": datetime.now(timezone.utc)}
+        ahora = datetime.now(timezone.utc)
+        for k in [k for k, v in self._vivas.items() if ahora - v["desde"] > timedelta(seconds=VIDA_CONTROLES)]:
+            self._vivas.pop(k, None)
         datos = {"estado": estado, "terminado_en": datetime.now(timezone.utc).isoformat()}
         if salida is not None:
             datos["respuesta"] = salida.entradas
@@ -442,16 +482,14 @@ class PuenteWebAdmin:
     async def _ejecutar(self, guild: discord.Guild, fila: dict):
         salida: Optional[_Salida] = None
         try:
+            if fila["comando"] == COMANDO_COMPONENTE:
+                return await self._pulsar(guild, fila)
             comandos = self._comandos(guild)
             cmd = comandos.get(fila["comando"])
             if cmd is None or not self._es_admin_cmd(cmd):
                 raise NoDisponibleEnWeb("Este bot no tiene ese comando de administración.")
 
-            admin_id = int(fila["admin_id"])
-            admin = guild.get_member(admin_id) or await guild.fetch_member(admin_id)
-            es_admin = admin.guild_permissions.administrator or any(r.id in self.role_admin_ids for r in admin.roles)
-            if not es_admin:
-                raise PermissionError("Quien lo pidió ya no es administrador en Discord.")
+            admin = await self._admin(guild, int(fila["admin_id"]))
             req = cmd.default_permissions or (cmd.root_parent.default_permissions if cmd.root_parent else None)
             if req and not admin.guild_permissions.administrator and not (admin.guild_permissions >= req):
                 raise PermissionError("Te faltan los permisos de Discord que exige este comando.")
@@ -501,6 +539,80 @@ class PuenteWebAdmin:
                                    None if not t.exception() else _texto_error(t.exception()))))
         except Exception as exc:  # noqa: BLE001
             log.warning("Puente web (%s): /%s falló: %s", self.bot, fila.get("comando"), exc)
+            await self._terminar(fila, guild.id, "error", salida, _texto_error(exc))
+
+
+    async def _admin(self, guild: discord.Guild, admin_id: int) -> discord.Member:
+        admin = guild.get_member(admin_id) or await guild.fetch_member(admin_id)
+        if not (admin.guild_permissions.administrator or any(r.id in self.role_admin_ids for r in admin.roles)):
+            raise PermissionError("Quien lo pidió ya no es administrador en Discord.")
+        return admin
+
+    async def _pulsar(self, guild: discord.Guild, fila: dict):
+        """Pulsa un botón o elige en un menú de una respuesta anterior, como si fuera en Discord."""
+        salida: Optional[_Salida] = None
+        try:
+            args = fila.get("argumentos") or {}
+            viva = self._vivas.get(int(args.get("padre") or 0))
+            if viva is None:
+                raise NoDisponibleEnWeb("Estos botones ya no están activos (caducaron o el bot se reinició). "
+                                        "Vuelve a ejecutar el comando.")
+            entrada_idx = int(str(args.get("clave", "")).split(":")[0] or 0)
+            entrada = viva["salida"].entradas[entrada_idx] if entrada_idx < len(viva["salida"].entradas) else {}
+            if entrada.get("caduca") and datetime.fromisoformat(entrada["caduca"]) < datetime.now(timezone.utc):
+                raise NoDisponibleEnWeb("Estos botones han caducado. Vuelve a ejecutar el comando.")
+            control = viva["salida"].controles.get(str(args.get("clave")))
+            if control is None:
+                raise NoDisponibleEnWeb("Ese botón ya no existe en la respuesta del bot.")
+            vista, item = control
+            if getattr(item, "disabled", False):
+                raise NoDisponibleEnWeb("Ese botón está desactivado.")
+            admin = await self._admin(guild, int(fila["admin_id"]))
+            canal = None
+            if fila.get("canal_id"):
+                canal = guild.get_channel_or_thread(int(fila["canal_id"]))
+            canal = canal or guild.system_channel
+
+            inter = InteraccionWeb(self.client, guild, admin, canal, None)
+            salida = inter._salida
+            inter.type = discord.InteractionType.component
+            datos: dict = {"custom_id": item.custom_id, "component_type": item.type.value}
+            if isinstance(item, discord.ui.Select):
+                valores = [str(v) for v in (args.get("valores") or [])]
+                validos = {o.value for o in item.options}
+                if not valores or any(v not in validos for v in valores):
+                    raise ValueError("Elige una opción de la lista.")
+                if not (item.min_values <= len(valores) <= item.max_values):
+                    raise ValueError(f"Elige entre {item.min_values} y {item.max_values} opciones.")
+                datos["values"] = valores
+            inter.data = datos
+            inter.message = _Mensaje(viva["salida"], entrada_idx, canal)
+
+            async def ejecutar():
+                try:
+                    item._refresh_state(inter, datos)
+                except TypeError:  # discord.py antiguo: _refresh_state(data)
+                    item._refresh_state(datos)
+                comprobar = getattr(item, "_run_checks", None)
+                if comprobar is not None and not await comprobar(inter):
+                    raise PermissionError("El bot no permitió esta acción.")
+                if not await vista.interaction_check(inter):
+                    raise PermissionError("El bot no permitió esta acción.")
+                await item.callback(inter)
+
+            tarea = asyncio.get_event_loop().create_task(ejecutar())
+            done, _ = await asyncio.wait({tarea}, timeout=ESPERA_RESPUESTA)
+            if tarea in done:
+                if tarea.exception():
+                    raise tarea.exception()
+                await self._terminar(fila, guild.id, "hecho", salida)
+            else:
+                await self._terminar(fila, guild.id, "en_curso", salida)
+                tarea.add_done_callback(lambda t: asyncio.get_event_loop().create_task(
+                    self._terminar(fila, guild.id, "error" if t.exception() else "hecho", salida,
+                                   None if not t.exception() else _texto_error(t.exception()))))
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Puente web (%s): acción sobre botón falló: %s", self.bot, exc)
             await self._terminar(fila, guild.id, "error", salida, _texto_error(exc))
 
 

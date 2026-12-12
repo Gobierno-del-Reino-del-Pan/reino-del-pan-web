@@ -30,6 +30,7 @@ export const NOMBRES_BOT = {
   irene: 'IRENE',
 };
 const ESTADOS_FINALES = new Set(['hecho', 'error', 'cancelado']);
+const COMANDO_COMPONENTE = '__componente__';
 // El catálogo se republica cada 30 min: si lleva más de 40 sin tocarse, el bot no está conectado.
 const BOT_ACTIVO_MS = 40 * 60 * 1000;
 
@@ -169,6 +170,16 @@ export function createAdminRouter({ supabaseAdmin, getViewerId, guildId, botToke
     } catch (e) { next(e); }
   });
 
+  // Procesos de Electa para el panel de elecciones (abiertos, en recuento y los últimos cerrados).
+  router.get('/electa', async (req, res, next) => {
+    try {
+      const filas = requireResult(await supabaseAdmin.from('electa_procesos_electorales')
+        .select('id,titulo,descripcion,tipo,estado,region_id,fecha_inicio,fecha_fin,resultado')
+        .eq('guild_id', String(guildId)).order('fecha_inicio', { ascending: false }).limit(40));
+      res.json({ procesos: filas || [] });
+    } catch (e) { next(e); }
+  });
+
   // Ficha rápida de un miembro (para confirmar a quién va dirigido un comando).
   router.get('/miembro/:id', async (req, res, next) => {
     try {
@@ -249,6 +260,37 @@ export function createAdminRouter({ supabaseAdmin, getViewerId, guildId, botToke
       res.set('Content-Disposition', `attachment; filename="${nombre}"`);
       res.set('X-Content-Type-Options', 'nosniff');
       res.send(Buffer.from(a.base64, 'base64'));
+    } catch (e) { next(e); }
+  });
+
+  // Pulsar un botón o elegir en un menú de la respuesta de un comando (lo ejecuta el bot).
+  router.post('/comandos/:id/componente', async (req, res, next) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id)) throw appError(400, 'ID no válido.');
+      const { clave, valores = [] } = req.body || {};
+      if (typeof clave !== 'string' || !/^\d{1,3}:\d{1,3}$/.test(clave)) throw appError(400, 'Botón no válido.');
+      if (!Array.isArray(valores) || valores.length > 25 || valores.some(v => typeof v !== 'string' || v.length > 100)) throw appError(400, 'Opciones no válidas.');
+      const padre = requireResult(await supabaseAdmin.from('admin_comandos').select('id,bot,canal_id,estado,respuesta')
+        .eq('guild_id', String(guildId)).eq('id', id).maybeSingle());
+      if (!padre) throw appError(404, 'No existe esa ejecución.');
+      if (!['hecho', 'en_curso'].includes(padre.estado)) throw appError(409, 'Esa ejecución no tiene botones activos.');
+      const e = Number(clave.split(':')[0]);
+      const entrada = Array.isArray(padre.respuesta) ? padre.respuesta[e] : null;
+      const comp = Array.isArray(entrada?.componentes) ? entrada.componentes.find(c => c?.clave === clave) : null;
+      if (!comp || !['boton', 'menu'].includes(comp.tipo) || comp.deshabilitado) throw appError(400, 'Ese botón no se puede usar.');
+      if (entrada.caduca && new Date(entrada.caduca) < new Date()) throw appError(410, 'Estos botones han caducado. Vuelve a ejecutar el comando.');
+      if (comp.tipo === 'menu') {
+        const validos = new Set((comp.opciones || []).map(o => String(o.valor)));
+        if (!valores.length || valores.some(v => !validos.has(v))) throw appError(400, 'Elige una opción de la lista.');
+        if (valores.length < (comp.minimo ?? 1) || valores.length > (comp.maximo ?? 1)) throw appError(400, 'Número de opciones no válido.');
+      }
+      const fila = requireResult(await supabaseAdmin.from('admin_comandos').insert({
+        bot: padre.bot, guild_id: String(guildId), comando: COMANDO_COMPONENTE,
+        argumentos: { padre: id, clave, valores: comp.tipo === 'menu' ? valores : [], etiqueta: String(comp.etiqueta || '').slice(0, 100) },
+        canal_id: padre.canal_id, admin_id: req.adminId,
+      }).select('id').single());
+      res.status(201).json({ id: fila.id });
     } catch (e) { next(e); }
   });
 

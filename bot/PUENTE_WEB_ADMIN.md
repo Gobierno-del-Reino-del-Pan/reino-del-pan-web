@@ -124,10 +124,24 @@ Cada comando pasa por estas comprobaciones, en orden:
 
 Todo queda registrado en `admin_comandos`: quién lo pidió, qué argumentos usó y qué respondió el bot.
 
+## Botones y menús
+
+Si el bot responde con botones o menús desplegables (por ejemplo, `/cerrar-proceso`
+pide elegir el proceso), la web los muestra y se pueden pulsar desde ella. El clic
+lo ejecuta el bot con el mismo código que en Discord, volviendo a comprobar que
+quien lo pulsa es admin. Siguen activos lo que diga el propio botón (como mucho
+15 minutos) y mientras el bot no se reinicie.
+
+## Elecciones y referéndums
+
+La pestaña Administración tiene una sección propia para convocar referéndums y
+elecciones generales o regionales, publicar la papeleta, cerrar y escrutar,
+completar recuentos y auditar. Usa los comandos de `Electoral.py` del Bot del
+Estado, que además exigen el rol de **Notificador** en Discord.
+
 ## Limitaciones
 
 - **Formularios (modales) o adjuntos:** se avisa de que hay que usarlos en Discord.
-- **Comandos que esperan un botón:** se ejecutan, se muestra lo que respondió el
-  bot y se marcan «termínalo en Discord».
+- **Menús de usuarios, roles o canales** dentro de una respuesta: solo en Discord.
 - **Comandos largos** (envíos por tandas, etc.): siguen en segundo plano.
   La web los muestra como «En marcha» hasta que acaban.

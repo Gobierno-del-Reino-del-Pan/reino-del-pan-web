@@ -436,9 +436,6 @@ export default function Electa() {
     const [user, setUser] = useState<DiscordUser | null>(null);
     const [loading, setLoading] = useState(true);
 
-    // Aviso de mantenimiento al entrar
-    const [showMaintenanceModal, setShowMaintenanceModal] = useState(true);
-
     // Estados del módulo Electoral
     const [procesos, setProcesos] = useState<ProcesoElectoral[]>([]);
     const [procesoSeleccionado, setProcesoSeleccionado] = useState<ProcesoElectoral | null>(null);
@@ -670,54 +667,6 @@ export default function Electa() {
         <div className="electa-page min-h-screen flex flex-col bg-transparent text-foreground relative">
             <Header />
 
-            {/* Aviso de mantenimiento */}
-            <AnimatePresence>
-                {showMaintenanceModal && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-[#1a0716]/40 backdrop-blur-md"
-                    >
-                        <motion.div
-                            role="alertdialog"
-                            aria-labelledby="electa-aviso-titulo"
-                            initial={{ scale: 0.92, opacity: 0, y: 10 }}
-                            animate={{ scale: 1, opacity: 1, y: 0 }}
-                            exit={{ scale: 0.96, opacity: 0, y: 10 }}
-                            transition={{ type: "spring", duration: 0.4, bounce: 0.15 }}
-                            className="w-full max-w-sm rounded-[28px] bg-white shadow-2xl overflow-hidden"
-                        >
-                            <div className="h-1.5 bg-gradient-to-r from-[#630B57] via-[#A6659D] to-amber-400" />
-                            <div className="p-7 text-center">
-                                <div className="w-14 h-14 mx-auto flex items-center justify-center rounded-2xl bg-amber-100 text-amber-600">
-                                    <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                        <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-                                    </svg>
-                                </div>
-                                <h3 id="electa-aviso-titulo" className="mt-4 text-2xl text-[#381032]">Electa en mantenimiento</h3>
-                                <p className="mt-2 text-sm text-foreground/60 leading-relaxed">
-                                    Puedes explorar la plataforma, pero la votación todavía no está operativa.
-                                </p>
-                            </div>
-                            <div className="px-5 pb-5 grid gap-2">
-                                <button
-                                    onClick={() => setShowMaintenanceModal(false)}
-                                    className="w-full py-3 rounded-2xl bg-[#630B57] text-white font-bold text-sm hover:brightness-110 transition"
-                                >
-                                    Ver Electa
-                                </button>
-                                <button
-                                    onClick={() => navigate("/carpeta")}
-                                    className="w-full py-3 rounded-2xl text-[#630B57] font-semibold text-sm hover:bg-[#630B57]/5 transition"
-                                >
-                                    Volver a mi Carpeta
-                                </button>
-                            </div>
-                        </motion.div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
 
             <main className="flex-1 pb-16">
                 {/* Cabecera */}
