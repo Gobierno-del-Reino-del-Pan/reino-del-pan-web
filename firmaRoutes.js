@@ -329,7 +329,9 @@ export function montarFirmaAdmin(router, { supabaseAdmin: db, guildId }) {
         titulo: n.titulo, cuerpo: n.cuerpo, destinatario: n.destinatario, firma_id: f.id,
         contenido_firmado: contenido, firma, pdf: bytes.toString('base64'),
         pdf_sha256: createHash('sha256').update(bytes).digest('hex'), emitida_at,
-      }).select('id,csv,emitida_at').single());
+        dm_estado: req.body?.enviar_dm === false ? 'no_solicitado' : 'pendiente',
+        web_origen: origenPublico(req),
+      }).select('id,csv,emitida_at,dm_estado').single());
 
       if (estadoTramite) {
         await db.from('carpeta_tramites').update({ estado: estadoTramite, respuesta: `${n.titulo} (notificación ${csv})`.slice(0, 2000),
@@ -344,7 +346,7 @@ export function montarFirmaAdmin(router, { supabaseAdmin: db, guildId }) {
 
   router.get('/notificaciones', async (req, res, next) => {
     try {
-      let q = db.from('notificaciones_oficiales').select('id,csv,discord_id,expediente,titulo,destinatario,emitida_at,abierta_at,firma_id')
+      let q = db.from('notificaciones_oficiales').select('id,csv,discord_id,expediente,titulo,destinatario,emitida_at,abierta_at,firma_id,dm_estado,dm_enviada_at,dm_error')
         .order('emitida_at', { ascending: false }).limit(40);
       if (req.query.discord_id && DISCORD_ID.test(String(req.query.discord_id))) q = q.eq('discord_id', String(req.query.discord_id));
       const filas = ok(await q) || [];
@@ -352,6 +354,19 @@ export function montarFirmaAdmin(router, { supabaseAdmin: db, guildId }) {
       const firmas = ids.length ? ok(await db.from('firmas_electronicas').select('id,nombre,cargo').in('id', ids)) : [];
       const porId = new Map((firmas || []).map(f => [f.id, f]));
       res.json({ notificaciones: filas.map(({ firma_id, ...f }) => ({ ...f, firmante: porId.get(firma_id) || null })) });
+    } catch (e) { next(e); }
+  });
+
+  // Vuelve a poner en cola el MD (por ejemplo, si el ciudadano tenía los MD cerrados y ya los abrió).
+  router.post('/notificaciones/:csv/reenviar-dm', async (req, res, next) => {
+    try {
+      const csv = String(req.params.csv || '').toUpperCase();
+      if (!esCsvNotificacion(csv)) throw appError(400, 'Código no válido.');
+      const filas = ok(await db.from('notificaciones_oficiales')
+        .update({ dm_estado: 'pendiente', dm_intentos: 0, dm_error: null, dm_reclamada_at: null })
+        .eq('csv', csv).neq('dm_estado', 'enviando').select('csv,dm_estado'));
+      if (!filas?.length) throw appError(409, 'No existe o se está enviando ahora mismo.');
+      res.json({ notificacion: filas[0] });
     } catch (e) { next(e); }
   });
 

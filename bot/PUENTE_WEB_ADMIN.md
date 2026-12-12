@@ -90,6 +90,33 @@ El `lambda` coge el cliente de Supabase de `mainmed` en el momento de usarlo.
 Reinicia los bots. En un minuto, cada uno aparece en la Carpeta como
 **Conectado**, con su lista de comandos.
 
+## Notificaciones oficiales por MD (`mainmed.py`)
+
+Cuando un admin firma una notificación en la web, puede marcar **«Enviar también
+por MD de Discord»**. El Bot del Estado se la manda al ciudadano por MD con el
+PDF firmado adjunto y dos botones: «Abrir en la Carpeta» y «Verificar firma».
+
+1. Copia `bot/notificaciones_dm.py` junto a `mainmed.py`.
+2. En `ScopedBot.setup_hook`, debajo de la línea del puente, añade:
+
+```python
+from notificaciones_dm import instalar_notificaciones_dm
+instalar_notificaciones_dm(self, supabase)
+```
+
+3. Reinicia el bot. La migración `sql/011_notificaciones_dm.sql` ya está aplicada.
+
+En la web, en Administración → Notificaciones, cada notificación enviada muestra
+si el MD está en cola, entregado o ha fallado, con el motivo. Si falla porque el
+ciudadano tiene los MD cerrados, puede abrirlos y pulsar «Reenviar MD».
+
+| Variable | Por defecto | Para qué |
+|---|---|---|
+| `NOTI_DM` | `1` | `0` desactiva el envío por MD. |
+| `NOTI_DM_ADJUNTAR_PDF` | `1` | `0` envía solo el aviso, sin adjuntar el PDF. |
+| `NOTI_DM_INTERVALO` | `10` | Segundos entre comprobaciones de la cola. |
+| `WEB_URL` | — | Dirección de la web para los botones si la notificación no la trae. |
+
 ## 4. Variables opcionales (`.env` de cada bot)
 
 | Variable | Por defecto | Para qué |
