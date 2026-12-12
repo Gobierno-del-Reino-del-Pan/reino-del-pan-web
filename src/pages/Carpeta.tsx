@@ -6,7 +6,7 @@ import {
   ArrowLeftRight, BadgeCheck, Check, ChevronLeft, ChevronRight, FolderOpen, UploadCloud,
   Copy, Download, Eye, EyeOff, FileBadge2, Filter, ImagePlus, LockKeyhole,
   LogOut, RefreshCw, Search, ShieldCheck, Star, Users, Wallet,
-  X, Zap, ScrollText, Gem, Award, Palette, ShieldAlert,
+  X, Zap, ScrollText, Gem, Award, Palette, ShieldAlert, Inbox, FileText,
 } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
@@ -18,6 +18,9 @@ import {
   CSS_TEMAS, TEMA_ORIGINAL, variablesTema,
 } from "./carpeta/temas";
 import { CSS_HERO_MOVIL, CSS_TOOLBAR } from "./carpeta/toolbar";
+import { Panel, api, fmtDate, fmtNum } from "./carpeta/ui";
+import { Bandeja, CSS_ESTADO, DpiQr, HistorialCiudadano, MisDatos, ResumenCabecera, Tramites, type Resumen } from "./carpeta/Estado";
+import { esStandalone } from "../pwa";
 
 // Esta página usa /api/me (existente) y /api/citizen/* (router adjunto).
 // Los cambios de propietario de un Pokémon NUNCA se hacen desde el navegador.
@@ -49,7 +52,9 @@ type PokemonCatch = {
   id: number | null; pokemon_id: number; pokemon_name: string; level: number;
   is_shiny: boolean; ball_used: string; created_at: string | null;
 };
-type Tab = "identidad" | "familia" | "rotomi" | "roles" | "carpetas" | "temas" | "admin";
+type Tab = "identidad" | "bandeja" | "tramites" | "datos" | "familia" | "rotomi" | "roles" | "carpetas" | "temas" | "admin";
+const TABS: Tab[] = ["identidad", "bandeja", "tramites", "datos", "familia", "rotomi", "roles", "carpetas", "temas", "admin"];
+const REGIONES = ["Baguette", "Pan Plano", "Croissant", "Pretzel", "Pimbo", "Sin Gluten"];
 type SearchPerson = { id: string; username: string; avatar: string; };
 type PublicCitizen = {
   username: string; avatar: string; level: number | null;
@@ -113,20 +118,8 @@ function SingerImage({ src, alt, className = "cp-singer" }: { src?: string | nul
   return url && !failed ? <img className={className} src={url} alt={alt} onError={() => setFailed(true)} />
     : <div className={`${className} cp-singer-placeholder`} role="img" aria-label={alt}>🎤</div>;
 }
-function fmtDate(input?: string | null) {
-  if (!input) return "No consta";
-  const date = new Date(input);
-  return Number.isNaN(date.getTime()) ? input : new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "long", year: "numeric" }).format(date);
-}
-function fmtNum(value?: number | null) { return new Intl.NumberFormat("es-ES").format(value || 0); }
 function pbValue(input?: number | string | null) { return Number(String(input ?? "0").split(",")[0]) || 0; }
 function maskDpi(value: string) { return value.length < 5 ? "••••" : `${"•".repeat(Math.min(9, value.length - 4))}${value.slice(-4)}`; }
-async function api<T>(url: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...options, credentials: "same-origin", headers: { ...(options?.body ? { "Content-Type": "application/json" } : {}), ...options?.headers }, cache: "no-store" });
-  const json = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(typeof json?.error === "string" ? json.error : `Error HTTP ${response.status}`);
-  return json as T;
-}
 function RoleBadge({ role, compact = false }: { role: Rol; compact?: boolean; }) {
   const discordEmoji = role.emoji?.match(/^<a?:\w+:(\d+)>$/);
   const [imageFailed, setImageFailed] = useState(false);
@@ -175,18 +168,6 @@ function FavoritePokemon({ name }: { name: string; }) {
   }, [name]);
   return <span className="cp-favorite-poke">{info ? <PokemonArt id={info.id} shiny={false} label={name} size="small" /> : "⚡"}<span>{name}</span></span>;
 }
-function Panel({ title, eyebrow, children, action, className = "" }: { title: string; eyebrow?: string; children: ReactNode; action?: React.ReactNode; className?: string; }) {
-  return <section className={`cp-glass cp-panel ${className}`}>
-    <header className="cp-panel-header">
-      <div className="cp-panel-heading">
-        {eyebrow && <p className="cp-eyebrow cp-panel-eyebrow">{eyebrow}</p>}
-        <div className="cp-panel-title" role="heading" aria-level={2}>{title}</div>
-      </div>
-      {action && <div className="cp-panel-action">{action}</div>}
-    </header>
-    {children}
-  </section>;
-}
 export default function Carpeta() {
   const [citizen, setCitizen] = useState<Citizen | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -194,7 +175,7 @@ export default function Carpeta() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
-    return t === "temas" || t === "admin" ? t : "identidad";
+    return TABS.includes(t as Tab) ? t as Tab : "identidad";
   });
   // Pestaña de administración: solo aparece si el servidor confirma el rol de admin.
   const [esAdmin, setEsAdmin] = useState<boolean | undefined>(undefined);
@@ -242,6 +223,11 @@ export default function Carpeta() {
   const [publicLoading, setPublicLoading] = useState(false);
   const [publicError, setPublicError] = useState("");
   const [progress, setProgress] = useState<LevelProgress | null>(null);
+  // Lo pendiente (votaciones, caducidad del DPI, sanciones, avisos): cabecera y Bandeja.
+  const [resumen, setResumen] = useState<Resumen | null>(null);
+  const [resumenVersion, setResumenVersion] = useState(0);
+  const recargarResumen = () => setResumenVersion(v => v + 1);
+  const avisosPendientes = resumen ? resumen.noLeidas + resumen.votaciones.filter(v => !v.votado).length : 0;
   const [recipientVerified, setRecipientVerified] = useState<{ id: string; username: string; avatar: string; } | null>(null);
   const [recipientChecking, setRecipientChecking] = useState(false);
   const [transferBusy, setTransferBusy] = useState(false);
@@ -351,6 +337,20 @@ export default function Carpeta() {
     finally { setPcLoading(false); }
   }
   useEffect(() => { if (citizen?.dpi && tab === "familia") void refreshFamily(); }, [tab, citizen?.id]);
+  useEffect(() => {
+    if (!citizen?.dpi) return;
+    let vivo = true;
+    api<Resumen>("/api/citizen/resumen", { headers: esStandalone() ? { "X-App-Mode": "standalone" } : undefined })
+      .then(r => { if (vivo) setResumen(r); }).catch(err => console.warn("Resumen:", err));
+    return () => { vivo = false; };
+  }, [citizen?.id, citizen?.dpi, resumenVersion]);
+  // Al pedir la supresión de datos se abre Trámites con el formulario listo.
+  function solicitarBorrado() {
+    if (!window.confirm("Vas a pedir que se borren tus datos del Estado. Perderás tu DPI, tu carpeta y tus registros cuando la Administración lo apruebe. ¿Continuar?")) return;
+    void api("/api/citizen/tramites", { method: "POST", body: JSON.stringify({ tipo: "borrado_datos", asunto: "Supresión de mis datos", detalle: "Solicitado desde «Mis datos» de la Carpeta." }) })
+      .then(() => { recargarResumen(); setTab("tramites"); })
+      .catch(e => window.alert(e instanceof Error ? e.message : "No se pudo enviar la solicitud."));
+  }
   useEffect(() => { if (citizen?.dpi && tab === "rotomi") void refreshPc(); }, [tab, citizen?.id]);
   const roles = citizen?.roles || [];
   const featuredRoles = roles.filter(r => ["equipos", "especiales"].includes(r.categoria || ""));
@@ -366,6 +366,9 @@ export default function Carpeta() {
   const visible = filtered.slice(Math.min(page, totalPages - 1) * perPage, (Math.min(page, totalPages - 1) + 1) * perPage);
   const tabList: Array<{ key: Tab; label: string; icon: typeof ShieldCheck; }> = [
     { key: "identidad", label: "Mi identidad", icon: BadgeCheck },
+    { key: "bandeja", label: "Bandeja", icon: Inbox },
+    { key: "tramites", label: "Trámites", icon: FileText },
+    { key: "datos", label: "Mis datos", icon: ShieldCheck },
     { key: "familia", label: "Registro Civil", icon: Users },
     { key: "rotomi", label: "Rotomi PC", icon: Pokeball },
     { key: "roles", label: "Mis roles", icon: Award },
@@ -639,6 +642,10 @@ export default function Carpeta() {
 ${CSS_TEMAS}
 ${CSS_TOOLBAR}
 ${CSS_HERO_MOVIL}
+${CSS_ESTADO}
+.cp-tab{position:relative}
+.cp-tab-badge{position:absolute;top:3px;right:3px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#c2416b;color:#fff;font-size:10px;font-weight:800;line-height:17px;text-align:center;box-shadow:0 0 0 2px rgba(255,255,255,.9)}
+@media(min-width:621px){.cp-tab-badge{position:static;margin-left:2px}}
 @media(max-width:620px){.cp-page .cp-panel-title{font-size:clamp(26px,7.2vw,34px)!important}.cp-page .cp-hero-intro>.cp-title{font-size:clamp(33px,8.5vw,43px)!important}.cp-page .cp-panel-action{align-self:flex-start}.cp-page .cp-panel-heading{flex-basis:100%}.cp-page .cp-hero-intro{gap:11px!important}}
     `}</style>
     <Header />
@@ -655,7 +662,8 @@ ${CSS_HERO_MOVIL}
                       <div className="cp-hero-intro">
                         <p className="cp-eyebrow">Tu hogar digital en el Estado</p>
                         <div className="cp-title" role="heading" aria-level={1}>Tu rincón, <em>a tu manera.</em></div>
-                        <p className="cp-hero-description">Tu identidad, tus recuerdos y tus Pokémon. Todo en un mismo lugar.</p>
+                        <p className="cp-hero-description">Tu identidad, tus trámites, tus recuerdos y tus Pokémon. Todo en un mismo lugar.</p>
+                        <ResumenCabecera resumen={resumen} onIr={t => elegirTab(t)} />
                       </div>
                       <div className="cp-identity-layout">
                         <div className="cp-identity-main">
@@ -704,7 +712,7 @@ ${CSS_HERO_MOVIL}
 
                   <div className="cp-nav-intro"><div><p className="cp-eyebrow">Tu espacio digital</p><p>Explora tus secciones y descubre a otros ciudadanos.</p></div><button className="cp-btn cp-btn-light" type="button" onClick={() => setTab("carpetas")}><FolderOpen size={16} /> Buscar carpetas</button></div>
                   <nav className="cp-tabs" aria-label="Secciones de carpeta ciudadana">
-                    {tabList.map(t => <button key={t.key} className="cp-tab" data-active={tab === t.key} aria-current={tab === t.key ? "page" : undefined} title={t.label} onClick={ev => elegirTab(t.key, ev.currentTarget)}><t.icon size={16} aria-hidden="true" /><span className="cp-tab-label">{t.label}</span></button>)}
+                    {tabList.map(t => <button key={t.key} className="cp-tab" data-active={tab === t.key} aria-current={tab === t.key ? "page" : undefined} title={t.label} onClick={ev => elegirTab(t.key, ev.currentTarget)}><t.icon size={16} aria-hidden="true" /><span className="cp-tab-label">{t.label}</span>{t.key === "bandeja" && avisosPendientes > 0 && <span className="cp-tab-badge" aria-label={`${avisosPendientes} pendientes`}>{avisosPendientes > 9 ? "9+" : avisosPendientes}</span>}</button>)}
                   </nav>
                   <div className="cp-content">
                     {tab === "identidad" && <>
@@ -712,12 +720,14 @@ ${CSS_HERO_MOVIL}
                         <Panel title="Mi DPI" eyebrow="Identificación ciudadana" action={<BadgeCheck size={25} color="#9d6290" />}>
                           <div className="cp-two"><div className="cp-fact"><small>Nombre</small><strong>{citizen.dpi.nombre} {citizen.dpi.apellidos}</strong></div><div className="cp-fact"><small>Región</small><strong>{citizen.dpi.region || "—"}</strong></div><div className="cp-fact"><small>Fecha de nacimiento</small><strong>{fmtDate(citizen.dpi.fecha_nac)}</strong></div><div className="cp-fact"><small>Género</small><strong>{citizen.dpi.genero || "—"}</strong></div><div className="cp-fact"><small>Emisión</small><strong>{fmtDate(citizen.dpi.issued_at)}</strong></div><div className="cp-fact"><small>Validez</small><strong>{fmtDate(citizen.dpi.valid_until)}</strong></div></div>
                           <p className="cp-sub" style={{ marginTop: 15 }}><LockKeyhole size={13} style={{ display: "inline" }} /> El número de DPI está oculto inicialmente para proteger tu privacidad.</p>
+                          <DpiQr dpi={citizen.dpi.dpi_number} />
                         </Panel>
                         <Panel title="Economía y trayectoria" eyebrow="Resumen del ciudadano" action={<Wallet size={25} color="#9d6290" />}>
                           <div className="cp-two"><div className="cp-fact"><small>Banco Paniense</small><strong>{fmtNum(citizen.economy?.bank)} Ᵽ</strong></div><div className="cp-fact"><small>Efectivo</small><strong>{fmtNum(citizen.economy?.cash)} Ᵽ</strong></div><div className="cp-fact"><small>Experiencia</small><strong>{fmtNum(citizen.total_xp ?? citizen.xp)} XP</strong></div><div className="cp-fact"><small>Roles</small><strong>{roles.length} asignados</strong></div></div>
                           <div style={{ marginTop: 16, display: "flex", gap: 9, flexWrap: "wrap" }}><img src="/LaboralBank/LPB.png" alt="Banco Paniense" style={{ width: 35, height: 35, objectFit: "contain" }} onError={e => { e.currentTarget.style.display = "none"; }} /></div>
                         </Panel>
                       </div>
+                      <HistorialCiudadano />
                       <Panel title="Tu pequeño universo" eyebrow="Personalización de perfil" action={<button className="cp-btn cp-btn-light" onClick={() => { setEditing(e => !e); setSaveMessage(""); }}><ImagePlus size={15} />{editing ? "Cerrar editor" : "Personalizar"}</button>}>
                         {editing ? <div className="cp-form cp-editing">
                           <label><span className="cp-label">Cantante favorito</span><input className="cp-input" maxLength={90} value={form.cantante_favorito} onChange={e => setForm({ ...form, cantante_favorito: e.target.value })} placeholder="Ej. Aitana" /></label>
@@ -735,11 +745,18 @@ ${CSS_HERO_MOVIL}
                         {saveMessage && <p role="status" className={`cp-notice ${saveMessage.includes("actualizado") ? "" : "cp-danger"}`} style={{ marginTop: 13 }}>{saveMessage}</p>}
                       </Panel>
                       <Panel title="Tus próximos destinos" eyebrow="Acceso rápido"><div className="cp-three">
+                        <button className="cp-btn cp-btn-light" onClick={() => setTab("bandeja")}><Inbox size={16} />Mi bandeja</button>
+                        <button className="cp-btn cp-btn-light" onClick={() => setTab("tramites")}><FileText size={16} />Trámites y Hacienda</button>
+                        <button className="cp-btn cp-btn-light" onClick={() => setTab("datos")}><ShieldCheck size={16} />Mis datos y antecedentes</button>
                         <button className="cp-btn cp-btn-light" onClick={() => setTab("familia")}><Users size={16} />Mi núcleo familiar</button>
                         <button className="cp-btn cp-btn-light" onClick={() => setTab("rotomi")}><Zap size={16} />Mi PC Pokémon</button>
                         <button className="cp-btn cp-btn-light" onClick={() => setTab("roles")}><Star size={16} />Mis distintivos</button>
                       </div></Panel>
                     </>}
+
+                    {tab === "bandeja" && <Bandeja resumen={resumen} onCambio={recargarResumen} irA={t => setTab(t)} />}
+                    {tab === "tramites" && <Tramites onCambio={recargarResumen} regiones={REGIONES.filter(r => r !== citizen.dpi?.region)} />}
+                    {tab === "datos" && <MisDatos onSolicitarBorrado={solicitarBorrado} />}
 
                     {tab === "familia" && <>
                       <Panel title="Registro Civil del Estado" eyebrow="Patrocinado por el Registro Civil" action={<button className="cp-btn cp-btn-light" onClick={() => void refreshFamily()} disabled={familyLoading}><RefreshCw size={15} />Actualizar</button>}>

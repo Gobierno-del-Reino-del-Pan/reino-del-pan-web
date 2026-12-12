@@ -13,6 +13,7 @@ const Donations = lazy(() => import("./pages/Donations"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+const Verificar = lazy(() => import("./pages/Verificar"));
 const RestoreDPI = lazy(() => import("./pages/RestoreDPI"));
 const CreateDPI = lazy(() => import("./pages/CreateDPI"));
 const Carpeta = lazy(() => import("./pages/Carpeta"));
@@ -86,6 +87,8 @@ function App() {
           <Route path="/dpi/create" component={CreateDPI} />
           <Route path="/dpi/restore" component={RestoreDPI} />
           <Route path="/carpeta" component={Carpeta} />
+          <Route path="/verificar" component={Verificar} />
+          <Route path="/verificar/:codigo" component={Verificar} />
           <Route path="/acceso" component={Acceso} />
           <Route path="/Igualdad" component={Igualdad} />
           <Route path="/igualdad" component={Igualdad} />
