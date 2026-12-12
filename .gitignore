@@ -2,4 +2,4 @@ node_modules
 package-lock.json
 dist/
 build/
-.env
+.env__pycache__/

@@ -735,8 +735,8 @@ export default function Electa() {
                             </div>
                             <div className="flex-1">
                                 <p className="text-[11px] uppercase tracking-[0.35em] text-white/60 font-semibold">Tribunal Electoral del Estado Paniense</p>
-                                <h1 className="mt-2 text-5xl sm:text-6xl leading-none">Electa</h1>
-                                <p className="mt-3 text-sm text-white/70 max-w-lg">
+                                <h1 className="mt-2 text-5xl sm:text-6xl" style={{ lineHeight: 1.12, fontSizeAdjust: "none" }}>Electa</h1>
+                                <p className="mt-2 text-sm text-white/70 max-w-lg">
                                     Votación directa, escrutinio público y reparto proporcional de escaños por el sistema D'Hondt.
                                 </p>
                             </div>

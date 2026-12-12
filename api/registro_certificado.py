@@ -35,6 +35,23 @@ _public_assets = Path(__file__).resolve().parent.parent / "public"
 if not (_assets / "reg.png").is_file() and (_public_assets / "reg.png").is_file():
     registro_civil.ASSETS = _public_assets
 
+# El bot genera los PDF con DejaVu Sans. Vercel no trae esa fuente, así que la
+# registramos desde api/fonts con los mismos nombres que usa registro_civil
+# ('RC-Regular'/'RC-Bold'): el módulo, idéntico al del bot, la reutiliza.
+def _fuentes_del_bot() -> None:
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    if "RC-Regular" in pdfmetrics.getRegisteredFontNames():
+        return
+    fonts = Path(__file__).resolve().parent / "fonts"
+    regular, bold = fonts / "DejaVuSans.ttf", fonts / "DejaVuSans-Bold.ttf"
+    if regular.is_file() and bold.is_file():
+        pdfmetrics.registerFont(TTFont("RC-Regular", str(regular)))
+        pdfmetrics.registerFont(TTFont("RC-Bold", str(bold)))
+
+
+_fuentes_del_bot()
+
 
 class ApiError(Exception):
     def __init__(self, status: int, message: str):
