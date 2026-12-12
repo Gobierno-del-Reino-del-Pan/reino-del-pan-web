@@ -1,7 +1,7 @@
 // Portafirmas: firmas electrónicas de los tramitadores, documentos firmados y,
 // para la Presidencia, la administración de todas las firmas.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Inbox, KeyRound, Landmark, LockOpen, LogIn, RefreshCw, Search, ShieldAlert, ShieldCheck, Stamp, Trash2 } from "lucide-react";
+import { Copy, Inbox, KeyRound, Landmark, LockOpen, LogIn, RefreshCw, Search, ShieldAlert, ShieldCheck, Stamp, Trash2, UserPlus } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { api, estilosRegistro, fecha, fechaHora, post } from "./registro/comun";
@@ -10,10 +10,11 @@ import { BASE, Enviadas, Firmas, useFirmas, type Yo } from "./registro/firmas";
 type FirmaAdmin = {
   id: number; nombre: string; cargo: string; huella: string; creada_at: string;
   revocada_at: string | null; revocada_motivo: string | null; revocada_por: { id: string; usuario: string | null } | null;
-  bloqueada_hasta: string | null; intentos_fallidos: number; presidencial: boolean; usos: number; ultimo_uso: string | null;
+  bloqueada_hasta: string | null; intentos_fallidos: number; presidencial: boolean; pin_temporal?: boolean; creada_por?: { id: string; usuario: string | null } | null; usos: number; ultimo_uso: string | null;
   titular: { id: string; usuario: string | null; avatar: string | null; rol?: "admin" | "staff" | "funcionario" | null };
 };
 type Seccion = "firmas" | "enviadas" | "admin";
+type Creada = { firma: { id: number; nombre: string; cargo: string }; pin_temporal: string; titular: string };
 const ROL: Record<string, string> = { admin: "Administración", staff: "Staff", funcionario: "Funcionario" };
 
 function leerSeccion(): Seccion {
@@ -29,6 +30,11 @@ function Administracion({ yo }: { yo: Yo }) {
   const [revocar, setRevocar] = useState<FirmaAdmin | null>(null);
   const [motivo, setMotivo] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [nueva, setNueva] = useState(false);
+  const [nf, setNf] = useState({ titular_id: "", nombre: "", cargo: "" });
+  const [creando, setCreando] = useState(false);
+  const [creada, setCreada] = useState<Creada | null>(null);
+  const [copiado, setCopiado] = useState(false);
   const cargar = useCallback(() => {
     setError("");
     return api<{ firmas: FirmaAdmin[] }>(`${BASE}/portafirmas/firmas?estado=${estado}`).then(r => setLista(r.firmas)).catch(e => setError(e.message));
@@ -51,8 +57,30 @@ function Administracion({ yo }: { yo: Yo }) {
         <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}><ShieldCheck size={18} /> Administración de firmas</h2>
         <p className="rg-muted" style={{ margin: 0 }}>Todas las firmas electrónicas de la Administración. Puedes revocar cualquiera (lo ya firmado sigue siendo válido) y desbloquear las bloqueadas por intentos fallidos de PIN.</p>
       </div>
-      <button className="rg-btn rg-btn-ghost rg-btn-sm" onClick={() => void cargar()}><RefreshCw size={14} /> Actualizar</button>
+      <div className="rg-acciones" style={{ marginTop: 0 }}>
+        <button className="rg-btn rg-btn-sm" onClick={() => { setNueva(v => !v); setMsg(null); }}><UserPlus size={14} /> Crear firma a otra persona</button>
+        <button className="rg-btn rg-btn-ghost rg-btn-sm" onClick={() => void cargar()}><RefreshCw size={14} /> Actualizar</button>
+      </div>
     </div>
+    {nueva && <form className="rg-form rg-card rg-aportar" style={{ marginTop: 14 }} onSubmit={async e => {
+      e.preventDefault(); setMsg(null); setCreando(true);
+      try {
+        const r = await post<{ firma: Creada["firma"]; pin_temporal: string }>(`${BASE}/portafirmas/firmas`, nf);
+        setCreada({ ...r, titular: nf.titular_id }); setCopiado(false); setNf({ titular_id: "", nombre: "", cargo: "" }); setNueva(false);
+        if (estado !== "revocadas") void cargar();
+      } catch (err) { setMsg({ ok: false, t: err instanceof Error ? err.message : "Error" }); }
+      finally { setCreando(false); }
+    }}>
+      <h3 style={{ margin: 0 }}>Nueva firma para otra persona</h3>
+      <p className="rg-muted" style={{ margin: 0 }}>Se crea con un PIN temporal que verás una sola vez: dáselo al titular. No podrá firmar hasta que lo cambie en su Portafirmas. Tiene que ser staff, funcionario o administración, y se respetan sus límites (los funcionarios, una firma).</p>
+      <label>ID de Discord del titular<input value={nf.titular_id} inputMode="numeric" pattern="\d{17,20}" required onChange={e => setNf({ ...nf, titular_id: e.target.value.trim() })} placeholder="Ej. 1559527104918585404" /></label>
+      <div className="rg-fila">
+        <label>Nombre que aparecerá<input value={nf.nombre} minLength={3} maxLength={80} required onChange={e => setNf({ ...nf, nombre: e.target.value })} /></label>
+        <label>Cargo<input value={nf.cargo} minLength={2} maxLength={80} required onChange={e => setNf({ ...nf, cargo: e.target.value })} placeholder="Ministra de Interior" /></label>
+      </div>
+      <div className="rg-acciones" style={{ marginTop: 0 }}><button className="rg-btn" disabled={creando}><KeyRound size={15} /> {creando ? "Creando…" : "Crear firma"}</button>
+        <button type="button" className="rg-btn rg-btn-ghost" onClick={() => setNueva(false)}>Cancelar</button></div>
+    </form>}
     {lista && (sinRol.length > 0 || funcionarioDeMas.length > 0) && <div className="rg-aviso" style={{ marginTop: 12 }}>
       <ShieldAlert size={18} style={{ flex: "none" }} />
       <span>{sinRol.length > 0 && <>{sinRol.length === 1 ? "Hay 1 firma activa" : `Hay ${sinRol.length} firmas activas`} de personas que ya no son staff, funcionarios ni administración. </>}
@@ -76,12 +104,13 @@ function Administracion({ yo }: { yo: Yo }) {
                 <strong>{f.nombre}</strong>
                 <span className="pf-cargo">{f.cargo}</span>
                 {f.presidencial && <span className="rg-chip rg-chip-adm">Presidencia</span>}
+                {f.pin_temporal && !f.revocada_at && <span className="rg-chip rg-e-requerido">PIN temporal sin cambiar</span>}
                 {f.revocada_at ? <span className="rg-chip rg-e-cancelado">Revocada</span> : f.bloqueada_hasta ? <span className="rg-chip rg-e-rechazado">Bloqueada</span> : <span className="rg-chip rg-e-resuelto">Activa</span>}
               </div>
               <small>Titular: @{f.titular.usuario || "?"} · {f.titular.id}{f.titular.id === yo.id ? " (tú)" : ""}
                 {f.titular.rol !== undefined && <> · {f.titular.rol ? ROL[f.titular.rol] : <b style={{ color: "var(--rg-bad, #8a2a47)" }}>sin rol de tramitador</b>}</>}
                 {deMas && <b style={{ color: "var(--rg-warn, #8a5a00)" }}> · funcionario con más de una firma</b>}</small>
-              <small>Creada el {fecha(f.creada_at)} · {f.usos === 1 ? "1 documento firmado" : `${f.usos} documentos firmados`}{f.ultimo_uso ? ` · último el ${fechaHora(f.ultimo_uso)}` : ""}</small>
+              <small>Creada el {fecha(f.creada_at)}{f.creada_por && f.creada_por.id !== f.titular.id ? ` por @${f.creada_por.usuario || f.creada_por.id}` : ""} · {f.usos === 1 ? "1 documento firmado" : `${f.usos} documentos firmados`}{f.ultimo_uso ? ` · último el ${fechaHora(f.ultimo_uso)}` : ""}</small>
               {f.revocada_at && <small>Revocada el {fechaHora(f.revocada_at)}{f.revocada_por ? ` por @${f.revocada_por.usuario || f.revocada_por.id}` : ""}{f.revocada_motivo ? ` · «${f.revocada_motivo}»` : ""}</small>}
               <code>{f.huella.match(/.{1,16}/g)?.join(" ")}</code>
             </div>
@@ -95,6 +124,18 @@ function Administracion({ yo }: { yo: Yo }) {
           </li>;
         })}
       </ul>}
+    {creada && <div className="rg-modal-fondo" role="dialog" aria-modal="true" aria-labelledby="pf-pin-t">
+      <div className="rg-modal rg-form">
+        <h2 id="pf-pin-t">Firma creada</h2>
+        <p className="rg-muted" style={{ margin: 0 }}>«{creada.firma.cargo}» de {creada.firma.nombre} (Discord {creada.titular}). Este es su <b>PIN temporal</b>: dáselo por privado. Solo se muestra ahora.</p>
+        <div className="pf-pin" aria-label="PIN temporal">{creada.pin_temporal}</div>
+        <p className="rg-muted" style={{ margin: 0 }}>Le ha llegado un aviso. Tendrá que entrar en el Portafirmas y cambiar el PIN (Mis firmas → Cambiar PIN) antes de poder firmar.</p>
+        <div className="rg-acciones">
+          <button type="button" className="rg-btn" onClick={() => { void navigator.clipboard?.writeText(creada.pin_temporal).then(() => setCopiado(true)).catch(() => {}); }}><Copy size={15} /> {copiado ? "Copiado" : "Copiar PIN"}</button>
+          <button type="button" className="rg-btn rg-btn-ghost" onClick={() => { if (copiado || confirm("¿Has apuntado el PIN? No se podrá volver a ver.")) setCreada(null); }}>Hecho</button>
+        </div>
+      </div>
+    </div>}
     {revocar && <div className="rg-modal-fondo" role="dialog" aria-modal="true" aria-labelledby="pf-rev-t" onClick={e => { if (e.target === e.currentTarget) setRevocar(null); }}>
       <form className="rg-modal rg-form" onSubmit={async e => {
         e.preventDefault();
@@ -166,8 +207,11 @@ const estilosPf = `
 .pf-firma small{font-size:12px;color:#7a6782;overflow-wrap:anywhere}
 .pf-firma code{font-size:10.5px;color:#9a8aa0;overflow-wrap:anywhere}
 .tr-firma,.tr-env{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:16px;border:1px solid rgba(132,103,149,.16);background:rgba(255,255,255,.75)}
-.tr-firma div,.tr-env>div:first-child{display:grid;gap:3px;min-width:0;flex:1 1 240px}
-.tr-firma span{font-size:13px;color:#5b4466}.tr-firma code{font-size:11px;color:#86728d;overflow-wrap:anywhere}
+.tr-firma>div:first-child,.tr-env>div:first-child{display:grid;gap:3px;min-width:0;flex:1 1 240px}
+.tr-firma>div:first-child>strong{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.pf-cambiar-pin{flex:1 1 100%;padding-top:10px;border-top:1px dashed rgba(132,103,149,.25)}
+.pf-pin{font-family:ui-monospace,Menlo,monospace;font-size:clamp(26px,8vw,34px);font-weight:800;letter-spacing:.18em;text-align:center;padding:14px;border-radius:16px;background:rgba(100,64,111,.08);color:#2c1d34;user-select:all}
+.tr-firma>div:first-child>span{font-size:13px;color:#5b4466}.tr-firma code{font-size:11px;color:#86728d;overflow-wrap:anywhere}
 .tr-firma small,.tr-env small{font-size:12px;color:#7a6782;overflow-wrap:anywhere}
 .rg-grid-2{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:900px){.rg-grid-2{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}

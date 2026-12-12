@@ -6,7 +6,7 @@ import { Adjuntos, api, fecha, fechaHora, post, type Limites } from "./comun";
 
 export const BASE = "/api/tramitacion";
 export type Yo = { id: string; rol: "admin" | "staff" | "funcionario"; rol_nombre: string; usuario: string | null; limites: Limites; presidencia?: boolean };
-export type Firma = { id: number; nombre: string; cargo: string; huella: string; creada_at: string; bloqueada_hasta: string | null };
+export type Firma = { id: number; nombre: string; cargo: string; huella: string; creada_at: string; bloqueada_hasta: string | null; pin_temporal?: boolean };
 export type ExpRef = { id: number; numero: string; canal_id: string | null };
 type NotiEnviada = { id: number; csv: string; tipo: string; discord_id: string; expediente: string | null; titulo: string; destinatario: { nombre: string }; emitida_at: string; abierta_at: string | null; dm_estado: string; firmante: { nombre: string; cargo: string } | null };
 export const TIPOS_DOC = { notificacion: "Notificación", requerimiento: "Requerimiento", resolucion: "Resolución" } as const;
@@ -80,20 +80,47 @@ export function EditorFirmado({ yo, exp, tipoInicial, firmas, onCerrar, onHecho 
         {exp && tipo === "notificacion" && <label>Estado del expediente<select value={estado} onChange={e => setEstado(e.target.value)}>
           <option value="">No cambiar</option><option value="en_revision">En tramitación</option><option value="resuelto">Resuelto</option><option value="rechazado">Desestimado</option></select></label>}
         <label>Firma<select value={firmaId} required onChange={e => setFirmaId(Number(e.target.value))}>
-          {firmas.map(f => <option key={f.id} value={f.id}>{f.nombre} · {f.cargo}</option>)}</select></label>
+          {firmas.map(f => <option key={f.id} value={f.id}>{f.nombre} · {f.cargo}{f.pin_temporal ? " (PIN temporal)" : ""}</option>)}</select></label>
       </div>
+      {firmas.find(f => f.id === firmaId)?.pin_temporal && <p className="rg-aviso" style={{ margin: 0 }}><KeyRound size={16} style={{ flex: "none" }} /> Esta firma tiene un PIN temporal: cámbialo en el Portafirmas (Mis firmas → Cambiar PIN) antes de firmar con ella.</p>}
       <div><p style={{ fontSize: 13, fontWeight: 700, color: "var(--tm-ink, #4b3554)", margin: "0 0 6px" }}>Adjuntos <small style={{ fontWeight: 500, color: "var(--tm-muted, #86728d)" }}>(su huella SHA-256 queda dentro de lo firmado)</small></p>
         <Adjuntos base={BASE} limites={yo.limites} value={docs} onChange={setDocs} onOcupado={setSubiendo} /></div>
       <label style={{ display: "flex", gap: 10, alignItems: "center", fontWeight: 600 }}><input type="checkbox" checked={dm} onChange={e => setDm(e.target.checked)} style={{ width: 18, height: 18 }} /> Enviar también por MD de Discord</label>
       <label>PIN de la firma<input type="password" autoComplete="off" value={pin} minLength={6} maxLength={32} required onChange={e => setPin(e.target.value)} /></label>
       {error && <p className="rg-msg mal">{error}</p>}
       <div className="rg-acciones">
-        <button className="rg-btn" disabled={ocupado || subiendo || !firmas.length}><Stamp size={15} /> {ocupado ? "Firmando…" : `Firmar y enviar ${TIPOS_DOC[tipo].toLowerCase()}`}</button>
+        <button className="rg-btn" disabled={ocupado || subiendo || !firmas.length || !!firmas.find(f => f.id === firmaId)?.pin_temporal}><Stamp size={15} /> {ocupado ? "Firmando…" : `Firmar y enviar ${TIPOS_DOC[tipo].toLowerCase()}`}</button>
         <button type="button" className="rg-btn rg-btn-ghost" onClick={() => void vistaPrevia()} disabled={subiendo}><Eye size={15} /> Vista previa</button>
         <button type="button" className="rg-btn rg-btn-ghost" onClick={onCerrar}>Cancelar</button>
       </div>
     </form>
   </div>;
+}
+
+/** Cambiar el PIN de una firma propia (obligatorio si es temporal). */
+function CambiarPin({ firma, onHecho, onCancelar }: { firma: Firma; onHecho: (t: string) => void; onCancelar?: () => void }) {
+  const [actual, setActual] = useState("");
+  const [nuevo, setNuevo] = useState("");
+  const [nuevo2, setNuevo2] = useState("");
+  const [error, setError] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  return <form className="rg-form pf-cambiar-pin" onSubmit={async e => {
+    e.preventDefault(); setError("");
+    if (nuevo !== nuevo2) { setError("Los PIN nuevos no coinciden."); return; }
+    setOcupado(true);
+    try { await post(`${BASE}/firma/${firma.id}/pin`, { pin_actual: actual, pin_nuevo: nuevo }); onHecho(`PIN de «${firma.cargo}» cambiado. Guárdalo bien: no se puede recuperar.`); }
+    catch (err) { setError(err instanceof Error ? err.message : "Error"); }
+    finally { setOcupado(false); }
+  }}>
+    <label>{firma.pin_temporal ? "PIN temporal (el que te dio Panini)" : "PIN actual"}<input type="password" autoComplete="current-password" value={actual} minLength={6} maxLength={32} required onChange={e => setActual(e.target.value)} /></label>
+    <div className="rg-fila">
+      <label>PIN nuevo<input type="password" autoComplete="new-password" value={nuevo} minLength={6} maxLength={32} required onChange={e => setNuevo(e.target.value)} /></label>
+      <label>Repite el PIN nuevo<input type="password" autoComplete="new-password" value={nuevo2} minLength={6} maxLength={32} required onChange={e => setNuevo2(e.target.value)} /></label>
+    </div>
+    {error && <p className="rg-msg mal" style={{ margin: 0 }}>{error}</p>}
+    <div className="rg-acciones" style={{ marginTop: 0 }}><button className="rg-btn rg-btn-sm" disabled={ocupado}><KeyRound size={14} /> {ocupado ? "Cambiando…" : "Cambiar PIN"}</button>
+      {onCancelar && <button type="button" className="rg-btn rg-btn-ghost rg-btn-sm" onClick={onCancelar}>Cancelar</button>}</div>
+  </form>;
 }
 
 /** Pequeño diálogo con un texto (motivo de derivación, desestimación…). */
@@ -103,6 +130,8 @@ export function Firmas({ firmas, disponible, maximo, presidente, cargar }: { fir
   const [pin, setPin] = useState("");
   const [pin2, setPin2] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [cambiando, setCambiando] = useState<number | null>(null);
+  const temporales = firmas.filter(f => f.pin_temporal);
   return <div className="rg-grid-2">
     <div className="rg-card">
       <h2><ShieldCheck size={17} style={{ verticalAlign: -3 }} /> Mis firmas electrónicas</h2>
@@ -110,13 +139,18 @@ export function Firmas({ firmas, disponible, maximo, presidente, cargar }: { fir
         ? "Como funcionario puedes tener una firma electrónica activa."
         : `Puedes tener hasta ${maximo} firmas activas, cada una con su cargo (por ejemplo «Funcionaria del Registro» y «Ministra de Interior»). Al firmar eliges cuál usar.`} Revocar una firma no invalida lo ya firmado.{!presidente && " El cargo de Presidente está reservado a Panini."}</p>
       {!disponible && <p className="rg-msg mal">La firma electrónica no está disponible: falta FIRMA_SECRETO en el servidor.</p>}
+      {temporales.length > 0 && <p className="rg-aviso"><KeyRound size={18} style={{ flex: "none" }} /><span>La Presidencia te ha creado {temporales.length === 1 ? "una firma" : `${temporales.length} firmas`} con un PIN temporal. Pídele el PIN a Panini y cámbialo para poder firmar.</span></p>}
       {firmas.length === 0 ? <p className="rg-vacio">Aún no tienes ninguna firma.</p> : <ul className="rg-lista" style={{ marginTop: 12 }}>
         {firmas.map(f => <li key={f.id} className="tr-firma">
-          <div><strong>{f.nombre}</strong><span>{f.cargo}</span><code>{f.huella.slice(0, 32)}…</code><small>Creada el {fecha(f.creada_at)}{f.bloqueada_hasta && new Date(f.bloqueada_hasta) > new Date() ? " · bloqueada por intentos fallidos" : ""}</small></div>
+          <div><strong>{f.nombre}{f.pin_temporal && <span className="rg-chip rg-e-requerido" style={{ marginLeft: 8 }}>PIN temporal</span>}</strong><span>{f.cargo}</span><code>{f.huella.slice(0, 32)}…</code><small>Creada el {fecha(f.creada_at)}{f.bloqueada_hasta && new Date(f.bloqueada_hasta) > new Date() ? " · bloqueada por intentos fallidos" : ""}</small></div>
+          <div className="rg-acciones" style={{ marginTop: 0 }}>
+          {cambiando !== f.id && <button className={`rg-btn rg-btn-sm${f.pin_temporal ? "" : " rg-btn-ghost"}`} onClick={() => { setCambiando(f.id); setMsg(null); }}><KeyRound size={14} /> Cambiar PIN</button>}
           <button className="rg-btn rg-btn-ghost rg-btn-sm" onClick={async () => {
             if (!confirm(`¿Revocar la firma «${f.cargo}»? Lo ya firmado seguirá siendo válido.`)) return;
             try { await post(`${BASE}/firma/${f.id}/revocar`); setMsg({ ok: true, t: "Firma revocada." }); void cargar(); } catch (e) { setMsg({ ok: false, t: e instanceof Error ? e.message : "Error" }); }
           }}><Trash2 size={14} /> Revocar</button>
+          </div>
+          {cambiando === f.id && <CambiarPin firma={f} onCancelar={() => setCambiando(null)} onHecho={t => { setCambiando(null); setMsg({ ok: true, t }); void cargar(); }} />}
         </li>)}
       </ul>}
       {msg && <p className={`rg-msg ${msg.ok ? "ok" : "mal"}`}>{msg.t}</p>}

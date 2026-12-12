@@ -281,3 +281,5 @@ html[data-tema] .rg-toast button { color: var(--tm-bg); }
 html[data-tema] .rg-hist-item.a-ciudadano::before { background: #5876c4; }
 html[data-tema] .rg-hist-item.t-requerimiento::before { background: #d98e04; }
 html[data-tema] .rg-hist-item.t-resolucion::before { background: #2e7d4f; }
+html[data-tema] .pf-pin { background: var(--rg-acc-bg); color: var(--tm-ink); }
+html[data-tema] .pf-cambiar-pin { border-color: var(--tm-line); }
