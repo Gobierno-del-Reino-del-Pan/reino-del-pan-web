@@ -49,20 +49,27 @@ function validarPin(pin) {
   return p;
 }
 
-export function crearClaves(pin) {
-  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-  const pub = publicKey.export({ type: 'spki', format: 'der' });
+/** Cifra la clave privada con el PIN (sal e IV nuevos). */
+function cifrarClave(privateKey, pin) {
   const priv = privateKey.export({ type: 'pkcs8', format: 'der' });
   const sal = randomBytes(16), iv = randomBytes(12);
   const cifrador = createCipheriv('aes-256-gcm', claveCifrado(pin, sal), iv);
   const cifrada = Buffer.concat([cifrador.update(priv), cifrador.final()]);
+  return { clave_privada_cifrada: cifrada.toString('base64'), sal: sal.toString('base64'), iv: iv.toString('base64'), etiqueta: cifrador.getAuthTag().toString('base64') };
+}
+
+export function crearClaves(pin) {
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  const pub = publicKey.export({ type: 'spki', format: 'der' });
   return {
     clave_publica: pub.toString('base64'),
     huella: createHash('sha256').update(pub).digest('hex'),
-    clave_privada_cifrada: cifrada.toString('base64'),
-    sal: sal.toString('base64'), iv: iv.toString('base64'), etiqueta: cifrador.getAuthTag().toString('base64'),
+    ...cifrarClave(privateKey, pin),
   };
 }
+
+/** PIN temporal de 8 cifras para las firmas que crea la Presidencia. */
+export const pinTemporal = () => Array.from(randomBytes(8), b => String(b % 10)).join('');
 
 /** Descifra la clave privada; lanza 'PIN' si el PIN no es correcto. */
 export function abrirClave(firma, pin) {
@@ -283,7 +290,24 @@ function limpiarTexto(v, min, max, nombre) {
 async function misFirmas(db, id) {
   return ok(await db.from('firmas_electronicas').select('*').eq('admin_id', id).is('revocada_at', null).order('creada_at', { ascending: true })) || [];
 }
-const firmaPublica = f => ({ id: f.id, nombre: f.nombre, cargo: f.cargo, huella: f.huella, creada_at: f.creada_at, bloqueada_hasta: f.bloqueada_hasta });
+const firmaPublica = f => ({ id: f.id, nombre: f.nombre, cargo: f.cargo, huella: f.huella, creada_at: f.creada_at, bloqueada_hasta: f.bloqueada_hasta, pin_temporal: !!f.pin_temporal });
+
+/** Abre la clave con el PIN, contando los intentos fallidos y bloqueando la firma si hace falta. */
+async function abrirConPin(db, f, pin) {
+  if (f.bloqueada_hasta && new Date(f.bloqueada_hasta).getTime() > Date.now())
+    throw appError(423, `Firma bloqueada por demasiados intentos. Prueba después de las ${new Date(f.bloqueada_hasta).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}.`);
+  let clave;
+  try { clave = abrirClave(f, pin); }
+  catch (e) {
+    if (!e.pin) throw e;
+    const intentos = (f.intentos_fallidos || 0) + 1;
+    const bloqueo = intentos >= MAX_INTENTOS ? new Date(Date.now() + BLOQUEO_MIN * 60_000).toISOString() : null;
+    await db.from('firmas_electronicas').update({ intentos_fallidos: bloqueo ? 0 : intentos, bloqueada_hasta: bloqueo }).eq('id', f.id);
+    throw appError(403, bloqueo ? `PIN incorrecto. La firma queda bloqueada ${BLOQUEO_MIN} minutos.` : `PIN incorrecto. Te quedan ${MAX_INTENTOS - intentos} intentos.`);
+  }
+  if (f.intentos_fallidos) await db.from('firmas_electronicas').update({ intentos_fallidos: 0, bloqueada_hasta: null }).eq('id', f.id);
+  return clave;
+}
 
 /** Elige la firma con la que se firma: la indicada o, si solo hay una, esa. */
 async function elegirFirma(db, id, firmaId) {
@@ -325,7 +349,7 @@ export function montarFirma(router, { db, idDe, maximoDe = () => MAX_FIRMAS }) {
       const pin = validarPin(req.body?.pin);
       const claves = crearClaves(pin);
       const fila = ok(await db.from('firmas_electronicas').insert({ admin_id: id, nombre, cargo, ...claves })
-        .select('id,nombre,cargo,huella,creada_at,bloqueada_hasta').single());
+        .select('id,nombre,cargo,huella,creada_at,bloqueada_hasta,pin_temporal').single());
       res.status(201).json({ firma: firmaPublica(fila) });
     } catch (e) { next(e); }
   });
@@ -344,6 +368,22 @@ export function montarFirma(router, { db, idDe, maximoDe = () => MAX_FIRMAS }) {
       res.json({ ok: true });
     } catch (e) { next(e); }
   }
+  // Cambiar el PIN (obligatorio si la firma la creó la Presidencia con un PIN temporal).
+  router.post('/firma/:id/pin', async (req, res, next) => {
+    try {
+      const id = idDe(req);
+      const f = (await misFirmas(db, id)).find(x => String(x.id) === String(req.params.id));
+      if (!f) throw appError(404, 'No tienes esa firma activa.');
+      const actual = validarPin(req.body?.pin_actual);
+      const nuevo = validarPin(req.body?.pin_nuevo);
+      if (nuevo === actual) throw appError(400, 'El PIN nuevo tiene que ser distinto del actual.');
+      const clave = await abrirConPin(db, f, actual);
+      const filas = ok(await db.from('firmas_electronicas').update({ ...cifrarClave(clave, nuevo), pin_temporal: false, intentos_fallidos: 0, bloqueada_hasta: null })
+        .eq('id', f.id).eq('admin_id', id).is('revocada_at', null).select('id,nombre,cargo,huella,creada_at,bloqueada_hasta,pin_temporal'));
+      if (!filas?.length) throw appError(404, 'No tienes esa firma activa.');
+      res.json({ firma: firmaPublica(filas[0]) });
+    } catch (e) { next(e); }
+  });
   router.post('/firma/revocar', (req, res, next) => revocar(req, res, next, req.body?.firma_id ?? null));
   router.post('/firma/:id/revocar', (req, res, next) => revocar(req, res, next, req.params.id));
 }
@@ -362,7 +402,7 @@ export function montarPortafirmasAdmin(router, { db, idDe, rolDe = async () => n
   router.get('/portafirmas/firmas', soloPresidencia, async (req, res, next) => {
     try {
       const estado = String(req.query.estado || 'activas');
-      let q = db.from('firmas_electronicas').select('id,admin_id,nombre,cargo,huella,creada_at,revocada_at,revocada_por,revocada_motivo,intentos_fallidos,bloqueada_hasta')
+      let q = db.from('firmas_electronicas').select('id,admin_id,nombre,cargo,huella,creada_at,revocada_at,revocada_por,revocada_motivo,intentos_fallidos,bloqueada_hasta,pin_temporal,creada_por')
         .order('creada_at', { ascending: false }).limit(300);
       if (estado === 'activas') q = q.is('revocada_at', null);
       else if (estado === 'revocadas') q = q.not('revocada_at', 'is', null);
@@ -371,7 +411,7 @@ export function montarPortafirmasAdmin(router, { db, idDe, rolDe = async () => n
       const usos = ids.length ? ok(await db.from('notificaciones_oficiales').select('firma_id,emitida_at').in('firma_id', ids).order('emitida_at', { ascending: false }).limit(5000)) || [] : [];
       const uso = new Map();
       for (const u of usos) { const x = uso.get(u.firma_id) || { total: 0, ultima: null }; x.total++; x.ultima ||= u.emitida_at; uso.set(u.firma_id, x); }
-      const personas = [...new Set(firmas.flatMap(f => [f.admin_id, f.revocada_por]).filter(Boolean))];
+      const personas = [...new Set(firmas.flatMap(f => [f.admin_id, f.revocada_por, f.creada_por]).filter(Boolean))];
       const usuarios = personas.length ? ok(await db.from('usuarios').select('discord_id,username,avatar_url').in('discord_id', personas)) || [] : [];
       const porId = new Map(usuarios.map(u => [String(u.discord_id), u]));
       const titulares = [...new Set(firmas.filter(f => !f.revocada_at).map(f => f.admin_id))];
@@ -384,10 +424,36 @@ export function montarPortafirmasAdmin(router, { db, idDe, rolDe = async () => n
           bloqueada_hasta: f.bloqueada_hasta && new Date(f.bloqueada_hasta) > new Date() ? f.bloqueada_hasta : null, intentos_fallidos: f.intentos_fallidos || 0,
           titular: { id: f.admin_id, usuario: porId.get(String(f.admin_id))?.username || null, avatar: porId.get(String(f.admin_id))?.avatar_url || null,
             rol: f.revocada_at ? undefined : roles.get(f.admin_id) ?? null },
-          presidencial: esCargoPresidencial(f.cargo),
+          presidencial: esCargoPresidencial(f.cargo), pin_temporal: !!f.pin_temporal,
+          creada_por: f.creada_por ? { id: f.creada_por, usuario: porId.get(String(f.creada_por))?.username || null } : null,
           usos: uso.get(f.id)?.total || 0, ultimo_uso: uso.get(f.id)?.ultima || null,
         })),
       });
+    } catch (e) { next(e); }
+  });
+
+  // Crear una firma a otra persona: se genera un PIN temporal que se le da al titular,
+  // y no podrá firmar hasta cambiarlo en su Portafirmas.
+  router.post('/portafirmas/firmas', soloPresidencia, async (req, res, next) => {
+    try {
+      const titular = String(req.body?.titular_id ?? '').trim();
+      if (!/^\d{17,20}$/.test(titular)) throw appError(400, 'Escribe el ID de Discord del titular (17 a 20 cifras).');
+      const rol = await rolDe(titular).catch(() => null);
+      if (!rol) throw appError(400, 'Esa persona no es staff, funcionario ni administración: no puede tener firma.');
+      const maximo = rol === 'funcionario' ? 1 : MAX_FIRMAS;
+      if ((await misFirmas(db, titular)).length >= maximo)
+        throw appError(409, maximo === 1 ? 'Es funcionario y ya tiene su firma activa. Revócala antes de crearle otra.' : `Ya tiene ${maximo} firmas activas.`);
+      const nombre = limpiarTexto(req.body?.nombre, 3, 80, 'El nombre');
+      const cargo = limpiarTexto(req.body?.cargo, 2, 80, 'El cargo');
+      comprobarCargo(titular, cargo);
+      const pin = pinTemporal();
+      const fila = ok(await db.from('firmas_electronicas').insert({ admin_id: titular, nombre, cargo, ...crearClaves(pin), pin_temporal: true, creada_por: idDe(req) })
+        .select('id,nombre,cargo,huella,creada_at,bloqueada_hasta,pin_temporal').single());
+      if (titular !== String(idDe(req))) {
+        await notificar(db, { discordId: titular, tipo: 'aviso', titulo: `Nueva firma electrónica: ${cargo}`.slice(0, 120),
+          cuerpo: 'La Presidencia te ha creado una firma en el Portafirmas. Pide el PIN temporal a Panini y cámbialo en el Portafirmas antes de firmar.'.slice(0, 300), enlace: '/portafirmas' }).catch(() => {});
+      }
+      res.status(201).json({ firma: firmaPublica(fila), pin_temporal: pin });
     } catch (e) { next(e); }
   });
 
@@ -485,18 +551,8 @@ export async function emitirNotificacion(db, { emisorId, body, origen, puede = (
   const pin = validarPin(body?.pin);
   const f = await elegirFirma(db, emisorId, body?.firma_id);
   if (!f) throw appError(409, 'Primero crea tu firma electrónica.');
-  if (f.bloqueada_hasta && new Date(f.bloqueada_hasta).getTime() > Date.now())
-    throw appError(423, `Firma bloqueada por demasiados intentos. Prueba después de las ${new Date(f.bloqueada_hasta).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}.`);
-  let clave;
-  try { clave = abrirClave(f, pin); }
-  catch (e) {
-    if (!e.pin) throw e;
-    const intentos = (f.intentos_fallidos || 0) + 1;
-    const bloqueo = intentos >= MAX_INTENTOS ? new Date(Date.now() + BLOQUEO_MIN * 60_000).toISOString() : null;
-    await db.from('firmas_electronicas').update({ intentos_fallidos: bloqueo ? 0 : intentos, bloqueada_hasta: bloqueo }).eq('id', f.id);
-    throw appError(403, bloqueo ? `PIN incorrecto. La firma queda bloqueada ${BLOQUEO_MIN} minutos.` : `PIN incorrecto. Te quedan ${MAX_INTENTOS - intentos} intentos.`);
-  }
-  if (f.intentos_fallidos) await db.from('firmas_electronicas').update({ intentos_fallidos: 0, bloqueada_hasta: null }).eq('id', f.id);
+  if (f.pin_temporal) throw appError(409, 'Esta firma tiene un PIN temporal. Cámbialo en el Portafirmas antes de firmar.');
+  const clave = await abrirConPin(db, f, pin);
   const docs = n.docIds.length ? await comprobarDocumentos(db, n.docIds, emisorId) : [];
 
   const csv = `NOT-${randomBytes(6).toString('hex').toUpperCase().match(/.{4}/g).join('-')}`;

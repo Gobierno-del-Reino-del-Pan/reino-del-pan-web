@@ -229,8 +229,8 @@ export default function Tramitacion() {
                   <span className="rg-item-asunto">{e.asunto}</span>
                   <span className="rg-item-meta"><span>@{e.usuario || e.discord_id}</span><span>{fecha(e.ultima_actividad_at)}</span>
                     {e.asignado && <span>→ {e.asignado.id === yo.id ? "tú" : e.asignado.nombre}</span>}
-                    {e.en_administracion && <b style={{ color: "#3d2a5c" }}>Administración</b>}
-                    {e.estado === "requerido" && <b style={{ color: "#8a5a00" }}>{plazoRestante(e.plazo_hasta)}</b>}</span>
+                    {e.en_administracion && <b style={{ color: "var(--tm-accent-text, #3d2a5c)" }}>Administración</b>}
+                    {e.estado === "requerido" && <b style={{ color: "var(--rg-warn, #8a5a00)" }}>{plazoRestante(e.plazo_hasta)}</b>}</span>
                 </button></li>)}
               </ul>}
             </aside>

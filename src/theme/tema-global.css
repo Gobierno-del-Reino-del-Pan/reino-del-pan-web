@@ -31,6 +31,7 @@ html[data-tema] .ap-icon-button {
   color: var(--tm-accent-text); border-color: var(--tm-line);
   background: color-mix(in srgb, var(--tm-surface-solid) 80%, transparent); box-shadow: none;
 }
+html[data-tema] .ap-registro[data-active="true"] { color: var(--tm-on-accent); background: var(--tm-accent); border-color: transparent; }
 html[data-tema] .ap-icon-button:hover { background: color-mix(in srgb, var(--tm-accent) 14%, var(--tm-surface-solid)); }
 html[data-tema] .ap-glass {
   background: color-mix(in srgb, var(--tm-surface-solid) 95%, transparent);
@@ -43,6 +44,18 @@ html[data-tema] :is(.ap-pop-meta, .ap-drawer-heading) { color: var(--tm-muted); 
 html[data-tema] .ap-pop-name { color: var(--tm-ink); }
 html[data-tema] :is(.ap-pop-title, .ap-drawer-section + .ap-drawer-section) { border-color: var(--tm-line); }
 html[data-tema] .ap-pop-sep { background: var(--tm-line); }
+/* Menús del header opacos (sin blur, que dentro del header se ve transparente en móvil). */
+html[data-tema] .ap-header :is(.ap-popover, .ap-drawer).ap-glass { background: var(--tm-surface-solid); }
+html[data-tema] .ap-avisos-cab { border-color: var(--tm-line); }
+html[data-tema] :is(.ap-avisos-cab strong, .ap-aviso strong) { color: var(--tm-ink); }
+html[data-tema] :is(.ap-avisos-cab button, .ap-avisos-pie) { color: var(--tm-accent-text); }
+html[data-tema] .ap-avisos-pie { border-color: var(--tm-line); }
+html[data-tema] .ap-aviso { color: var(--tm-ink); }
+html[data-tema] .ap-aviso span { color: var(--tm-muted); }
+html[data-tema] :is(.ap-aviso small, .ap-avisos-vacio) { color: color-mix(in srgb, var(--tm-muted) 85%, transparent); }
+html[data-tema] .ap-aviso.is-nueva { background: color-mix(in srgb, var(--tm-accent) 12%, transparent); }
+html[data-tema] :is(.ap-aviso:hover, .ap-avisos-pie:hover) { background: color-mix(in srgb, var(--tm-accent) 16%, transparent); }
+html[data-tema] .ap-bell-n { box-shadow: 0 0 0 2px var(--tm-surface-solid); }
 html[data-tema] .ap-drawer-quick { color: var(--tm-accent-text); background: color-mix(in srgb, var(--tm-accent) 12%, transparent); }
 html[data-tema] .ap-loading { background: color-mix(in srgb, var(--tm-accent) 18%, transparent); }
 html[data-tema="oscuro"] .ap-danger { color: #ff8f8f !important; }

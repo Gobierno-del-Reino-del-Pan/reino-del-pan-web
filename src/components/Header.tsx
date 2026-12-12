@@ -135,7 +135,7 @@ const styles = `
   .ap-bell {position:relative}
   .ap-bell > .ap-icon-button {position:relative}
   .ap-bell-n {position:absolute; top:-5px; right:-5px; min-width:19px; height:19px; padding:0 5px; border-radius:99px; background:#c0263f; color:#fff; font:800 10.5px/19px var(--body-font,system-ui,sans-serif); text-align:center; box-shadow:0 0 0 2px #fff}
-  .ap-avisos {width:min(360px,calc(100vw - 24px)); max-width:none; padding:0; overflow:hidden; background:#fffcfe}
+  .ap-avisos.ap-glass {width:min(360px,calc(100vw - 24px)); max-width:none; padding:0; overflow:hidden}
   .ap-avisos-cab {display:flex; justify-content:space-between; align-items:center; gap:8px; padding:13px 14px 10px; border-bottom:1px solid rgba(99,11,87,.1)}
   .ap-avisos-cab strong {font-size:14px; color:var(--ap-dark)}
   .ap-avisos-cab button {border:0; background:none; color:var(--ap-purple); font:700 12px/1 var(--body-font,system-ui,sans-serif); cursor:pointer; padding:4px}
@@ -161,6 +161,8 @@ const styles = `
   .ap-popover {position:absolute; top:calc(100% + 13px); right:0; width:max-content; min-width:230px; max-width:min(320px,calc(100vw - 30px)); padding:7px; border-radius:20px; z-index:120; animation:ap-rise .2s cubic-bezier(.2,.8,.2,1) both}
   .ap-popover-left {left:0;right:auto}
   .ap-glass {background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(250,239,248,.87)); border:1px solid rgba(255,255,255,.91); box-shadow:inset 0 1px 0 #fff,0 14px 40px rgba(45,9,41,.18); -webkit-backdrop-filter:blur(32px) saturate(160%); backdrop-filter:blur(32px) saturate(160%)}
+  /* Los menús van opacos y sin blur: un blur dentro del header (que ya lo tiene) se pinta transparente en móvil. */
+  .ap-header :is(.ap-popover,.ap-drawer).ap-glass {background:linear-gradient(145deg,#fffdfe,#fbf2f9); -webkit-backdrop-filter:none; backdrop-filter:none}
   .ap-pop-item,.ap-drawer-link {display:flex; width:100%; gap:9px; align-items:center; text-align:left; border-radius:12px; padding:11px 12px; color:#4d3448; text-decoration:none; font-size:13px; font-weight:600; line-height:1.35; transition:background .18s,color .18s}
   .ap-pop-item:hover,.ap-pop-item[data-active="true"],.ap-drawer-link:hover,.ap-drawer-link[data-active="true"] {color:var(--ap-purple);background:rgba(99,11,87,.095)}
   .ap-pop-item.is-mafia:hover,.ap-drawer-link.is-mafia:hover {color:#d12641; background:rgba(209,38,65,.08); animation:ap-glitch .25s linear infinite}
