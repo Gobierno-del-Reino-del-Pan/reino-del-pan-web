@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { createCitizenRouter } from "./citizenRoutes.js";
+import { createAdminRouter } from "./adminRoutes.js";
 import { createBetPanRouter } from "./BetPan.mjs";
 import express from "express";
 import path from "node:path";
@@ -180,6 +181,17 @@ app.use("/api/citizen", (req, res, next) => {
   supabaseAdmin: supabase,
   getViewerId: req => req.user?.id,
   guildId: GUILD_ID,
+}));
+
+// ── ADMINISTRACIÓN (Carpeta · solo rol de administrador) ─────────────────────
+app.use("/api/admin", (req, res, next) => {
+  if (!process.env.JWT_SECRET) return res.status(503).json({ error: "Falta JWT_SECRET seguro en el servidor." });
+  next();
+}, requireAuth, createAdminRouter({
+  supabaseAdmin: supabase,
+  getViewerId: req => req.user?.id,
+  guildId: GUILD_ID,
+  botToken: process.env.DISCORD_TOKEN || process.env.DISCORD_BOT_TOKEN,
 }));
 
 // ─────────────────────────────────────────────────────────────────────────────

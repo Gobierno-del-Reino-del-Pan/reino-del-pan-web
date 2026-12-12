@@ -7,7 +7,14 @@
         },
         {
             "src": "api/registro_certificado.py",
-            "use": "@vercel/python"
+            "use": "@vercel/python",
+            "config": {
+                "includeFiles": [
+                    "api/registro_civil.py",
+                    "api/src/**",
+                    "api/fonts/**"
+                ]
+            }
         },
         {
             "src": "package.json",

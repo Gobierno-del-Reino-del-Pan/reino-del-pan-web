@@ -15,6 +15,7 @@ def main():
     datos = payload["datos"]
     if not isinstance(datos, dict):
         raise ValueError("Acta no válida")
+    import registro_certificado_setup  # noqa: F401  (logos y fuentes del bot)
     from registro_civil import crear_pdf
     resultado = crear_pdf(tipo, datos, muestra=False)
     if not isinstance(resultado, bytes) or not resultado.startswith(b"%PDF"):
