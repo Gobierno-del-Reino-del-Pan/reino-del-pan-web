@@ -182,7 +182,7 @@ async function nombresDe(db, ids) {
   return new Map(filas.map(u => [String(u.discord_id), u]));
 }
 
-const CAMPOS_EXP = 'id,numero,discord_id,procedimiento,asunto,expone,solicita,datos,estado,respuesta,canal_id,asignado_a,asignado_at,derivado_admin,derivado_por,derivado_motivo,derivado_at,justificante_csv,plazo_hasta,ultima_actividad_at,created_at,updated_at,canal_cerrado_at';
+const CAMPOS_EXP = 'id,numero,discord_id,procedimiento,asunto,expone,solicita,datos,estado,respuesta,canal_id,asignado_a,asignado_at,derivado_admin,derivado_por,derivado_motivo,derivado_at,justificante_csv,plazo_hasta,ultima_actividad_at,created_at,updated_at,canal_cerrado_at,registrado_por';
 
 /** Expediente completo. `interno` añade notas internas y datos de tramitación. */
 async function detalleExpediente(db, t, { interno }) {
@@ -198,7 +198,7 @@ async function detalleExpediente(db, t, { interno }) {
   const idsVisibles = new Set(visibles.map(a => a.id));
   const docsVisibles = (docs || []).filter(d => interno || d.actuacion_id == null || idsVisibles.has(d.actuacion_id));
   const notiPorId = new Map((notis || []).map(n => [n.id, n]));
-  const nombres = interno ? await nombresDe(db, [t.discord_id, t.asignado_a, t.derivado_por, ...visibles.map(a => a.autor_id)]) : new Map();
+  const nombres = interno ? await nombresDe(db, [t.discord_id, t.asignado_a, t.derivado_por, t.registrado_por, ...visibles.map(a => a.autor_id)]) : new Map();
   const doc = d => ({ id: d.id, nombre: d.nombre, mime: d.mime, bytes: d.bytes, sha256: d.sha256 });
   const salida = {
     id: t.id, numero: t.numero, procedimiento: t.procedimiento, asunto: t.asunto, expone: t.expone, solicita: t.solicita,
@@ -219,6 +219,7 @@ async function detalleExpediente(db, t, { interno }) {
     discord_id: t.discord_id, canal_id: t.canal_id, canal_estado: estadoCanal(t),
     ciudadano: { id: t.discord_id, usuario: nombres.get(String(t.discord_id))?.username || null, avatar: nombres.get(String(t.discord_id))?.avatar_url || null, ...(await interesadoDe(db, String(t.discord_id)) || {}) },
     asignado: t.asignado_a ? { id: t.asignado_a, nombre: nombres.get(String(t.asignado_a))?.username || null, desde: t.asignado_at } : null,
+    registrado_por: t.registrado_por ? { id: t.registrado_por, nombre: nombres.get(String(t.registrado_por))?.username || null } : null,
     derivacion: t.derivado_admin ? { por: t.derivado_por, nombre: nombres.get(String(t.derivado_por))?.username || null, motivo: t.derivado_motivo, at: t.derivado_at } : null,
   });
   return salida;
@@ -235,6 +236,96 @@ function resumen(t, procs, nombres) {
       asignado: t.asignado_a ? { id: t.asignado_a, nombre: nombres.get(String(t.asignado_a))?.username || null } : null,
     } : {}),
   };
+}
+
+/**
+ * Registra un expediente nuevo (número, justificante, presentación, documentos,
+ * canal de Discord y aviso al interesado). Lo usan el Registro (el ciudadano) y la
+ * Sede (un tramitador que lo registra en nombre de alguien).
+ */
+async function registrarExpediente(db, req, { proc, discordId, asunto, expone, solicita, datos, docs, registradoPor = null, asignar = false }) {
+  const { data: numero, error } = await db.rpc('registro_siguiente_numero', { p_codigo: proc.codigo });
+  if (error || !numero) throw error || appError(500, 'No se pudo asignar el número de registro.');
+  const momento = ahora();
+  const t = ok(await db.from('carpeta_tramites').insert({
+    numero, discord_id: discordId, tipo: proc.codigo, procedimiento: proc.codigo, asunto,
+    detalle: expone.slice(0, 2000), expone, solicita, datos, estado: asignar ? 'en_revision' : 'recibido',
+    justificante_csv: generarJustificante(), created_at: momento, updated_at: momento, ultima_actividad_at: momento,
+    ...(registradoPor ? { registrado_por: registradoPor } : {}),
+    ...(asignar && registradoPor ? { asignado_a: registradoPor, asignado_at: momento } : {}),
+  }).select(CAMPOS_EXP).single());
+  const act = await actuacion(db, {
+    tramite_id: t.id, tipo: 'presentacion', autor_id: registradoPor || discordId, autor_tipo: registradoPor ? 'tramitador' : 'ciudadano',
+    texto: `${registradoPor ? 'Registrado por la Administración en nombre del interesado' : 'Presentación'}: ${asunto}${docs.length ? ` · ${docs.length} documento(s)` : ''}`,
+  });
+  await vincularDocumentos(db, docs, { tramite_id: t.id, actuacion_id: act.id });
+  const origen = origenPublico(req);
+  try {
+    const canal = await crearCanalExpediente({ numero, discordId, asunto, procedimiento: `${proc.emoji || ''} ${proc.nombre}`.trim(), enlace: `${origen}/registro?exp=${t.id}` });
+    if (canal) { await db.from('carpeta_tramites').update({ canal_id: canal }).eq('id', t.id); t.canal_id = canal; }
+  } catch (e) { console.error('[registro] canal', numero, e?.message); }
+  await avisar(db, discordId, `Registro de entrada ${numero}`,
+    `${proc.nombre}: ${asunto}.${registradoPor ? ' Registrado por la Administración en tu nombre.' : ''} Descarga tu justificante en la sede.`, t.id);
+  void limpiarSubidasHuerfanas(db).catch(() => {});
+  return t;
+}
+
+/** Valida los datos comunes de un escrito contra su procedimiento. */
+async function datosEscrito(db, b) {
+  const proc = (await procedimientos(db)).find(p => p.codigo === b.procedimiento && p.activo);
+  if (!proc) throw appError(400, 'Elige un procedimiento válido.');
+  return {
+    proc,
+    asunto: texto(b.asunto, { min: 3, max: 120, nombre: 'el asunto' }),
+    expone: texto(b.expone, { min: 10, max: 4000, nombre: 'el apartado «Expone»' }),
+    solicita: texto(b.solicita, { min: proc.codigo === 'INSGE' ? 5 : 0, max: 2000, nombre: 'el apartado «Solicita»' }),
+    datos: validarCampos(proc, b.campos),
+  };
+}
+
+// ── Definición de procedimientos (gestión desde la Sede) ──
+const TIPOS_CAMPO = ['texto', 'select', 'url'];
+function definicionProcedimiento(b, { nuevo }) {
+  const fila = {};
+  if (nuevo) {
+    const codigo = String(b.codigo || '').trim().toUpperCase();
+    if (!/^[A-Z]{3,6}$/.test(codigo)) throw appError(400, 'El código debe tener de 3 a 6 letras mayúsculas, sin tildes (por ejemplo «LICEN»).');
+    fila.codigo = codigo;
+  }
+  fila.nombre = texto(b.nombre, { min: 3, max: 80, nombre: 'el nombre' });
+  fila.descripcion = texto(b.descripcion, { min: 0, max: 300, nombre: 'la descripción' });
+  fila.categoria = texto(b.categoria, { min: 2, max: 40, nombre: 'la categoría' });
+  const emoji = String(b.emoji || '📄').trim();
+  if (!emoji || emoji.length > 16 || /[<>]/.test(emoji)) throw appError(400, 'El icono debe ser un emoji.');
+  fila.emoji = emoji;
+  const orden = Number(b.orden ?? 100);
+  if (!Number.isInteger(orden) || orden < 0 || orden > 9999) throw appError(400, 'El orden debe ser un número entre 0 y 9999.');
+  fila.orden = orden;
+  fila.activo = b.activo !== false;
+  const campos = Array.isArray(b.campos) ? b.campos : [];
+  if (campos.length > 12) throw appError(400, 'Como mucho 12 campos propios.');
+  const claves = new Set();
+  fila.campos = campos.map((c, i) => {
+    const etiqueta = texto(c?.etiqueta, { min: 2, max: 60, nombre: `la etiqueta del campo ${i + 1}` });
+    let clave = String(c?.clave || '').trim().toLowerCase();
+    if (!clave) clave = etiqueta.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30);
+    if (!/^[a-z][a-z0-9_]{1,29}$/.test(clave)) throw appError(400, `La clave del campo «${etiqueta}» no es válida.`);
+    if (claves.has(clave)) throw appError(400, `Hay dos campos con la clave «${clave}».`);
+    claves.add(clave);
+    if (c?.tipo != null && c.tipo !== '' && !TIPOS_CAMPO.includes(c.tipo)) throw appError(400, `El campo «${etiqueta}» tiene un tipo no válido.`);
+    const tipo = TIPOS_CAMPO.includes(c?.tipo) ? c.tipo : 'texto';
+    const campo = { clave, etiqueta, tipo, obligatorio: !!c?.obligatorio };
+    if (tipo === 'select') {
+      const opciones = [...new Set((Array.isArray(c?.opciones) ? c.opciones : String(c?.opciones || '').split('\n')).map(o => String(o).trim()).filter(Boolean))];
+      if (opciones.length < 2 || opciones.length > 30) throw appError(400, `El desplegable «${etiqueta}» necesita entre 2 y 30 opciones.`);
+      if (opciones.some(o => o.length > 60)) throw appError(400, `Alguna opción de «${etiqueta}» es demasiado larga (máx. 60).`);
+      campo.opciones = opciones;
+    }
+    const ayuda = texto(c?.ayuda, { min: 0, max: 150, nombre: `la ayuda de «${etiqueta}»` });
+    if (ayuda) campo.ayuda = ayuda;
+    return campo;
+  });
+  return fila;
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -293,13 +384,7 @@ export function createRegistroRouter({ supabaseAdmin: db, getViewerId }) {
   router.post('/expedientes', async (req, res, next) => {
     try {
       const b = req.body || {};
-      const proc = (await procedimientos(db)).find(p => p.codigo === b.procedimiento && p.activo);
-      if (!proc) throw appError(400, 'Elige un procedimiento válido.');
-      const asunto = texto(b.asunto, { min: 3, max: 120, nombre: 'el asunto' });
-      const expone = texto(b.expone, { min: 10, max: 4000, nombre: 'el apartado «Expone»' });
-      const solicita = texto(b.solicita, { min: proc.codigo === 'INSGE' ? 5 : 0, max: 2000, nombre: 'el apartado «Solicita»' });
-      const datos = validarCampos(proc, b.campos);
-
+      const { proc, asunto, expone, solicita, datos } = await datosEscrito(db, b);
       const desde = new Date(Date.now() - 864e5).toISOString();
       const [{ count: abiertos }, { count: hoy }] = await Promise.all([
         db.from('carpeta_tramites').select('id', { count: 'exact', head: true }).eq('discord_id', req.citizenId).in('estado', ABIERTOS),
@@ -307,27 +392,8 @@ export function createRegistroRouter({ supabaseAdmin: db, getViewerId }) {
       ]);
       if ((abiertos || 0) >= MAX_ABIERTOS) throw appError(429, `Tienes ${abiertos} expedientes abiertos. Espera a que se resuelva alguno o aporta en uno de ellos.`);
       if ((hoy || 0) >= MAX_AL_DIA) throw appError(429, 'Has presentado demasiados escritos hoy. Vuelve a intentarlo mañana.');
-
       const docs = await comprobarDocumentos(db, b.documentos, req.citizenId);
-      const { data: numero, error } = await db.rpc('registro_siguiente_numero', { p_codigo: proc.codigo });
-      if (error || !numero) throw error || appError(500, 'No se pudo asignar el número de registro.');
-      const momento = ahora();
-      const t = ok(await db.from('carpeta_tramites').insert({
-        numero, discord_id: req.citizenId, tipo: proc.codigo, procedimiento: proc.codigo, asunto,
-        detalle: expone.slice(0, 2000), expone, solicita, datos, estado: 'recibido',
-        justificante_csv: generarJustificante(), created_at: momento, updated_at: momento, ultima_actividad_at: momento,
-      }).select(CAMPOS_EXP).single());
-      const act = await actuacion(db, { tramite_id: t.id, tipo: 'presentacion', autor_id: req.citizenId, autor_tipo: 'ciudadano',
-        texto: `Presentación: ${asunto}${docs.length ? ` · ${docs.length} documento(s)` : ''}` });
-      await vincularDocumentos(db, docs, { tramite_id: t.id, actuacion_id: act.id });
-
-      const origen = origenPublico(req);
-      try {
-        const canal = await crearCanalExpediente({ numero, discordId: req.citizenId, asunto, procedimiento: `${proc.emoji || ''} ${proc.nombre}`.trim(), enlace: `${origen}/registro?exp=${t.id}` });
-        if (canal) { await db.from('carpeta_tramites').update({ canal_id: canal }).eq('id', t.id); t.canal_id = canal; }
-      } catch (e) { console.error('[registro] canal', numero, e?.message); }
-      await avisar(db, req.citizenId, `Registro de entrada ${numero}`, `${proc.nombre}: ${asunto}. Descarga tu justificante en la sede.`, t.id);
-      void limpiarSubidasHuerfanas(db).catch(() => {});
+      const t = await registrarExpediente(db, req, { proc, discordId: req.citizenId, asunto, expone, solicita, datos, docs });
       res.status(201).json({ expediente: await detalleExpediente(db, t, { interno: false }) });
     } catch (e) { next(e); }
   });
@@ -450,13 +516,75 @@ export function createTramitacionRouter({ supabaseAdmin: db, getViewerId }) {
     try {
       const u = (await nombresDe(db, [req.tramitador.id])).get(req.tramitador.id);
       res.json({ id: req.tramitador.id, rol: req.tramitador.rol, rol_nombre: ROLES_NOMBRE[req.tramitador.rol], usuario: u?.username || null, avatar: u?.avatar_url || null,
-        presidencia: req.tramitador.id === PRESIDENTE_ID(),
+        presidencia: req.tramitador.id === PRESIDENTE_ID(), gestion: req.tramitador.rol === 'admin' || req.tramitador.id === PRESIDENTE_ID(),
         estados: ESTADOS, tipos_notificacion: TIPOS_NOTIFICACION, limites: { archivos: MAX_ARCHIVOS, bytes: MAX_BYTES, tipos: TIPOS_ADMITIDOS } });
     } catch (e) { next(e); }
   });
 
   router.get('/procedimientos', async (req, res, next) => {
     try { res.json({ procedimientos: await procedimientos(db) }); } catch (e) { next(e); }
+  });
+
+  // ── Registrar un expediente en nombre de alguien ──
+  router.get('/interesados/:id', async (req, res, next) => {
+    try {
+      const id = String(req.params.id || '').trim();
+      if (!DISCORD_ID.test(id)) throw appError(400, 'Escribe un ID de Discord válido.');
+      const interesado = await interesadoDe(db, id);
+      if (!interesado) throw appError(404, 'Esa persona no tiene un DPI verificado: no se le puede abrir un expediente.');
+      const usuario = (await nombresDe(db, [id])).get(id)?.username || null;
+      const { count: abiertos } = await db.from('carpeta_tramites').select('id', { count: 'exact', head: true }).eq('discord_id', id).in('estado', ABIERTOS);
+      res.json({ interesado: { id, usuario, ...interesado, abiertos: abiertos || 0 } });
+    } catch (e) { next(e); }
+  });
+
+  router.post('/expedientes', async (req, res, next) => {
+    try {
+      const b = req.body || {};
+      const discordId = String(b.discord_id || '').trim();
+      if (!DISCORD_ID.test(discordId)) throw appError(400, 'Indica el ID de Discord del interesado.');
+      if (!(await interesadoDe(db, discordId))) throw appError(400, 'Esa persona no tiene un DPI verificado: no se le puede abrir un expediente.');
+      const { proc, asunto, expone, solicita, datos } = await datosEscrito(db, b);
+      const desde = new Date(Date.now() - 864e5).toISOString();
+      const { count: hoy } = await db.from('carpeta_tramites').select('id', { count: 'exact', head: true }).eq('registrado_por', req.tramitador.id).gte('created_at', desde);
+      if ((hoy || 0) >= 40) throw appError(429, 'Has registrado muchos expedientes hoy. Vuelve a intentarlo mañana.');
+      const docs = await comprobarDocumentos(db, b.documentos, req.tramitador.id);
+      const t = await registrarExpediente(db, req, { proc, discordId, asunto, expone, solicita, datos, docs, registradoPor: req.tramitador.id, asignar: !!b.asignarme });
+      res.status(201).json({ expediente: await detalleExpediente(db, t, { interno: true }) });
+    } catch (e) { next(e); }
+  });
+
+  // ── Tipos de expediente (procedimientos): solo administración y Presidencia ──
+  const soloGestion = (req, res, next) => (req.tramitador.rol === 'admin' || req.tramitador.id === PRESIDENTE_ID() ? next() : next(appError(403, 'Solo la administración puede editar los tipos de expediente.')));
+  router.get('/gestion/procedimientos', soloGestion, async (req, res, next) => {
+    try {
+      const lista = ok(await db.from('registro_procedimientos').select('codigo,nombre,descripcion,categoria,emoji,campos,orden,activo').order('orden', { ascending: true })) || [];
+      const usos = ok(await db.from('carpeta_tramites').select('procedimiento').not('procedimiento', 'is', null).limit(10000)) || [];
+      const cuenta = new Map(); for (const u of usos) cuenta.set(u.procedimiento, (cuenta.get(u.procedimiento) || 0) + 1);
+      res.json({ procedimientos: lista.map(p => ({ ...p, expedientes: cuenta.get(p.codigo) || 0 })) });
+    } catch (e) { next(e); }
+  });
+  router.post('/gestion/procedimientos', soloGestion, async (req, res, next) => {
+    try {
+      const fila = definicionProcedimiento(req.body || {}, { nuevo: true });
+      const existe = ok(await db.from('registro_procedimientos').select('codigo').eq('codigo', fila.codigo).limit(1))?.[0];
+      if (existe) throw appError(409, `Ya existe un procedimiento con el código ${fila.codigo}.`);
+      const creada = ok(await db.from('registro_procedimientos').insert(fila).select('codigo,nombre,descripcion,categoria,emoji,campos,orden,activo').single());
+      cacheProc.hasta = 0;
+      res.status(201).json({ procedimiento: { ...creada, expedientes: 0 } });
+    } catch (e) { next(e); }
+  });
+  router.post('/gestion/procedimientos/:codigo', soloGestion, async (req, res, next) => {
+    try {
+      const codigo = String(req.params.codigo || '').toUpperCase();
+      if (!/^[A-Z]{3,6}$/.test(codigo)) throw appError(400, 'Código no válido.');
+      const fila = definicionProcedimiento(req.body || {}, { nuevo: false });
+      if (codigo === 'INSGE' && !fila.activo) throw appError(400, 'La instancia general no se puede desactivar: es el procedimiento para todo lo demás.');
+      const filas = ok(await db.from('registro_procedimientos').update(fila).eq('codigo', codigo).select('codigo,nombre,descripcion,categoria,emoji,campos,orden,activo'));
+      if (!filas?.length) throw appError(404, 'No existe ese procedimiento.');
+      cacheProc.hasta = 0;
+      res.json({ procedimiento: filas[0] });
+    } catch (e) { next(e); }
   });
 
   // Bandeja: abiertos por defecto, con filtros.

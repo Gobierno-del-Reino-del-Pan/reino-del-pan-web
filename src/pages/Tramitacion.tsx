@@ -3,7 +3,7 @@
 // administración y documentos firmados (notificación, requerimiento, resolución).
 import { useCallback, useEffect, useState } from "react";
 import {
-  Archive, ArrowRightLeft, Lock, ChevronLeft, FileText, Gavel, Hash, Inbox, KeyRound, Landmark, LogIn, Mail,
+  Archive, ArrowRightLeft, FilePlus2, ListChecks, Lock, ChevronLeft, FileText, Gavel, Hash, Inbox, KeyRound, Landmark, LogIn, Mail,
   MessageSquare, RefreshCw, RotateCcw, Search, Send, StickyNote, Trash2, Undo2, UserCheck, UserMinus,
 } from "lucide-react";
 import Header from "../components/Header";
@@ -12,6 +12,7 @@ import {
   Adjuntos, api, EstadoChip, estilosRegistro, fecha, fechaHora, Historia, plazoRestante, post,
   type Expediente, type Procedimiento, type Resumen,
 } from "./registro/comun";
+import { NuevoRegistro, Procedimientos, estilosGestion } from "./registro/gestion";
 import { BASE, EditorFirmado, useFirmas, type Firma, type TipoDoc, type Yo } from "./registro/firmas";
 
 const GUILD = "1559527103420965016";
@@ -19,6 +20,7 @@ type ExpInterno = Expediente & {
   discord_id: string; canal_id: string | null; canal_estado?: "abierto" | "cerrado" | "borrado" | "pendiente" | "sin_canal"; puedo_actuar: boolean;
   ciudadano: { id: string; usuario: string | null; nombre?: string; dpi?: string; region?: string | null };
   asignado: { id: string; nombre: string | null; desde: string } | null;
+  registrado_por?: { id: string; nombre: string | null } | null;
   derivacion: { por: string; nombre: string | null; motivo: string; at: string } | null;
 };
 type Contadores = Record<"abiertos" | "recibido" | "requerido" | "mios" | "sin_asignar" | "derivados", number>;
@@ -116,7 +118,7 @@ function DetalleTram({ id, yo, procs, firmas, onVolver, onCambio, irFirmas }: {
       {exp.derivacion && <div className="rg-aviso adm"><ArrowRightLeft size={18} style={{ flex: "none" }} /><span><b>Derivado por {exp.derivacion.nombre || exp.derivacion.por}</b> el {fechaHora(exp.derivacion.at)}: {exp.derivacion.motivo}{!puedo && <><br />Solo un administrador puede actuar ahora.</>}</span></div>}
       <dl className="rg-dl">
         <dt>Interesado</dt><dd>{exp.ciudadano.nombre || "—"}{exp.ciudadano.dpi ? ` · DPI ${exp.ciudadano.dpi}` : ""}<br /><small className="rg-muted">@{exp.ciudadano.usuario || "?"} · {exp.ciudadano.id}{exp.ciudadano.region ? ` · ${exp.ciudadano.region}` : ""}</small></dd>
-        <dt>Presentado</dt><dd>{fechaHora(exp.created_at)}</dd>
+        <dt>Presentado</dt><dd>{fechaHora(exp.created_at)}{exp.registrado_por && <><br /><small className="rg-muted">Registrado de oficio por {exp.registrado_por.nombre || exp.registrado_por.id}</small></>}</dd>
         <dt>Asunto</dt><dd>{exp.asunto}</dd>
         {Object.entries(exp.datos).map(([k, v]) => <div key={k} style={{ display: "contents" }}><dt>{proc?.campos.find(c => c.clave === k)?.etiqueta || k}</dt><dd>{/^https?:\/\//.test(v) ? <a href={v} target="_blank" rel="noreferrer noopener">{v}</a> : v}</dd></div>)}
         <dt>Expone</dt><dd>{exp.expone || "—"}</dd>
@@ -195,11 +197,13 @@ export default function Tramitacion() {
   const [cont, setCont] = useState<Contadores | null>(null);
   const [sel, setSel] = useState<number | null>(() => { const n = Number(new URLSearchParams(window.location.search).get("exp")); return Number.isSafeInteger(n) && n > 0 ? n : null; });
   const { firmas, maximo } = useFirmas();
+  const [seccion, setSeccion] = useState<"bandeja" | "nuevo" | "procedimientos">("bandeja");
+  const cargarProcs = useCallback(() => api<{ procedimientos: Procedimiento[] }>(`${BASE}/procedimientos`).then(r => setProcs(r.procedimientos)).catch(() => {}), []);
 
   useEffect(() => {
     api<Yo>(`${BASE}/yo`).then(setYo).catch((e: Error & { status?: number }) => setError({ t: e.message, s: e.status }));
-    api<{ procedimientos: Procedimiento[] }>(`${BASE}/procedimientos`).then(r => setProcs(r.procedimientos)).catch(() => {});
-  }, []);
+    void cargarProcs();
+  }, [cargarProcs]);
   const cargar = useCallback(() => {
     const p = new URLSearchParams({ estado, vista, ...(proc ? { procedimiento: proc } : {}), ...(q.trim() ? { q: q.trim() } : {}) });
     return api<{ expedientes: Resumen[]; contadores: Contadores }>(`${BASE}/bandeja?${p}`).then(r => { setLista(r.expedientes); setCont(r.contadores); }).catch(() => setLista([]));
@@ -208,7 +212,7 @@ export default function Tramitacion() {
   useEffect(() => { window.history.replaceState(null, "", sel ? `/tramitacion?exp=${sel}` : "/tramitacion"); }, [sel]);
 
   return <div className="rg-page">
-    <style>{estilosRegistro + estilosTram}</style>
+    <style>{estilosRegistro + estilosTram + estilosGestion}</style>
     <Header />
     <main className="rg-main" style={{ maxWidth: 1320 }}>
       <div className="rg-hero">
@@ -228,10 +232,14 @@ export default function Tramitacion() {
         </div>
       </div> : !yo ? <div className="rg-card rg-vacio">Comprobando tu rol en Discord…</div> : <>
         <div className="rg-tabs" role="tablist">
-          <button className="rg-tab" role="tab" aria-pressed={true}><Inbox size={14} /> Bandeja {cont && <span className="rg-badge">{cont.abiertos}</span>}</button>
+          <button className="rg-tab" role="tab" aria-pressed={seccion === "bandeja"} onClick={() => setSeccion("bandeja")}><Inbox size={14} /> Bandeja {cont && <span className="rg-badge">{cont.abiertos}</span>}</button>
+          <button className="rg-tab" role="tab" aria-pressed={seccion === "nuevo"} onClick={() => setSeccion("nuevo")}><FilePlus2 size={14} /> Nuevo registro</button>
+          {yo.gestion && <button className="rg-tab" role="tab" aria-pressed={seccion === "procedimientos"} onClick={() => setSeccion("procedimientos")}><ListChecks size={14} /> Tipos de expediente</button>}
           <a className="rg-tab" href="/portafirmas" style={{ textDecoration: "none" }}><KeyRound size={14} /> Portafirmas <span className="rg-badge">{firmas.length}/{maximo}</span></a>
         </div>
-        {<div className={`tr-layout${sel ? " con-detalle" : ""}`}>
+        {seccion === "nuevo" ? <NuevoRegistro yo={yo} procs={procs} onHecho={id => { setSeccion("bandeja"); setSel(id); void cargar(); }} />
+          : seccion === "procedimientos" && yo.gestion ? <Procedimientos onCambio={() => void cargarProcs()} />
+          : <div className={`tr-layout${sel ? " con-detalle" : ""}`}>
             <aside className="rg-card tr-bandeja">
               <div className="tr-filtros">
                 <label className="tr-buscar"><Search size={15} aria-hidden="true" /><input placeholder="Número, asunto o usuario" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar" /></label>
