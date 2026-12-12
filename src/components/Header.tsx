@@ -36,7 +36,14 @@ const INFO_LINKS = [
 ];
 
 type NavLink = { href: string; label: string; external?: boolean; };
-type Dropdown = "community" | "info" | "account" | "theme" | null;
+type Dropdown = "community" | "info" | "account" | "theme" | "avisos" | null;
+type Aviso = { id: number; tipo: string; titulo: string; cuerpo: string; enlace: string | null; fecha: string; leida: boolean };
+const hace = (s: string) => {
+  const m = Math.round((Date.now() - new Date(s).getTime()) / 60000);
+  if (m < 1) return "ahora"; if (m < 60) return `hace ${m} min`; const h = Math.round(m / 60); if (h < 24) return `hace ${h} h`;
+  const d = Math.round(h / 24); return d < 30 ? `hace ${d} d` : new Date(s).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+};
+const ICONO_AVISO: Record<string, string> = { oficial: "📜", tramite: "📂", votacion: "🗳️", aviso: "📢" };
 
 interface DiscordUser {
   id: string;
@@ -48,7 +55,7 @@ interface DiscordUser {
   roles: Array<string | { id?: string; discord_role_id?: string; nombre?: string; name?: string; }>;
 }
 
-const Icon = ({ name, size = 18 }: { name: "chevron" | "menu" | "close" | "login" | "arrow" | "folder" | "palette"; size?: number; }) => {
+const Icon = ({ name, size = 18 }: { name: "chevron" | "menu" | "close" | "login" | "arrow" | "folder" | "palette" | "bell" | "stamp" | "inbox" | "key"; size?: number; }) => {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
   const shapes = {
     chevron: <path d="m6 9 6 6 6-6" />,
@@ -57,6 +64,10 @@ const Icon = ({ name, size = 18 }: { name: "chevron" | "menu" | "close" | "login
     login: <><path d="M10 17l5-5-5-5" /><path d="M15 12H3" /><path d="M12 3h6a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-6" /></>,
     arrow: <><path d="M7 17 17 7" /><path d="M8 7h9v9" /></>,
     folder: <><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10H3Z" /></>,
+    bell: <><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></>,
+    stamp: <><path d="M5 22h14" /><path d="M19.27 13.73A2.5 2.5 0 0 0 17.5 13h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1.5c0-.66-.26-1.3-.73-1.77Z" /><path d="M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-6 0c0 2 1 2 1 3.5V13" /></>,
+    inbox: <><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></>,
+    key: <><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4" /><path d="m21 2-9.6 9.6" /><circle cx="7.5" cy="15.5" r="5.5" /></>,
     palette: <><path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 3.5-4 3.5h-1.8a1.7 1.7 0 0 0-1.2 2.9c.8.8.3 3.6-3 3.6Z" /><circle cx="7.5" cy="11" r="1" /><circle cx="10" cy="7" r="1" /><circle cx="14.5" cy="7" r="1" /><circle cx="17" cy="11" r="1" /></>,
   };
   return <svg {...common}>{shapes[name]}</svg>;
@@ -118,6 +129,26 @@ const styles = `
   .ap-cta:hover {transform:translateY(-1px); box-shadow:0 7px 18px rgba(99,11,87,.29)}
   .ap-icon-button {display:grid; place-items:center; width:42px; height:42px; padding:0; border:1px solid rgba(99,11,87,.075); border-radius:14px; color:var(--ap-purple); background:rgba(255,255,255,.65); box-shadow:inset 0 1px 0 #fff,0 2px 6px rgba(70,17,62,.07); cursor:pointer; transition:background .18s,transform .18s}
   .ap-icon-button:hover {background:#f4e8f2; transform:translateY(-1px)}
+  .ap-bell {position:relative}
+  .ap-bell-n {position:absolute; top:-5px; right:-5px; min-width:19px; height:19px; padding:0 5px; border-radius:99px; background:#c0263f; color:#fff; font:800 10.5px/19px var(--body-font,system-ui,sans-serif); text-align:center; box-shadow:0 0 0 2px #fff}
+  .ap-avisos {width:min(360px,calc(100vw - 24px)); max-width:none; padding:0; overflow:hidden; background:#fffcfe}
+  .ap-avisos-cab {display:flex; justify-content:space-between; align-items:center; gap:8px; padding:13px 14px 10px; border-bottom:1px solid rgba(99,11,87,.1)}
+  .ap-avisos-cab strong {font-size:14px; color:var(--ap-dark)}
+  .ap-avisos-cab button {border:0; background:none; color:var(--ap-purple); font:700 12px/1 var(--body-font,system-ui,sans-serif); cursor:pointer; padding:4px}
+  .ap-avisos-lista {list-style:none; margin:0; padding:5px; max-height:min(420px,60dvh); overflow-y:auto; overscroll-behavior:contain}
+  .ap-aviso {display:grid; grid-template-columns:auto minmax(0,1fr); gap:3px 10px; padding:10px; border-radius:13px; color:#4d3448; text-decoration:none; font-size:13px; line-height:1.35}
+  .ap-aviso:hover {background:rgba(99,11,87,.07)}
+  .ap-aviso.is-nueva {background:rgba(99,11,87,.06)}
+  .ap-aviso.is-nueva strong::after {content:""; display:inline-block; width:7px; height:7px; margin-left:6px; border-radius:50%; background:#c0263f; vertical-align:1px}
+  .ap-aviso-ico {grid-row:span 3; font-size:18px; line-height:1.2}
+  .ap-aviso strong {font-weight:750; color:var(--ap-dark); overflow-wrap:anywhere}
+  .ap-aviso span {color:#7a6074; font-size:12px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+  .ap-aviso small {color:#9a8396; font-size:11px}
+  .ap-avisos-vacio {padding:26px 14px; text-align:center; color:#8f7a8b; font-size:13px}
+  .ap-avisos-pie {display:block; padding:11px 14px; border-top:1px solid rgba(99,11,87,.1); text-align:center; color:var(--ap-purple); font-size:12.5px; font-weight:750; text-decoration:none}
+  .ap-avisos-pie:hover {background:rgba(99,11,87,.06)}
+  @media (max-width:480px) {.ap-theme-button {display:none}}
+  @media (max-width:520px) {.ap-bell.ap-anchor {position:static}.ap-avisos {top:calc(100% + 8px); left:0; right:0; width:auto}}
   .ap-avatar {display:block; width:32px; height:32px; border-radius:11px; object-fit:cover}
   .ap-avatar-reporter {outline:2px solid #eeb955; outline-offset:1px}
   .ap-menu-button {display:grid}
@@ -167,6 +198,8 @@ export default function Header() {
   const [drop, setDrop] = useState<Dropdown>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
+  const [avisos, setAvisos] = useState<Aviso[] | null>(null);
+  const [tramitador, setTramitador] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -185,6 +218,38 @@ export default function Header() {
     setDrop(null);
     setDrawerOpen(false);
   }, [location]);
+
+  // Avisos de la Bandeja (también las notificaciones oficiales): se refrescan cada 2 min con la pestaña visible.
+  const cargarAvisos = useMemo(() => () => {
+    fetch("/api/citizen/bandeja", { credentials: "same-origin", cache: "no-store" })
+      .then(r => (r.ok ? r.json() : null)).then(d => setAvisos(Array.isArray(d?.notificaciones) ? d.notificaciones : null)).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!user?.verificado) { setAvisos(null); return; }
+    cargarAvisos();
+    const t = window.setInterval(() => { if (document.visibilityState === "visible") cargarAvisos(); }, 120_000);
+    const alVolver = () => { if (document.visibilityState === "visible") cargarAvisos(); };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", alVolver); };
+  }, [user, cargarAvisos]);
+
+  // ¿Es tramitador (staff, funcionario o admin)? Se recuerda 10 min en la pestaña.
+  useEffect(() => {
+    if (!user) { setTramitador(false); return; }
+    const clave = `ap-tram-${user.id}`;
+    try { const c = JSON.parse(sessionStorage.getItem(clave) || "null"); if (c && c.hasta > Date.now()) { setTramitador(!!c.si); return; } } catch { /* sin caché */ }
+    fetch("/api/tramitacion/yo", { credentials: "same-origin" }).then(r => {
+      if (r.status >= 500) return;
+      const si = r.ok; setTramitador(si);
+      try { sessionStorage.setItem(clave, JSON.stringify({ si, hasta: Date.now() + 600_000 })); } catch { /* sin almacenamiento */ }
+    }).catch(() => {});
+  }, [user]);
+
+  const sinLeer = (avisos || []).filter(a => !a.leida).length;
+  const marcarLeidas = () => {
+    setAvisos(prev => prev?.map(a => ({ ...a, leida: true })) ?? prev);
+    void fetch("/api/citizen/bandeja/leer", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
+  };
 
   useEffect(() => {
     const onOutside = (event: PointerEvent) => {
@@ -242,6 +307,9 @@ export default function Header() {
   const accountLinks = (
     <>
       <Link href="/carpeta" className="ap-pop-item" onClick={() => setDrop(null)}><Icon name="folder" size={16} />Mi Carpeta</Link>
+      <Link href="/registro" className="ap-pop-item" onClick={() => setDrop(null)}><Icon name="stamp" size={16} />Registro General</Link>
+      {tramitador && <Link href="/tramitacion" className="ap-pop-item" onClick={() => setDrop(null)}><Icon name="inbox" size={16} />Sede de Tramitación</Link>}
+      {tramitador && <Link href="/portafirmas" className="ap-pop-item" onClick={() => setDrop(null)}><Icon name="key" size={16} />Portafirmas</Link>}
       <a href="/consorcio" className="ap-pop-item"><img src="/CONSORCIO/consorcio.png" alt="" width="16" height="16" />Tarjeta Transporte</a>
       <a href="/lpb" className="ap-pop-item"><img src="/images/bet.png" alt="" width="16" height="16" />BetPan</a>
       <a href="/electa" className="ap-pop-item"><img src="/electa/electa.png" alt="" width="16" height="16" />Electa · Elecciones</a>
@@ -281,6 +349,21 @@ export default function Header() {
               <button type="button" className="ap-icon-button" aria-label="Cambiar el tema de la web" title="Tema" aria-expanded={drop === "theme"} aria-controls="ap-theme-menu" onClick={() => toggleDrop("theme")}><Icon name="palette" size={19} /></button>
               {drop === "theme" && <div id="ap-theme-menu" className="ap-glass ap-popover ap-theme-pop"><ThemePicker onElegir={() => setDrop(null)} /></div>}
             </div>
+            {user?.verificado && avisos && <div className="ap-anchor ap-bell">
+              <button type="button" className="ap-icon-button" aria-label={sinLeer ? `Avisos: ${sinLeer} sin leer` : "Avisos"} title="Avisos" aria-expanded={drop === "avisos"} aria-controls="ap-avisos-menu" onClick={() => toggleDrop("avisos")}>
+                <Icon name="bell" size={19} />{sinLeer > 0 && <span className="ap-bell-n" aria-hidden="true">{sinLeer > 99 ? "99+" : sinLeer}</span>}
+              </button>
+              {drop === "avisos" && <div id="ap-avisos-menu" className="ap-glass ap-popover ap-avisos">
+                <div className="ap-avisos-cab"><strong>Avisos{sinLeer ? ` · ${sinLeer} nuevos` : ""}</strong>{sinLeer > 0 && <button type="button" onClick={marcarLeidas}>Marcar todo leído</button>}</div>
+                {avisos.length === 0 ? <p className="ap-avisos-vacio">No tienes avisos.</p> : <ul className="ap-avisos-lista">
+                  {avisos.slice(0, 12).map(a => <li key={a.id}><Link href={a.enlace && a.enlace.startsWith("/") ? a.enlace : "/carpeta?tab=bandeja"} className={`ap-aviso${a.leida ? "" : " is-nueva"}`} onClick={() => setDrop(null)}>
+                    <span className="ap-aviso-ico" aria-hidden="true">{ICONO_AVISO[a.tipo] || "🔔"}</span>
+                    <strong>{a.titulo}</strong>{a.cuerpo && <span>{a.cuerpo}</span>}<small>{hace(a.fecha)}</small>
+                  </Link></li>)}
+                </ul>}
+                <Link href="/carpeta?tab=bandeja" className="ap-avisos-pie" onClick={() => setDrop(null)}>Ver toda la Bandeja</Link>
+              </div>}
+            </div>}
             {loading ? <span className="ap-loading" role="status" aria-label="Cargando sesión" /> : user ? (
               <div className="ap-anchor">
                 <button type="button" className="ap-icon-button" aria-label={`Cuenta de ${user.username}`} aria-expanded={drop === "account"} aria-controls="ap-account-menu" onClick={() => toggleDrop("account")}>
@@ -297,6 +380,9 @@ export default function Header() {
 
         {drawerOpen && <div id="ap-mobile-drawer" className="ap-glass ap-drawer">
           {user && <Link href="/carpeta" className="ap-drawer-quick" onClick={() => setDrawerOpen(false)}><span>Mi Carpeta · {user.username}</span><Icon name="arrow" size={16} /></Link>}
+          {user && <Link href="/registro" className="ap-drawer-quick" onClick={() => setDrawerOpen(false)}><span>Registro General</span><Icon name="stamp" size={16} /></Link>}
+          {tramitador && <Link href="/tramitacion" className="ap-drawer-quick" onClick={() => setDrawerOpen(false)}><span>Sede de Tramitación</span><Icon name="inbox" size={16} /></Link>}
+          {tramitador && <Link href="/portafirmas" className="ap-drawer-quick" onClick={() => setDrawerOpen(false)}><span>Portafirmas</span><Icon name="key" size={16} /></Link>}
           <nav aria-label="Navegación adaptada">
             <section className="ap-drawer-section"><span className="ap-drawer-heading">Navegación</span><div className="ap-drawer-grid">{MAIN_LINKS.map(item => renderLink(item, "ap-drawer-link"))}</div></section>
             <section className="ap-drawer-section"><span className="ap-drawer-heading">Comunidad</span><div className="ap-drawer-grid">{COMMUNITY_LINKS.map(item => renderLink(item, "ap-drawer-link"))}</div></section>

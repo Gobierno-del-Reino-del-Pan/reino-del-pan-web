@@ -43,6 +43,9 @@ const FuerzaTech = lazy(() => import("./pages/Otros/FuerzaTech.tsx"));
 const Pandora = lazy(() => import("./pages/Otros/Pandora.tsx"));
 const ePAN = lazy(() => import("./pages/PDRN/ePAN.tsx"));
 const Acceso = lazy(() => import("./pages/Acceso"));
+const Registro = lazy(() => import("./pages/Registro"));
+const Tramitacion = lazy(() => import("./pages/Tramitacion"));
+const Portafirmas = lazy(() => import("./pages/Portafirmas"));
 const Igualdad = lazy(() => import("./pages/Igualdad"));
 
 
@@ -87,6 +90,9 @@ function App() {
           <Route path="/dpi/create" component={CreateDPI} />
           <Route path="/dpi/restore" component={RestoreDPI} />
           <Route path="/carpeta" component={Carpeta} />
+          <Route path="/registro" component={Registro} />
+          <Route path="/tramitacion" component={Tramitacion} />
+          <Route path="/portafirmas" component={Portafirmas} />
           <Route path="/verificar" component={Verificar} />
           <Route path="/verificar/:codigo" component={Verificar} />
           <Route path="/acceso" component={Acceso} />

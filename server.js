@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { createCitizenRouter } from "./citizenRoutes.js";
 import { createAdminRouter } from "./adminRoutes.js";
+import { createRegistroRouter, createTramitacionRouter } from "./registroRoutes.js";
 import { verificarCertificado } from "./estadoRoutes.js";
 import { createBetPanRouter } from "./BetPan.mjs";
 import express from "express";
@@ -72,8 +73,10 @@ const DISCORD_API = "https://discord.com/api/v10";
 
 // ── JWT config ─────────────────────────────────────────────────────────────────
 const JWT_SECRET = process.env.JWT_SECRET || "fallback-secret-cambia-esto";
-const JWT_EXPIRES_IN = "7d";
-const COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 días
+// La sesión se renueva cada vez que se abre la Carpeta (/api/me/refresh): solo caduca
+// tras 30 días sin entrar.
+const JWT_EXPIRES_IN = "30d";
+const COOKIE_MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 días
 const COOKIE_NAME = "session";
 const IS_PROD = process.env.NODE_ENV === "production";
 
@@ -187,6 +190,11 @@ app.use("/api/citizen", (req, res, next) => {
 // ── VERIFICACIÓN PÚBLICA DE CERTIFICADOS (QR del papel) ──────────────────────
 app.get("/api/verificar/:codigo", verificarCertificado(supabase));
 
+// ── REGISTRO GENERAL (ciudadanos) Y SEDE DE TRAMITACIÓN (staff/funcionarios/admin) ──
+const exigirJwt = (req, res, next) => (process.env.JWT_SECRET ? next() : res.status(503).json({ error: "Falta JWT_SECRET seguro en el servidor." }));
+app.use("/api/registro", exigirJwt, requireAuth, createRegistroRouter({ supabaseAdmin: supabase, getViewerId: req => req.user?.id }));
+app.use("/api/tramitacion", exigirJwt, requireAuth, createTramitacionRouter({ supabaseAdmin: supabase, getViewerId: req => req.user?.id }));
+
 // ── ADMINISTRACIÓN (Carpeta · solo rol de administrador) ─────────────────────
 app.use("/api/admin", (req, res, next) => {
   if (!process.env.JWT_SECRET) return res.status(503).json({ error: "Falta JWT_SECRET seguro en el servidor." });
@@ -202,7 +210,12 @@ app.use("/api/admin", (req, res, next) => {
 // AUTH DISCORD
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Página a la que volver tras iniciar sesión (solo rutas internas).
+const destinoTrasLogin = v => (typeof v === "string" && /^\/(?!\/)[\w\-/?=&.%]*$/.test(v) && v.length < 200 ? v : null);
+
 app.get("/auth/discord", (req, res) => {
+  const destino = destinoTrasLogin(req.query.next);
+  if (destino) res.cookie("auth_next", destino, { httpOnly: true, secure: IS_PROD, sameSite: "lax", maxAge: 10 * 60 * 1000 });
   const params = new URLSearchParams({
     client_id: DISCORD_CLIENT_ID,
     redirect_uri: DISCORD_REDIRECT_URI,
@@ -297,7 +310,9 @@ app.get("/auth/discord/callback", async (req, res) => {
     };
 
     setSessionCookie(res, userPayload);
-    res.redirect("/carpeta");
+    const destino = destinoTrasLogin(req.cookies?.auth_next) || "/carpeta";
+    res.clearCookie("auth_next");
+    res.redirect(destino);
 
   } catch (err) {
     console.error("[/auth/discord/callback]", err);
@@ -311,6 +326,9 @@ app.get("/auth/logout", (req, res) => {
     secure: IS_PROD,
     sameSite: "lax",
   });
+  // ?relogin=/ruta → cierra la sesión y vuelve a iniciarla con Discord, regresando a esa página.
+  const relogin = destinoTrasLogin(req.query.relogin);
+  if (relogin) return res.redirect(`/auth/discord?next=${encodeURIComponent(relogin)}`);
   res.redirect("/");
 });
 

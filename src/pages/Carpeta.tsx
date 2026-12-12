@@ -226,6 +226,7 @@ export default function Carpeta() {
   // Lo pendiente (votaciones, caducidad del DPI, sanciones, avisos): cabecera y Bandeja.
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [resumenVersion, setResumenVersion] = useState(0);
+  const [sinSesion, setSinSesion] = useState(false);
   const recargarResumen = () => setResumenVersion(v => v + 1);
   const avisosPendientes = resumen ? resumen.noLeidas + resumen.votaciones.filter(v => !v.votado).length : 0;
   const [recipientVerified, setRecipientVerified] = useState<{ id: string; username: string; avatar: string; } | null>(null);
@@ -268,7 +269,7 @@ export default function Carpeta() {
           setForm({ cantante_favorito: d.profile.cantante_favorito || "", animal_favorito: d.profile.animal_favorito || "" });
         }
       } catch (e) { if (alive) console.warn("Perfil ampliado:", e); }
-    }).catch(e => { if (alive) { setError(e.message); } }).finally(() => { if (alive) setLoading(false); });
+    }).catch(e => { if (alive) { setSinSesion(/401|sesión|autenticado/i.test(e.message)); setError(e.message); } }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, []);
 
@@ -347,7 +348,8 @@ export default function Carpeta() {
   // Al pedir la supresión de datos se abre Trámites con el formulario listo.
   function solicitarBorrado() {
     if (!window.confirm("Vas a pedir que se borren tus datos del Estado. Perderás tu DPI, tu carpeta y tus registros cuando la Administración lo apruebe. ¿Continuar?")) return;
-    void api("/api/citizen/tramites", { method: "POST", body: JSON.stringify({ tipo: "borrado_datos", asunto: "Supresión de mis datos", detalle: "Solicitado desde «Mis datos» de la Carpeta." }) })
+    void api("/api/registro/expedientes", { method: "POST", body: JSON.stringify({ procedimiento: "PRODA", asunto: "Supresión de mis datos", campos: { derecho: "Supresión" },
+      expone: "Solicito desde «Mis datos» de la Carpeta que se borren mis datos personales del Estado.", solicita: "La supresión de mis datos personales." }) })
       .then(() => { recargarResumen(); setTab("tramites"); })
       .catch(e => window.alert(e instanceof Error ? e.message : "No se pudo enviar la solicitud."));
   }
@@ -548,6 +550,7 @@ export default function Carpeta() {
 .cp-btn-light:hover{background:rgba(255,255,255,.88);border-color:rgba(136,103,152,.35)}
 .cp-btn-red{background:#9c4664;border-color:#9c4664}
 .cp-notice{font-size:12px;line-height:1.65;border-radius:16px;padding:13px 15px;background:rgba(112,81,128,.07);border:1px solid rgba(112,81,128,.1);color:#634c70}
+.cp-relogin{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
 .cp-danger{background:#ffedf0;color:#8f3452;border-color:#f1c6d0}
 .cp-personal{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:22px}
 .cp-singer{display:block;width:100%;max-width:185px;aspect-ratio:1;object-fit:cover;border-radius:22px;border:1px solid rgba(255,255,255,.9);background:#e5d8e9;box-shadow:0 8px 24px rgba(74,46,95,.10)}
@@ -651,7 +654,9 @@ ${CSS_ESTADO}
     <Header />
     <main className="cp-main">
       {loading ? <Panel title="Cargando tu carpeta..." eyebrow="Estado Paniense"><p className="cp-sub">Verificando la sesión y el Registro Civil.</p></Panel>
-        : error ? <Panel title="No se pudo abrir tu carpeta" eyebrow="Acceso"><p className="cp-notice cp-danger">{error}</p><a className="cp-btn" style={{ marginTop: 15 }} href="/auth/discord">Entrar con Discord</a></Panel>
+        : error ? (sinSesion
+          ? <Panel title="Inicia sesión para abrir tu carpeta" eyebrow="Acceso"><p className="cp-notice">Tu sesión ha caducado o no has entrado todavía en este navegador. Si has abierto el enlace desde otra app (TikTok, Instagram…), ábrelo en Chrome o Safari para usar tu sesión.</p><div className="cp-relogin"><a className="cp-btn" href="/auth/discord?next=/carpeta">Entrar con Discord</a><a className="cp-btn cp-btn-light" href="/auth/logout?relogin=/carpeta">Cerrar sesión y volver a entrar</a></div></Panel>
+          : <Panel title="No se pudo abrir tu carpeta" eyebrow="Acceso"><p className="cp-notice cp-danger">{error}</p><div className="cp-relogin"><a className="cp-btn" href="/auth/logout?relogin=/carpeta">Cerrar sesión y volver a entrar</a></div></Panel>)
           : !citizen ? null
             : !citizen.inGuild ? <Panel title="Únete al Estado Paniense" eyebrow="Acceso ciudadano"><p className="cp-sub">Para acceder necesitas pertenecer al servidor oficial de Discord.</p><a className="cp-btn" style={{ marginTop: 17 }} href="https://discord.gg/RQE6DeqGcN" target="_blank" rel="noreferrer">Unirme al Estado</a></Panel>
               : !citizen.dpi ? <Panel title="Todavía no tienes DPI" eyebrow="Registro de identidad"><p className="cp-sub">Crea tu documento, verifícalo en Discord y regresa a esta carpeta.</p><Link className="cp-btn" style={{ marginTop: 16 }} href="/dpi/create">Crear mi DPI</Link></Panel>
