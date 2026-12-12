@@ -11,8 +11,8 @@ import {
   type EstadoTemas, type TemaCarpeta,
 } from "../pages/carpeta/temas";
 
-/** BetPAN, TVP, PKMN, mapas y LaLiga conservan siempre su diseño. */
-const RUTAS_CON_IDENTIDAD_PROPIA = /^\/(lpb|tvp|pkmn|maps|laliga|seleccion)(\/|$)/i;
+/** BetPAN, TVP, PKMN, mapas, LaLiga, la Policía (CPNP) y el Consorcio de transporte conservan siempre su diseño. */
+const RUTAS_CON_IDENTIDAD_PROPIA = /^\/(lpb|tvp|pkmn|maps|laliga|seleccion|policia|consorcio)(\/|$)/i;
 
 export function rutaConIdentidadPropia(ruta: string) {
   return RUTAS_CON_IDENTIDAD_PROPIA.test(ruta);

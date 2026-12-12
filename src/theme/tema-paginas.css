@@ -120,3 +120,77 @@ html[data-tema] :is(.gov-page a, .gov-page button):focus-visible { outline-color
 /* Enlaces de las tarjetas de actualidad (color en línea en el JSX). */
 html[data-tema] .hm-feature-bottom :is(a, span)[style] { color: var(--tm-accent-text) !important; }
 html[data-tema] .gov-crossed { text-decoration-color: var(--tm-accent); }
+
+/* ======================= NIVELES ======================= */
+html[data-tema] .lvl-page {
+  --lvl-primary: var(--tm-accent-text);
+  --lvl-accent: var(--tm-accent);
+  --lvl-ink: var(--tm-ink);
+  --lvl-muted: var(--tm-muted);
+  --lvl-line: var(--tm-line);
+  background: radial-gradient(ellipse 65% 42% at 50% 0%, color-mix(in srgb, var(--tm-accent) 16%, transparent) 0%, transparent 75%), linear-gradient(155deg, var(--tm-bg), var(--tm-bg-2));
+}
+html[data-tema] .lvl-glass { background: var(--tm-surface); border-color: var(--tm-edge); box-shadow: 0 18px 44px var(--tm-shadow); }
+html[data-tema] :is(.lvl-eyebrow, .lvl-search, .lvl-favorite, .lvl-modal-toolbar button) { background: color-mix(in srgb, var(--tm-surface-solid) 70%, transparent); border-color: var(--tm-line); }
+html[data-tema] :is(.lvl-eyebrow-small, .lvl-highlight-arrow, .lvl-card-head strong, .lvl-table td:first-child, .lvl-favorites h3, .lvl-modal-toolbar, .lvl-modal-toolbar button, .lvl-search, .lvl-search button) { color: var(--tm-accent-text); }
+html[data-tema] :is(.lvl-highlight-detail span, .lvl-xp-line span, .lvl-table th, .lvl-favorite small, .lvl-modal-status) { color: var(--tm-muted); }
+html[data-tema] .lvl-search input { color: var(--tm-ink); }
+html[data-tema] .lvl-search:focus-within { outline-color: var(--tm-accent); }
+html[data-tema] :is(.lvl-highlight:hover, .lvl-rank-row:hover) { border-color: color-mix(in srgb, var(--tm-accent) 45%, transparent); }
+html[data-tema] :is(.lvl-rank-row:hover, .lvl-table tbody tr:hover) { background: color-mix(in srgb, var(--tm-accent) 8%, transparent); }
+html[data-tema] .lvl-table tbody tr:focus-visible { outline-color: var(--tm-accent); }
+html[data-tema] .lvl-highlight-icon { background: color-mix(in srgb, var(--tm-accent) 14%, var(--tm-surface-solid)); }
+html[data-tema] :is(.lvl-avatar, .lvl-modal-avatar) { background: var(--tm-surface-solid); border-color: var(--tm-surface-solid); }
+html[data-tema] .lvl-podium-user .lvl-avatar { border-color: color-mix(in srgb, var(--tm-accent) 45%, white); box-shadow: 0 6px 18px var(--tm-shadow); }
+html[data-tema] .lvl-podium-1 .lvl-avatar { border-color: #d4a54d; }
+html[data-tema] .lvl-podium-block { background: linear-gradient(155deg, color-mix(in srgb, var(--tm-accent) 70%, white), color-mix(in srgb, var(--tm-accent) 80%, black)); color: var(--tm-on-accent); border-top-color: color-mix(in srgb, var(--tm-accent) 40%, white); }
+html[data-tema] .lvl-podium-1 .lvl-podium-block { background: linear-gradient(155deg, var(--tm-accent), color-mix(in srgb, var(--tm-accent) 70%, black)); border-top-color: #e3bd69; box-shadow: 0 5px 18px var(--tm-shadow); }
+html[data-tema] .lvl-podium-3 .lvl-podium-block { background: linear-gradient(155deg, color-mix(in srgb, var(--tm-accent) 45%, #8a8790), color-mix(in srgb, var(--tm-accent) 40%, #5f5c66)); border-top-color: #c99b70; }
+html[data-tema] .lvl-xp-track { background: color-mix(in srgb, var(--tm-accent) 15%, transparent); }
+html[data-tema] .lvl-xp-track > div { background: linear-gradient(90deg, color-mix(in srgb, var(--tm-accent) 55%, white), var(--tm-accent)); }
+html[data-tema] .lvl-table th { background: color-mix(in srgb, var(--tm-accent) 7%, transparent); }
+html[data-tema] .lvl-tag { background: color-mix(in srgb, var(--tm-accent) 12%, transparent); border-color: var(--tm-line); color: var(--tm-accent-text); }
+html[data-tema] .lvl-primary-btn { background: var(--tm-accent); border-color: var(--tm-accent); color: var(--tm-on-accent); box-shadow: 0 7px 18px var(--tm-shadow); }
+html[data-tema] .lvl-primary-btn:hover { background: var(--tm-accent-strong); }
+html[data-tema] .lvl-modal { background: var(--tm-surface-solid); }
+html[data-tema] .lvl-modal-content h2 { color: var(--tm-ink); }
+html[data-tema] .lvl-modal-avatar { box-shadow: 0 0 0 2px var(--tm-accent), 0 8px 20px var(--tm-shadow); }
+html[data-tema] .lvl-socials a { color: var(--tm-accent-text); background: color-mix(in srgb, var(--tm-accent) 12%, transparent); border-color: var(--tm-line); }
+html[data-tema] .lvl-socials a:hover { background: color-mix(in srgb, var(--tm-accent) 20%, transparent); }
+html[data-tema] .lvl-shimmer { background: linear-gradient(110deg, color-mix(in srgb, var(--tm-accent) 10%, transparent), color-mix(in srgb, var(--tm-surface-solid) 60%, transparent), color-mix(in srgb, var(--tm-accent) 10%, transparent)); background-size: 220% 100%; }
+@media (max-width: 760px) { html[data-tema] .lvl-table tbody tr { background: color-mix(in srgb, var(--tm-surface-solid) 70%, transparent); border-color: var(--tm-line); } }
+
+/* ============================================================
+   ELECTA — la página mezcla bg-white y morados fijos con tokens.
+   Con un tema activo pasamos superficies y textos a variables.
+   ============================================================ */
+html[data-tema] .electa-page :is(.bg-white:not(.electa-logo), .bg-\[\#fbf6fa\]) {
+  background-color: var(--tm-surface-solid);
+}
+html[data-tema] .electa-page :is(.bg-white\/60, .bg-white\/80, .bg-\[\#fbf6fa\]\/70) {
+  background-color: var(--tm-surface);
+}
+html[data-tema] .electa-page :is(.hover\:bg-white:hover, .hover\:bg-\[\#fbf6fa\]\/70:hover) {
+  background-color: var(--tm-surface-solid);
+}
+html[data-tema] .electa-page .text-\[\#381032\] { color: var(--tm-ink); }
+html[data-tema] .electa-page :is(.text-\[\#630B57\], .hover\:text-\[\#630B57\]:hover) { color: var(--tm-accent-text); }
+html[data-tema] .electa-page .text-\[\#A6659D\] { color: var(--tm-muted); }
+html[data-tema] .electa-page .bg-\[\#630B57\] { background-color: var(--tm-accent); }
+html[data-tema] .electa-page .bg-\[\#630B57\].text-white { color: var(--tm-on-accent); }
+html[data-tema] .electa-page :is(.bg-\[\#630B57\]\/10, .bg-\[\#630B57\]\/5, .hover\:bg-\[\#630B57\]\/5:hover) {
+  background-color: color-mix(in srgb, var(--tm-accent) 14%, transparent);
+}
+html[data-tema] .electa-page :is(.border-\[\#630B57\]) { border-color: var(--tm-accent); }
+html[data-tema] .electa-page :is(.border-\[\#630B57\]\/15, .border-\[\#630B57\]\/40, .border-\[\#A6659D\]\/40, .border-\[\#A6659D\]\/50) {
+  border-color: var(--tm-edge);
+}
+html[data-tema] .electa-page .ring-white { --tw-ring-color: var(--tm-surface-solid); }
+/* Título de opción no elegida: viene como estilo en línea */
+html[data-tema] .electa-page [style*="color: rgb(56, 16, 50)"] { color: var(--tm-ink) !important; }
+html[data-tema] .electa-page .bg-gradient-to-br.from-\[\#630B57\] {
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--tm-accent) 62%, #000), color-mix(in srgb, var(--tm-accent) 22%, #000));
+}
+html[data-tema] .electa-page .bg-gradient-to-b.from-\[\#fbf6fa\] {
+  background-image: linear-gradient(to bottom, color-mix(in srgb, var(--tm-accent) 10%, var(--tm-surface-solid)), var(--tm-surface-solid));
+}

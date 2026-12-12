@@ -80,7 +80,7 @@ export default function TemasPanel({ estado, guardando, mensaje, onGuardar, onPr
   </div>;
 
   return <>
-    <p className="cp-sub" style={{ marginBottom: 18 }}>Elige cómo se ve la web del Estado: el tema se aplica en todas las páginas y se guarda en tu cuenta. BetPAN, TVP, PKMN, los mapas y LaLiga mantienen su diseño propio.</p>
+    <p className="cp-sub" style={{ marginBottom: 18 }}>Elige cómo se ve la web del Estado: el tema se aplica en todas las páginas y se guarda en tu cuenta. BetPAN, TVP, PKMN, los mapas, LaLiga, la Policía y el Consorcio mantienen su diseño propio.</p>
     <p className="cp-eyebrow" style={{ marginBottom: 10 }}>Temas del Estado</p>
     <div className="cp-tema-grid">{TEMAS_PREDEFINIDOS.map(t => tarjeta(t, false))}</div>
 
