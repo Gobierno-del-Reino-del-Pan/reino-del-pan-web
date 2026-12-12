@@ -1,6 +1,7 @@
 // Administración · trámites de los ciudadanos y avisos a la Bandeja (con push).
 import { Fragment, useEffect, useState } from "react";
 import { EditorNotificacion } from "./AdminFirma";
+import BuscadorPersona from "../../components/BuscadorPersona";
 import { Bell, FileSignature, CircleCheck, CircleX, Clock, FileText, Megaphone, RefreshCw, Send } from "lucide-react";
 
 type Tramite = {
@@ -128,7 +129,7 @@ export function AvisosAdmin() {
       <label className="gst-field"><span className="gst-label">Título</span><input className="cp-input" required minLength={3} maxLength={120} value={titulo} onChange={e => setTitulo(e.target.value)} /></label>
       <label className="gst-field" style={{ gridColumn: "1/-1" }}><span className="gst-label">Texto</span><textarea className="cp-input" rows={3} maxLength={600} value={cuerpo} onChange={e => setCuerpo(e.target.value)} /></label>
       <label className="gst-field"><span className="gst-label">Enlace (opcional)</span><input className="cp-input" placeholder="/electa" pattern="/[^/].*" value={enlace} onChange={e => setEnlace(e.target.value)} /></label>
-      <label className="gst-field"><span className="gst-label">Solo a un ciudadano (ID de Discord, opcional)</span><input className="cp-input" inputMode="numeric" pattern="\d{15,22}" placeholder="Vacío = todos" value={destino} onChange={e => setDestino(e.target.value)} /></label>
+      <label className="gst-field"><span className="gst-label">Solo a un ciudadano (opcional; vacío = todos)</span><BuscadorPersona url="/api/admin/personas" inputClassName="cp-input" valor={destino} onCambio={id => setDestino(id)} /></label>
       <div className="gst-row" style={{ gridColumn: "1/-1" }}><button className="cp-btn" disabled={ocupado}><Send size={14} />{ocupado ? "Enviando…" : "Enviar aviso"}</button></div>
     </form>
     {msg && <p className={`gst-aviso ${msg.ok ? "" : "gst-error"}`} role="status">{msg.t}</p>}

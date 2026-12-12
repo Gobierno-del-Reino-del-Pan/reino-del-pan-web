@@ -5,6 +5,7 @@ import { Copy, Inbox, KeyRound, Landmark, LockOpen, LogIn, RefreshCw, Search, Sh
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { api, estilosRegistro, fecha, fechaHora, post } from "./registro/comun";
+import BuscadorPersona from "../components/BuscadorPersona";
 import { BASE, Enviadas, Firmas, useFirmas, type Yo } from "./registro/firmas";
 
 type FirmaAdmin = {
@@ -73,7 +74,7 @@ function Administracion({ yo }: { yo: Yo }) {
     }}>
       <h3 style={{ margin: 0 }}>Nueva firma para otra persona</h3>
       <p className="rg-muted" style={{ margin: 0 }}>Se crea con un PIN temporal que verás una sola vez: dáselo al titular. No podrá firmar hasta que lo cambie en su Portafirmas. Tiene que ser staff, funcionario o administración, y se respetan sus límites (los funcionarios, una firma).</p>
-      <label>ID de Discord del titular<input value={nf.titular_id} inputMode="numeric" pattern="\d{17,20}" required onChange={e => setNf({ ...nf, titular_id: e.target.value.trim() })} placeholder="Ej. 1559527104918585404" /></label>
+      <label>Titular<BuscadorPersona url={`${BASE}/personas`} valor={nf.titular_id} required onCambio={(id, p) => setNf(f => ({ ...f, titular_id: id, nombre: f.nombre || p?.nombre || "" }))} /></label>
       <div className="rg-fila">
         <label>Nombre que aparecerá<input value={nf.nombre} minLength={3} maxLength={80} required onChange={e => setNf({ ...nf, nombre: e.target.value })} /></label>
         <label>Cargo<input value={nf.cargo} minLength={2} maxLength={80} required onChange={e => setNf({ ...nf, cargo: e.target.value })} placeholder="Ministra de Interior" /></label>

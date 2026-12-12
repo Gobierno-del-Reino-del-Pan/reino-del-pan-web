@@ -13,6 +13,7 @@
 import { Router, json } from 'express';
 import { createHash, randomBytes } from 'node:crypto';
 import { notificar } from './push.js';
+import { rutaBuscarPersonas } from './buscarPersonas.js';
 import { canonico, fechaLarga, MAX_FIRMAS, montarFirma, montarNotificacionesEmisor, montarPortafirmasAdmin, PRESIDENTE_ID, origenPublico, pdfOficial, TIPOS_NOTIFICACION } from './firmaRoutes.js';
 import { comprobarDocumentos, prepararSubida, urlDescarga, vincularDocumentos, limpiarSubidasHuerfanas, MAX_ARCHIVOS, MAX_BYTES, TIPOS_ADMITIDOS } from './registroDocs.js';
 import { COLORES, CONCLUIDOS, crearCanalExpediente, eliminarCanal, estadoCanal, publicarEnCanal, revisarCanales, rolTramitador, sincronizarCanal } from './registroDiscord.js';
@@ -526,6 +527,7 @@ export function createTramitacionRouter({ supabaseAdmin: db, getViewerId }) {
   });
 
   // ── Registrar un expediente en nombre de alguien ──
+  router.get('/personas', rutaBuscarPersonas(db));
   router.get('/interesados/:id', async (req, res, next) => {
     try {
       const id = String(req.params.id || '').trim();

@@ -2,6 +2,7 @@
 // gestión de las propias firmas, editor de documentos firmados y lista de emitidos.
 import { useCallback, useEffect, useState } from "react";
 import { Eye, KeyRound, PenLine, ShieldCheck, Stamp, Trash2 } from "lucide-react";
+import BuscadorPersona from "../../components/BuscadorPersona";
 import { Adjuntos, api, fecha, fechaHora, post, type Limites } from "./comun";
 
 export const BASE = "/api/tramitacion";
@@ -70,7 +71,7 @@ export function EditorFirmado({ yo, exp, tipoInicial, firmas, onCerrar, onHecho 
         {(Object.keys(TIPOS_DOC) as TipoDoc[]).filter(t => exp || t === "notificacion").map(t => <button key={t} type="button" className="rg-tab" aria-pressed={tipo === t}
           onClick={() => { setTipo(t); setEstado(t === "resolucion" ? "resuelto" : ""); }}>{TIPOS_DOC[t]}</button>)}
       </div>
-      {!exp && <label>ID de Discord del ciudadano<input value={discordId} inputMode="numeric" pattern="\d{15,22}" required onChange={e => setDiscordId(e.target.value)} /></label>}
+      {!exp && <label>Destinatario<BuscadorPersona url={`${BASE}/personas`} valor={discordId} required onCambio={id => setDiscordId(id)} /></label>}
       <label>Asunto<input value={titulo} maxLength={140} minLength={3} required onChange={e => setTitulo(e.target.value)} /></label>
       <label>Texto<textarea value={cuerpo} maxLength={8000} minLength={10} required style={{ minHeight: 160 }} onChange={e => setCuerpo(e.target.value)}
         placeholder={tipo === "requerimiento" ? "Indica qué falta o qué hay que corregir y qué documentos debe aportar." : tipo === "resolucion" ? "Antecedentes, fundamentos y lo que se resuelve." : ""} /></label>

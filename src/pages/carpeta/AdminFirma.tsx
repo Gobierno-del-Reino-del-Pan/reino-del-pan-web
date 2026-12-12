@@ -1,5 +1,6 @@
 // Administración · firma electrónica y notificaciones oficiales en PDF.
 import { useEffect, useState } from "react";
+import BuscadorPersona from "../../components/BuscadorPersona";
 import { Eye, FilePen, FileSignature, KeyRound, MessageSquare, PenLine, RefreshCw, Send, ShieldCheck, ShieldOff, X } from "lucide-react";
 
 type Firma = { nombre: string; cargo: string; huella: string; creada_at: string; bloqueada_hasta: string | null };
@@ -146,7 +147,7 @@ export function EditorNotificacion({ discordId: idFijo, tramite, onHecho, onCerr
       {PLANTILLAS.map((p, i) => <button key={p.nombre} type="button" className="cp-btn cp-btn-light gst-btn-sm" onClick={() => plantilla(i)}>{p.nombre}</button>)}
     </div>
     <div className="gst-fields">
-      {!idFijo && <label className="gst-field"><span className="gst-label">ID de Discord del ciudadano</span><input className="cp-input" required inputMode="numeric" pattern="\d{15,22}" value={discordId} onChange={e => setDiscordId(e.target.value)} /></label>}
+      {!idFijo && <label className="gst-field"><span className="gst-label">Ciudadano</span><BuscadorPersona url="/api/admin/personas" inputClassName="cp-input" valor={discordId} required onCambio={id => setDiscordId(id)} /></label>}
       <label className="gst-field" style={{ gridColumn: idFijo ? "1/-1" : undefined }}><span className="gst-label">Asunto</span><input className="cp-input" required minLength={3} maxLength={140} value={titulo} onChange={e => setTitulo(e.target.value)} /></label>
       <label className="gst-field" style={{ gridColumn: "1/-1" }}><span className="gst-label">Contenido del documento</span>
         <textarea className="cp-input gst-cuerpo" required minLength={10} maxLength={8000} rows={12} value={cuerpo} onChange={e => setCuerpo(e.target.value)} placeholder="Escribe aquí el texto de la notificación. Los saltos de línea se respetan en el PDF." />

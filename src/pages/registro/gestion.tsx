@@ -1,7 +1,8 @@
 // Sede de Tramitación: registrar un expediente en nombre de alguien y
 // gestionar los tipos de expediente (procedimientos).
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronLeft, FilePlus2, ListChecks, Pencil, Plus, Save, Search, Send, Trash2, UserCheck } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, FilePlus2, ListChecks, Pencil, Plus, Save, Send, Trash2, UserCheck } from "lucide-react";
+import BuscadorPersona from "../../components/BuscadorPersona";
 import { Adjuntos, api, post, type Campo, type Procedimiento } from "./comun";
 import { BASE, type Yo } from "./firmas";
 
@@ -32,12 +33,18 @@ export function NuevoRegistro({ yo, procs, onHecho }: { yo: Yo; procs: Procedimi
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
 
-  async function comprobar() {
-    setBuscando(true); setErrorInt(""); setInteresado(null);
-    try { setInteresado((await api<{ interesado: Interesado }>(`${BASE}/interesados/${encodeURIComponent(idDiscord.trim())}`)).interesado); }
-    catch (e) { setErrorInt(e instanceof Error ? e.message : "Error"); }
-    finally { setBuscando(false); }
-  }
+  useEffect(() => {
+    setInteresado(null); setErrorInt("");
+    if (!idDiscord) { setBuscando(false); return; }
+    let vivo = true; setBuscando(true);
+    const t = setTimeout(() => {
+      api<{ interesado: Interesado }>(`${BASE}/interesados/${encodeURIComponent(idDiscord)}`)
+        .then(r => { if (vivo) setInteresado(r.interesado); })
+        .catch(e => { if (vivo) setErrorInt(e instanceof Error ? e.message : "Error"); })
+        .finally(() => { if (vivo) setBuscando(false); });
+    }, 350);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [idDiscord]);
   function elegir(c: string) {
     setCodigo(c); setCampos({});
     const p = activos.find(x => x.codigo === c);
@@ -49,12 +56,12 @@ export function NuevoRegistro({ yo, procs, onHecho }: { yo: Yo; procs: Procedimi
     <p className="rg-muted" style={{ marginTop: 0 }}>Registra un escrito en nombre de un ciudadano (por ejemplo, si lo pide por Discord). Recibe su número, su justificante y su canal, y se le avisa en su Carpeta. Quedará constancia de que lo registraste tú.</p>
 
     <h3>1. Interesado</h3>
-    <form className="rg-form" onSubmit={e => { e.preventDefault(); void comprobar(); }}>
-      <div className="gs-fila-btn">
-        <label style={{ flex: 1 }}>ID de Discord<input value={idDiscord} inputMode="numeric" pattern="\d{15,22}" required onChange={e => { setIdDiscord(e.target.value.trim()); setInteresado(null); }} placeholder="Ej. 222222222222222222" /></label>
-        <button className="rg-btn rg-btn-ghost" disabled={buscando || !idDiscord}><Search size={15} /> {buscando ? "Comprobando…" : "Comprobar"}</button>
-      </div>
-    </form>
+    <div className="rg-form">
+      <label>Busca por nombre, DPI o usuario, o pega su ID de Discord
+        <BuscadorPersona url={`${BASE}/personas`} valor={idDiscord} soloVerificados
+          onCambio={id => setIdDiscord(id)} /></label>
+      {buscando && <p className="rg-muted" style={{ margin: 0 }}>Comprobando…</p>}
+    </div>
     {errorInt && <p className="rg-msg mal">{errorInt}</p>}
     {interesado && <p className="rg-msg ok gs-interesado"><UserCheck size={17} style={{ flex: "none" }} /><span><b>{interesado.nombre}</b> · {interesado.dpi}{interesado.region ? ` · ${interesado.region}` : ""}{interesado.usuario ? ` · @${interesado.usuario}` : ""}<br /><small>{interesado.abiertos === 0 ? "No tiene expedientes abiertos." : interesado.abiertos === 1 ? "Tiene 1 expediente abierto." : `Tiene ${interesado.abiertos} expedientes abiertos.`}</small></span></p>}
 
@@ -203,7 +210,6 @@ export function Procedimientos({ onCambio }: { onCambio: () => void }) {
 }
 
 export const estilosGestion = `
-.gs-fila-btn{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .gs-interesado{display:flex;gap:10px;align-items:flex-start}
 .gs-interesado small{font-weight:500;opacity:.85}
 .gs-subtitulo{font-size:13px;font-weight:700;color:var(--tm-ink,#4b3554);margin:0 0 6px}
