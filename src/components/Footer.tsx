@@ -49,6 +49,19 @@ export default function Footer() {
         .pan-footer {
           background: linear-gradient(135deg, #FCF9FB 0%, #F4ECF3 51%, #F9F3F8 100%);
         }
+        /* Bloqueo: el CSS de cada página (p. ej. ".lvl-page h2" o "* {font-size-adjust:none}")
+           no puede cambiar el footer. Selectores dobles para ganar en especificidad. */
+        .pan-footer.pan-footer { font-family: var(--body-font); line-height: 1.5; text-align: left; letter-spacing: normal; }
+        .pan-footer.pan-footer, .pan-footer.pan-footer * { box-sizing: border-box; font-size-adjust: none; font-family: var(--body-font) !important; }
+        .pan-footer.pan-footer .pan-footer-label { font-family: var(--display-font) !important; }
+        .pan-footer.pan-footer .pan-footer-label {
+          margin: 0 0 1rem; font-family: var(--display-font); font-size: 11px; line-height: 1.5;
+          font-weight: 400; text-transform: uppercase; letter-spacing: .19em; font-size-adjust: 1;
+        }
+        .pan-footer.pan-footer ul { margin: 0; padding: 0; list-style: none; }
+        .pan-footer.pan-footer .pan-footer-text { margin: 1.5rem 0 0; }
+        .pan-footer.pan-footer .pan-footer-note { margin: .75rem 0 0; }
+        .pan-footer.pan-footer .pan-footer-copy { margin: 0; }
         .pan-footer::before {
           content: ""; pointer-events: none; position: absolute; inset: 0;
           background: radial-gradient(ellipse at 12% 12%, rgba(166,101,157,.17), transparent 42%),
@@ -76,7 +89,7 @@ export default function Footer() {
         }
         .pan-footer-brand:hover .pan-footer-mark { transform: translateY(-2px) rotate(-3deg); box-shadow: 0 10px 26px rgba(99,11,87,.21); }
         .pan-footer-strike { text-decoration: line-through; text-decoration-color: #A6659D; text-decoration-thickness: 2px; text-decoration-skip-ink: none; opacity: .8; }
-        .pan-footer-label { color: #7D5276; letter-spacing: .19em; }
+        .pan-footer-label { color: #7D5276; }
         .pan-footer-link { color: #685365; transition: color .2s ease, transform .2s ease; }
         .pan-footer-link:hover { color: #630B57; transform: translateX(3px); }
         .pan-footer-link::after {
