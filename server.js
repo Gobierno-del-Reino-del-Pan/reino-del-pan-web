@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { createCitizenRouter } from "./citizenRoutes.js";
 import { createAdminRouter } from "./adminRoutes.js";
+import { verificarCertificado } from "./estadoRoutes.js";
 import { createBetPanRouter } from "./BetPan.mjs";
 import express from "express";
 import path from "node:path";
@@ -182,6 +183,9 @@ app.use("/api/citizen", (req, res, next) => {
   getViewerId: req => req.user?.id,
   guildId: GUILD_ID,
 }));
+
+// ── VERIFICACIÓN PÚBLICA DE CERTIFICADOS (QR del papel) ──────────────────────
+app.get("/api/verificar/:codigo", verificarCertificado(supabase));
 
 // ── ADMINISTRACIÓN (Carpeta · solo rol de administrador) ─────────────────────
 app.use("/api/admin", (req, res, next) => {

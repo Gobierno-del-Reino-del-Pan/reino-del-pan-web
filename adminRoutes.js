@@ -11,6 +11,8 @@
  * y la web valida lo enviado contra ese catálogo antes de encolarlo.
  */
 import { Router } from 'express';
+import { notificar, pushDisponible } from './push.js';
+import { TIPOS_TRAMITE } from './estadoRoutes.js';
 
 const DISCORD_API = 'https://discord.com/api/v10';
 const DISCORD_ID = /^\d{15,22}$/;
@@ -302,6 +304,75 @@ export function createAdminRouter({ supabaseAdmin, getViewerId, guildId, botToke
         .eq('guild_id', String(guildId)).eq('id', id).eq('estado', 'pendiente').select('id'));
       if (!filas?.length) throw appError(409, 'Ya no se puede cancelar: el bot lo ha recogido o ya terminó.');
       res.json({ ok: true });
+    } catch (e) { next(e); }
+  });
+
+
+  // ── Trámites de la Carpeta: bandeja de entrada de la Administración ───────
+  const ESTADOS_TRAMITE = ['recibido', 'en_revision', 'resuelto', 'rechazado'];
+  router.get('/tramites', async (req, res, next) => {
+    try {
+      const estado = String(req.query.estado || 'abiertos');
+      let q = supabaseAdmin.from('carpeta_tramites')
+        .select('id,numero,discord_id,tipo,asunto,detalle,datos,estado,respuesta,resuelto_por,created_at,updated_at')
+        .order('created_at', { ascending: estado === 'abiertos' }).limit(100);
+      if (estado === 'abiertos') q = q.in('estado', ['recibido', 'en_revision']);
+      else if (ESTADOS_TRAMITE.includes(estado) || estado === 'cancelado') q = q.eq('estado', estado);
+      const filas = requireResult(await q) || [];
+      const ids = [...new Set(filas.flatMap(f => [f.discord_id, f.datos?.persona_id]).filter(Boolean))];
+      const personas = ids.length ? requireResult(await supabaseAdmin.from('usuarios').select('discord_id,username,avatar_url').in('discord_id', ids)) : [];
+      const porId = new Map((personas || []).map(p => [String(p.discord_id), p]));
+      res.json({ tipos: TIPOS_TRAMITE, tramites: filas.map(f => ({ ...f,
+        username: porId.get(String(f.discord_id))?.username || null, avatar: porId.get(String(f.discord_id))?.avatar_url || null,
+        persona_username: f.datos?.persona_id ? porId.get(String(f.datos.persona_id))?.username || null : null })) });
+    } catch (e) { next(e); }
+  });
+
+  router.post('/tramites/:id', async (req, res, next) => {
+    try {
+      const id = Number(req.params.id);
+      const { estado, respuesta = '' } = req.body || {};
+      if (!Number.isSafeInteger(id)) throw appError(400, 'Trámite no válido.');
+      if (!['en_revision', 'resuelto', 'rechazado'].includes(estado)) throw appError(400, 'Estado no válido.');
+      const texto = typeof respuesta === 'string' ? respuesta.trim().slice(0, 2000) : '';
+      if (estado === 'rechazado' && texto.length < 5) throw appError(400, 'Explica al ciudadano por qué se rechaza.');
+      const filas = requireResult(await supabaseAdmin.from('carpeta_tramites')
+        .update({ estado, respuesta: texto || null, resuelto_por: req.adminId, updated_at: new Date().toISOString() })
+        .eq('id', id).in('estado', ['recibido', 'en_revision']).select('numero,discord_id,asunto'));
+      if (!filas?.length) throw appError(409, 'Ese trámite ya está cerrado o no existe.');
+      const t = filas[0];
+      const titulos = { en_revision: 'Tu trámite se está revisando', resuelto: 'Trámite resuelto', rechazado: 'Trámite rechazado' };
+      await notificar(supabaseAdmin, { discordId: String(t.discord_id), tipo: 'tramite', titulo: `${titulos[estado]} · ${t.numero}`,
+        cuerpo: texto || t.asunto, enlace: '/carpeta?tab=tramites' }).catch(e => console.error('[admin] aviso trámite', e?.message));
+      res.json({ ok: true });
+    } catch (e) { next(e); }
+  });
+
+  // ── Avisos a la Bandeja (y push) ──────────────────────────────────────────
+  router.get('/avisos', async (req, res, next) => {
+    try {
+      const filas = requireResult(await supabaseAdmin.from('carpeta_notificaciones')
+        .select('id,discord_id,tipo,titulo,cuerpo,enlace,created_at').neq('tipo', 'tramite')
+        .order('created_at', { ascending: false }).limit(20));
+      const { count } = await supabaseAdmin.from('push_suscripciones').select('endpoint', { count: 'exact', head: true });
+      res.json({ avisos: filas || [], push: pushDisponible(), dispositivos: count || 0 });
+    } catch (e) { next(e); }
+  });
+
+  router.post('/avisos', async (req, res, next) => {
+    try {
+      const { titulo, cuerpo = '', enlace = '', destino = 'todos', tipo = 'aviso' } = req.body || {};
+      const t = typeof titulo === 'string' ? titulo.trim() : '';
+      const c = typeof cuerpo === 'string' ? cuerpo.trim() : '';
+      const e = typeof enlace === 'string' ? enlace.trim() : '';
+      if (t.length < 3 || t.length > 120) throw appError(400, 'El título debe tener entre 3 y 120 caracteres.');
+      if (c.length > 600) throw appError(400, 'El texto admite como mucho 600 caracteres.');
+      if (e && !/^\/[^/]/.test(e)) throw appError(400, 'El enlace debe ser una página de la web (empieza por /).');
+      if (destino !== 'todos' && !DISCORD_ID.test(String(destino))) throw appError(400, 'Destino no válido.');
+      if (!['aviso', 'votacion'].includes(tipo)) throw appError(400, 'Tipo no válido.');
+      const id = await notificar(supabaseAdmin, { discordId: destino === 'todos' ? null : String(destino), tipo,
+        titulo: t, cuerpo: c, enlace: e || (tipo === 'votacion' ? '/electa' : '/carpeta?tab=bandeja') });
+      res.status(201).json({ ok: true, id });
     } catch (e) { next(e); }
   });
 

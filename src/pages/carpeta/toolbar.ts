@@ -100,7 +100,7 @@ export const CSS_HERO_MOVIL = `
   .cp-page .cp-mini { padding: 14px; border-radius: 19px; }
   .cp-page .cp-mini-level { grid-column: 1 / -1; }
   .cp-page .cp-mini-level .cp-money-below { display: none; }
-  .cp-page .cp-mini-money { display: block; }
+  .cp-page .cp-mini.cp-mini-money { display: flex; }
   .cp-page :is(.cp-mini-points, .cp-mini-money) strong { font-size: clamp(18px, 5.6vw, 24px); }
   .cp-page :is(.cp-mini-points, .cp-mini-money) small { margin-top: 8px; font-size: 10px; display: block; line-height: 1.4; }
   .cp-page .cp-mini-money small { color: var(--cp-muted, #7b6d82); }
