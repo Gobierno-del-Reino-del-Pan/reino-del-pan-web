@@ -3,7 +3,7 @@
 // administración y documentos firmados (notificación, requerimiento, resolución).
 import { useCallback, useEffect, useState } from "react";
 import {
-  Archive, ArrowRightLeft, ChevronLeft, FileText, Gavel, Hash, Inbox, KeyRound, Landmark, LogIn, Mail,
+  Archive, ArrowRightLeft, Lock, ChevronLeft, FileText, Gavel, Hash, Inbox, KeyRound, Landmark, LogIn, Mail,
   MessageSquare, RefreshCw, RotateCcw, Search, Send, StickyNote, Undo2, UserCheck, UserMinus,
 } from "lucide-react";
 import Header from "../components/Header";
@@ -16,7 +16,7 @@ import { BASE, EditorFirmado, useFirmas, type Firma, type TipoDoc, type Yo } fro
 
 const GUILD = "1559527103420965016";
 type ExpInterno = Expediente & {
-  discord_id: string; canal_id: string | null; puedo_actuar: boolean;
+  discord_id: string; canal_id: string | null; canal_estado?: "abierto" | "cerrado" | "borrado" | "pendiente" | "sin_canal"; puedo_actuar: boolean;
   ciudadano: { id: string; usuario: string | null; nombre?: string; dpi?: string; region?: string | null };
   asignado: { id: string; nombre: string | null; desde: string } | null;
   derivacion: { por: string; nombre: string | null; motivo: string; at: string } | null;
@@ -78,9 +78,21 @@ function DetalleTram({ id, yo, procs, firmas, onVolver, onCambio, irFirmas }: {
   const cargar = useCallback(() => api<{ expediente: ExpInterno }>(`${BASE}/expedientes/${id}`).then(r => { setExp(r.expediente); setError(""); }).catch(e => setError(e.message)), [id]);
   useEffect(() => { void cargar(); }, [cargar]);
   const actualizar = (e: ExpInterno) => { setExp(prev => ({ ...e, puedo_actuar: e.puedo_actuar ?? prev?.puedo_actuar ?? true })); onCambio(); void cargar(); };
+  const [canalMsg, setCanalMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [comprobando, setComprobando] = useState(false);
   async function accion(ruta: string, body: object = {}) {
-    const r = await post<{ expediente: ExpInterno }>(`${BASE}/expedientes/${id}/${ruta}`, body);
+    const r = await post<{ expediente: ExpInterno; canal?: { estado: string; error?: string } }>(`${BASE}/expedientes/${id}/${ruta}`, body);
     setDialogo(null); actualizar(r.expediente);
+    setCanalMsg(r.canal?.error ? { ok: false, t: `Discord no ha aplicado el cambio en el canal: ${r.canal.error}. Se reintentará; también puedes comprobarlo ahora.` } : null);
+  }
+  async function comprobarCanal() {
+    setComprobando(true); setCanalMsg(null);
+    try {
+      const r = await post<{ expediente: ExpInterno; canal: { estado: string; error?: string } }>(`${BASE}/expedientes/${id}/canal`);
+      setExp(prev => ({ ...r.expediente, puedo_actuar: r.expediente.puedo_actuar ?? prev?.puedo_actuar ?? true }));
+      setCanalMsg(r.canal.error ? { ok: false, t: `Sigue sin aplicarse: ${r.canal.error}` } : { ok: true, t: ({ abierto: "Comprobado: el canal está abierto.", cerrado: "Comprobado: el canal está cerrado (solo lectura).", borrado: "Comprobado: el canal está borrado.", sin_canal: "Este expediente no tiene canal." } as Record<string, string>)[r.canal.estado] || "Comprobado." });
+    } catch (e) { setCanalMsg({ ok: false, t: e instanceof Error ? e.message : "Error" }); }
+    finally { setComprobando(false); }
   }
   if (error) return <div className="rg-card"><button type="button" className="rg-volver" onClick={onVolver}><ChevronLeft size={15} /> Bandeja</button><p className="rg-msg mal">{error}</p></div>;
   if (!exp) return <div className="rg-card rg-vacio">Cargando expediente…</div>;
@@ -111,7 +123,12 @@ function DetalleTram({ id, yo, procs, firmas, onVolver, onCambio, irFirmas }: {
       <div className="rg-acciones">
         {exp.canal_id && <a className="rg-btn rg-btn-ghost rg-btn-sm" href={`https://discord.com/channels/${GUILD}/${exp.canal_id}`} target="_blank" rel="noreferrer"><Hash size={14} /> Canal en Discord</a>}
         {exp.justificante_csv && <a className="rg-btn rg-btn-ghost rg-btn-sm" href={`${BASE}/expedientes/${exp.id}/justificante`} target="_blank" rel="noreferrer"><FileText size={14} /> Justificante</a>}
+        {(exp.canal_id || exp.canal_estado === "pendiente") && <button type="button" className="rg-btn rg-btn-ghost rg-btn-sm" disabled={comprobando} onClick={() => void comprobarCanal()}><RefreshCw size={14} /> {comprobando ? "Comprobando…" : "Comprobar canal"}</button>}
       </div>
+      {exp.canal_estado === "cerrado" && <p className="rg-muted" style={{ margin: "8px 0 0", display: "flex", gap: 6, alignItems: "center" }}><Lock size={13} style={{ flex: "none" }} /> Canal cerrado: se puede leer, pero nadie puede escribir.</p>}
+      {exp.canal_estado === "borrado" && <p className="rg-muted" style={{ margin: "8px 0 0", display: "flex", gap: 6, alignItems: "center" }}><Lock size={13} style={{ flex: "none" }} /> Canal borrado al archivar el expediente.</p>}
+      {exp.canal_estado === "pendiente" && <p className="rg-aviso"><Hash size={16} style={{ flex: "none" }} /><span>El canal de Discord está pendiente de {exp.estado === "archivado" ? "borrar" : ABIERTOS.includes(exp.estado) ? "reabrir" : "cerrar"}: Discord no lo ha aplicado todavía. Se reintenta solo; pulsa «Comprobar canal» para hacerlo ahora.</span></p>}
+      {canalMsg && <p className={`rg-msg ${canalMsg.ok ? "ok" : "mal"}`}>{canalMsg.t}</p>}
     </div>
 
     {puedo && <div className="rg-card">
