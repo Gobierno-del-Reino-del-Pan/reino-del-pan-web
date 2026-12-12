@@ -141,6 +141,37 @@ def authorized_acta(number: str, user_id: str) -> dict:
     return acta
 
 
+AUD_TRAMITACION = "registro-civil-tramitacion"
+
+
+def acta_para_tramitacion(number: str, user_id: str, token: str) -> dict:
+    """Acta pedida desde la Sede de Tramitación con un permiso firmado por el
+    servidor (un minuto, para este tramitador y esta acta)."""
+    secret = os.environ.get("JWT_SECRET")
+    if not secret:
+        raise ApiError(503, "Servicio no configurado.")
+    try:
+        permiso = jwt.decode(token, secret, algorithms=["HS256"], audience=AUD_TRAMITACION,
+                             options={"require": ["exp", "aud", "sub"]})
+    except jwt.PyJWTError:
+        raise ApiError(403, "El enlace ha caducado. Vuelve a pulsar «Certificado» en la Sede.")
+    if str(permiso.get("sub")) != user_id or permiso.get("numero") != number:
+        raise ApiError(403, "Este enlace no es para tu cuenta.")
+    conditions = {"numero": f"eq.{number}"}
+    guild = os.environ.get("GUILD_ID")
+    if guild:
+        conditions["guild_id"] = f"eq.{guild}"
+    rows = query_rows("registro_civil_actas", conditions, select="numero,tipo,datos")
+    if not rows:
+        raise ApiError(404, "No existe esa acta.")
+    acta = rows[0]
+    if acta.get("numero") != number or acta.get("tipo") not in VALID_TYPES:
+        raise ApiError(400, "Certificado no válido.")
+    if not isinstance(acta.get("datos"), dict):
+        raise ApiError(502, "El asiento no contiene los datos necesarios.")
+    return acta
+
+
 class handler(BaseHTTPRequestHandler):
     def _json_error(self, code: int, message: str) -> None:
         body = json.dumps({"error": message}, ensure_ascii=False).encode("utf-8")
@@ -154,11 +185,13 @@ class handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         try:
-            number = parse_qs(urlparse(self.path).query).get("numero", [""])[0]
+            params = parse_qs(urlparse(self.path).query)
+            number = params.get("numero", [""])[0]
+            token = params.get("t", [""])[0]
             if not NUMBER_RE.fullmatch(number):
                 raise ApiError(400, "Número de acta no válido.")
             viewer = session_user_id(self.headers.get("Cookie", ""))
-            acta = authorized_acta(number, viewer)
+            acta = acta_para_tramitacion(number, viewer, token) if token else authorized_acta(number, viewer)
             pdf = registro_civil.crear_pdf(acta["tipo"], acta["datos"], muestra=False)
             if not isinstance(pdf, bytes) or not pdf.startswith(b"%PDF-"):
                 raise ApiError(502, "El generador no devolvió un PDF válido.")

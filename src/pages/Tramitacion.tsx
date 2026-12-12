@@ -3,7 +3,7 @@
 // administración y documentos firmados (notificación, requerimiento, resolución).
 import { useCallback, useEffect, useState } from "react";
 import {
-  Archive, ArrowRightLeft, FilePlus2, ListChecks, Lock, ChevronLeft, FileText, Gavel, Hash, Inbox, KeyRound, Landmark, LogIn, Mail,
+  Archive, ArrowRightLeft, FilePlus2, ScrollText, ListChecks, Lock, ChevronLeft, FileText, Gavel, Hash, Inbox, KeyRound, Landmark, LogIn, Mail,
   MessageSquare, RefreshCw, RotateCcw, Search, Send, StickyNote, Trash2, Undo2, UserCheck, UserMinus,
 } from "lucide-react";
 import Header from "../components/Header";
@@ -12,6 +12,7 @@ import {
   Adjuntos, api, EstadoChip, estilosRegistro, fecha, fechaHora, Historia, plazoRestante, post,
   type Expediente, type Procedimiento, type Resumen,
 } from "./registro/comun";
+import { RegistroCivil, estilosCivil } from "./registro/civil";
 import { NuevoRegistro, Procedimientos, estilosGestion } from "./registro/gestion";
 import { BASE, EditorFirmado, useFirmas, type Firma, type TipoDoc, type Yo } from "./registro/firmas";
 
@@ -70,8 +71,8 @@ function Redactor({ exp, yo, onHecho }: { exp: ExpInterno; yo: Yo; onHecho: (e: 
   </form>;
 }
 
-function DetalleTram({ id, yo, procs, firmas, onVolver, onCambio, irFirmas }: {
-  id: number; yo: Yo; procs: Procedimiento[]; firmas: Firma[]; onVolver: () => void; onCambio: () => void; irFirmas: () => void;
+function DetalleTram({ id, yo, procs, firmas, onVolver, onCambio, irFirmas, verCivil }: {
+  id: number; yo: Yo; procs: Procedimiento[]; firmas: Firma[]; onVolver: () => void; onCambio: () => void; irFirmas: () => void; verCivil: (id: string) => void;
 }) {
   const [exp, setExp] = useState<ExpInterno | null>(null);
   const [error, setError] = useState("");
@@ -117,7 +118,7 @@ function DetalleTram({ id, yo, procs, firmas, onVolver, onCambio, irFirmas }: {
       </div>
       {exp.derivacion && <div className="rg-aviso adm"><ArrowRightLeft size={18} style={{ flex: "none" }} /><span><b>Derivado por {exp.derivacion.nombre || exp.derivacion.por}</b> el {fechaHora(exp.derivacion.at)}: {exp.derivacion.motivo}{!puedo && <><br />Solo un administrador puede actuar ahora.</>}</span></div>}
       <dl className="rg-dl">
-        <dt>Interesado</dt><dd>{exp.ciudadano.nombre || "—"}{exp.ciudadano.dpi ? ` · DPI ${exp.ciudadano.dpi}` : ""}<br /><small className="rg-muted">@{exp.ciudadano.usuario || "?"} · {exp.ciudadano.id}{exp.ciudadano.region ? ` · ${exp.ciudadano.region}` : ""}</small></dd>
+        <dt>Interesado</dt><dd>{exp.ciudadano.nombre || "—"}{exp.ciudadano.dpi ? ` · DPI ${exp.ciudadano.dpi}` : ""}<br /><small className="rg-muted">@{exp.ciudadano.usuario || "?"} · {exp.ciudadano.id}{exp.ciudadano.region ? ` · ${exp.ciudadano.region}` : ""}</small><br /><button type="button" className="rg-volver" style={{ display: "inline-flex", margin: "4px 0 0" }} onClick={() => verCivil(exp.ciudadano.id)}><ScrollText size={13} /> Ver su Registro Civil</button></dd>
         <dt>Presentado</dt><dd>{fechaHora(exp.created_at)}{exp.registrado_por && <><br /><small className="rg-muted">Registrado de oficio por {exp.registrado_por.nombre || exp.registrado_por.id}</small></>}</dd>
         <dt>Asunto</dt><dd>{exp.asunto}</dd>
         {Object.entries(exp.datos).map(([k, v]) => <div key={k} style={{ display: "contents" }}><dt>{proc?.campos.find(c => c.clave === k)?.etiqueta || k}</dt><dd>{/^https?:\/\//.test(v) ? <a href={v} target="_blank" rel="noreferrer noopener">{v}</a> : v}</dd></div>)}
@@ -197,7 +198,8 @@ export default function Tramitacion() {
   const [cont, setCont] = useState<Contadores | null>(null);
   const [sel, setSel] = useState<number | null>(() => { const n = Number(new URLSearchParams(window.location.search).get("exp")); return Number.isSafeInteger(n) && n > 0 ? n : null; });
   const { firmas, maximo } = useFirmas();
-  const [seccion, setSeccion] = useState<"bandeja" | "nuevo" | "procedimientos">("bandeja");
+  const [seccion, setSeccion] = useState<"bandeja" | "nuevo" | "procedimientos" | "civil">("bandeja");
+  const [civilDe, setCivilDe] = useState<string | null>(null);
   const cargarProcs = useCallback(() => api<{ procedimientos: Procedimiento[] }>(`${BASE}/procedimientos`).then(r => setProcs(r.procedimientos)).catch(() => {}), []);
 
   useEffect(() => {
@@ -212,7 +214,7 @@ export default function Tramitacion() {
   useEffect(() => { window.history.replaceState(null, "", sel ? `/tramitacion?exp=${sel}` : "/tramitacion"); }, [sel]);
 
   return <div className="rg-page">
-    <style>{estilosRegistro + estilosTram + estilosGestion}</style>
+    <style>{estilosRegistro + estilosTram + estilosGestion + estilosCivil}</style>
     <Header />
     <main className="rg-main" style={{ maxWidth: 1320 }}>
       <div className="rg-hero">
@@ -234,10 +236,12 @@ export default function Tramitacion() {
         <div className="rg-tabs" role="tablist">
           <button className="rg-tab" role="tab" aria-pressed={seccion === "bandeja"} onClick={() => setSeccion("bandeja")}><Inbox size={14} /> Bandeja {cont && <span className="rg-badge">{cont.abiertos}</span>}</button>
           <button className="rg-tab" role="tab" aria-pressed={seccion === "nuevo"} onClick={() => setSeccion("nuevo")}><FilePlus2 size={14} /> Nuevo registro</button>
+          <button className="rg-tab" role="tab" aria-pressed={seccion === "civil"} onClick={() => { setCivilDe(null); setSeccion("civil"); }}><ScrollText size={14} /> Registro Civil</button>
           {yo.gestion && <button className="rg-tab" role="tab" aria-pressed={seccion === "procedimientos"} onClick={() => setSeccion("procedimientos")}><ListChecks size={14} /> Tipos de expediente</button>}
           <a className="rg-tab" href="/portafirmas" style={{ textDecoration: "none" }}><KeyRound size={14} /> Portafirmas <span className="rg-badge">{firmas.length}/{maximo}</span></a>
         </div>
         {seccion === "nuevo" ? <NuevoRegistro yo={yo} procs={procs} onHecho={id => { setSeccion("bandeja"); setSel(id); void cargar(); }} />
+          : seccion === "civil" ? <RegistroCivil key={civilDe || ""} inicial={civilDe} />
           : seccion === "procedimientos" && yo.gestion ? <Procedimientos onCambio={() => void cargarProcs()} />
           : <div className={`tr-layout${sel ? " con-detalle" : ""}`}>
             <aside className="rg-card tr-bandeja">
@@ -271,7 +275,7 @@ export default function Tramitacion() {
               </ul>}
             </aside>
             <section className="tr-panel">
-              {sel ? <DetalleTram key={sel} id={sel} yo={yo} procs={procs} firmas={firmas} onVolver={() => setSel(null)} onCambio={() => void cargar()} irFirmas={() => { window.location.href = "/portafirmas"; }} />
+              {sel ? <DetalleTram key={sel} id={sel} yo={yo} procs={procs} firmas={firmas} onVolver={() => setSel(null)} onCambio={() => void cargar()} irFirmas={() => { window.location.href = "/portafirmas"; }} verCivil={c => { setCivilDe(c); setSeccion("civil"); window.scrollTo({ top: 0 }); }} />
                 : <div className="rg-card rg-vacio tr-solo-escritorio">Elige un expediente de la bandeja.</div>}
             </section>
           </div>}
