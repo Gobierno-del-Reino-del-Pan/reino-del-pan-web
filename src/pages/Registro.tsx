@@ -109,7 +109,7 @@ function Formulario({ proc, limites, onVolver, onHecho }: { proc: Procedimiento;
         <textarea value={expone} maxLength={4000} required minLength={10} onChange={e => setExpone(e.target.value)} /></label>
       <label>Solicita{proc.codigo !== "INSGE" && <small> (opcional)</small>}<small>Qué pides exactamente a la Administración.</small>
         <textarea value={solicita} maxLength={2000} required={proc.codigo === "INSGE"} minLength={proc.codigo === "INSGE" ? 5 : undefined} style={{ minHeight: 80 }} onChange={e => setSolicita(e.target.value)} /></label>
-      <div><p style={{ fontSize: 13, fontWeight: 700, color: "#4b3554", margin: "0 0 6px" }}>Documentación adjunta <small style={{ fontWeight: 500, color: "#86728d" }}>(capturas, PDF…)</small></p>
+      <div><p style={{ fontSize: 13, fontWeight: 700, color: "var(--tm-ink, #4b3554)", margin: "0 0 6px" }}>Documentación adjunta <small style={{ fontWeight: 500, color: "var(--tm-muted, #86728d)" }}>(capturas, PDF…)</small></p>
         <Adjuntos base={BASE} limites={limites} value={docs} onChange={setDocs} onOcupado={setSubiendo} /></div>
       <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontWeight: 600 }}>
         <input type="checkbox" checked={declaro} onChange={e => setDeclaro(e.target.checked)} style={{ width: 18, height: 18, marginTop: 2, flex: "none" }} />
@@ -132,7 +132,7 @@ function Aportar({ exp, limites, onHecho }: { exp: Expediente; limites: Limites 
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
   if (!abierto) return <button className="rg-btn rg-btn-ghost" onClick={() => setAbierto(true)}><FilePlus2 size={15} /> Aportar documentación</button>;
-  return <form className="rg-form rg-card rg-aportar" style={{ background: "#fbf8fd", marginTop: 4 }} onSubmit={async e => {
+  return <form className="rg-form rg-card rg-aportar" style={{ background: "var(--rg-acc-bg, #fbf8fd)", marginTop: 4 }} onSubmit={async e => {
     e.preventDefault(); setEnviando(true); setError("");
     try { const r = await post<{ expediente: Expediente }>(`${BASE}/expedientes/${exp.id}/aportar`, { texto, documentos: docs }); setTexto(""); setDocs([]); setAbierto(false); onHecho(r.expediente); }
     catch (err) { setError(err instanceof Error ? err.message : "No se pudo enviar."); }
@@ -259,7 +259,7 @@ export default function Registro() {
                   <EstadoChip estado={e.estado} texto={e.estado_texto} />
                   <span className="rg-item-asunto">{e.asunto}</span>
                   <span className="rg-item-meta"><span>{e.procedimiento_nombre || "Trámite anterior"}</span><span>Última actividad {fecha(e.ultima_actividad_at)}</span>
-                    {e.estado === "requerido" && <b style={{ color: "#8a5a00" }}>{plazoRestante(e.plazo_hasta)}</b>}</span>
+                    {e.estado === "requerido" && <b style={{ color: "var(--rg-warn, #8a5a00)" }}>{plazoRestante(e.plazo_hasta)}</b>}</span>
                 </button></li>)}
               </ul>}
           </div>

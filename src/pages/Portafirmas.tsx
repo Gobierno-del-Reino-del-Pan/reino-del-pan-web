@@ -79,8 +79,8 @@ function Administracion({ yo }: { yo: Yo }) {
                 {f.revocada_at ? <span className="rg-chip rg-e-cancelado">Revocada</span> : f.bloqueada_hasta ? <span className="rg-chip rg-e-rechazado">Bloqueada</span> : <span className="rg-chip rg-e-resuelto">Activa</span>}
               </div>
               <small>Titular: @{f.titular.usuario || "?"} · {f.titular.id}{f.titular.id === yo.id ? " (tú)" : ""}
-                {f.titular.rol !== undefined && <> · {f.titular.rol ? ROL[f.titular.rol] : <b style={{ color: "#8a2a47" }}>sin rol de tramitador</b>}</>}
-                {deMas && <b style={{ color: "#8a5a00" }}> · funcionario con más de una firma</b>}</small>
+                {f.titular.rol !== undefined && <> · {f.titular.rol ? ROL[f.titular.rol] : <b style={{ color: "var(--rg-bad, #8a2a47)" }}>sin rol de tramitador</b>}</>}
+                {deMas && <b style={{ color: "var(--rg-warn, #8a5a00)" }}> · funcionario con más de una firma</b>}</small>
               <small>Creada el {fecha(f.creada_at)} · {f.usos === 1 ? "1 documento firmado" : `${f.usos} documentos firmados`}{f.ultimo_uso ? ` · último el ${fechaHora(f.ultimo_uso)}` : ""}</small>
               {f.revocada_at && <small>Revocada el {fechaHora(f.revocada_at)}{f.revocada_por ? ` por @${f.revocada_por.usuario || f.revocada_por.id}` : ""}{f.revocada_motivo ? ` · «${f.revocada_motivo}»` : ""}</small>}
               <code>{f.huella.match(/.{1,16}/g)?.join(" ")}</code>

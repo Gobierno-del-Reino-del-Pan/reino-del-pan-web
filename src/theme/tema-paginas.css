@@ -194,3 +194,90 @@ html[data-tema] .electa-page .bg-gradient-to-br.from-\[\#630B57\] {
 html[data-tema] .electa-page .bg-gradient-to-b.from-\[\#fbf6fa\] {
   background-image: linear-gradient(to bottom, color-mix(in srgb, var(--tm-accent) 10%, var(--tm-surface-solid)), var(--tm-surface-solid));
 }
+
+/* ======= REGISTRO GENERAL, SEDE DE TRAMITACIÓN, PORTAFIRMAS Y VERIFICAR ======= */
+/* Colores de estado mezclados con la superficie y la tinta del tema: valen para temas claros y oscuros. */
+html[data-tema] :is(.rg-page, .vf-pagina) {
+  --rg-ok: color-mix(in srgb, #2e9d5f 58%, var(--tm-ink));
+  --rg-ok-bg: color-mix(in srgb, #2e9d5f 17%, var(--tm-surface-solid));
+  --rg-bad: color-mix(in srgb, #d0405f 60%, var(--tm-ink));
+  --rg-bad-bg: color-mix(in srgb, #d0405f 16%, var(--tm-surface-solid));
+  --rg-warn: color-mix(in srgb, #d9950a 62%, var(--tm-ink));
+  --rg-warn-bg: color-mix(in srgb, #d9950a 16%, var(--tm-surface-solid));
+  --rg-info: color-mix(in srgb, #4d73d1 58%, var(--tm-ink));
+  --rg-info-bg: color-mix(in srgb, #4d73d1 16%, var(--tm-surface-solid));
+  --rg-acc-bg: color-mix(in srgb, var(--tm-accent) 13%, var(--tm-surface-solid));
+  --rg-input: color-mix(in srgb, var(--tm-surface-solid) 92%, var(--tm-bg));
+  background: radial-gradient(ellipse 800px 520px at 92% -5%, color-mix(in srgb, var(--tm-accent) 16%, transparent), transparent 70%), linear-gradient(135deg, var(--tm-bg), var(--tm-bg-2));
+  color: var(--tm-ink);
+}
+html[data-tema] :is(.rg-eyebrow, .vf-eyebrow, .rg-proc-cod) { color: var(--tm-accent-text); }
+html[data-tema] :is(.rg-page .rg-hero h1, .rg-card h2, .vf-caja h1, .rg-modal h2) { color: var(--tm-ink); }
+html[data-tema] :is(.rg-card h3, .rg-form label) { color: var(--tm-ink); }
+html[data-tema] :is(.rg-sub, .vf-sub, .rg-muted, .rg-vacio, .rg-item-meta, .rg-form label small, .rg-dl dt, .vf-datos dt, .rg-hist-meta, .rg-hist-noti small, .rg-hist-cab time, .rg-doc small, .rg-adj-item small, .vf-nota, .rg-proc-txt small) { color: var(--tm-muted); }
+html[data-tema] :is(.rg-card, .vf-caja) { background: var(--tm-surface); border-color: var(--tm-edge); box-shadow: 0 14px 40px var(--tm-shadow); }
+html[data-tema] .rg-aportar.rg-card { background: var(--rg-acc-bg) !important; }
+
+/* Pestañas, botones y distintivos */
+html[data-tema] .rg-tab { background: color-mix(in srgb, var(--tm-surface-solid) 75%, transparent); border-color: var(--tm-line); color: var(--tm-muted); }
+html[data-tema] .rg-tab[aria-pressed=true] { background: var(--tm-accent); border-color: var(--tm-accent); color: var(--tm-on-accent); }
+html[data-tema] .rg-badge { background: color-mix(in srgb, var(--tm-accent) 18%, transparent); }
+html[data-tema] .rg-tab[aria-pressed=true] .rg-badge { background: color-mix(in srgb, var(--tm-on-accent) 22%, transparent); }
+html[data-tema] .rg-btn, html[data-tema] .vf-form button { background: var(--tm-accent); color: var(--tm-on-accent); }
+html[data-tema] .rg-btn-ghost { background: color-mix(in srgb, var(--tm-accent) 13%, transparent); color: var(--tm-accent-text); }
+html[data-tema] .rg-btn-danger { background: #b8405c; color: #fff; }
+html[data-tema] .rg-btn-ok { background: #2e7d4f; color: #fff; }
+html[data-tema] .rg-btn-warn { background: #a86d14; color: #fff; }
+html[data-tema] :is(.rg-volver, .rg-item-num) { color: var(--tm-accent-text); }
+
+/* Formularios y buscadores */
+html[data-tema] :is(.rg-form input, .rg-form textarea, .rg-form select, .tr-sel, .vf-form input, .tr-buscar) { background: var(--rg-input); border-color: var(--tm-line); color: var(--tm-ink); }
+html[data-tema] .tr-buscar { color: var(--tm-muted); }
+html[data-tema] .tr-buscar input { color: var(--tm-ink); }
+html[data-tema] :is(.rg-form, .vf-form, .tr-buscar) :is(input, textarea)::placeholder { color: color-mix(in srgb, var(--tm-muted) 80%, transparent); }
+html[data-tema] :is(.rg-form select, .tr-sel) option { background: var(--tm-surface-solid); color: var(--tm-ink); }
+
+/* Mensajes, avisos y estados */
+html[data-tema] :is(.rg-msg.ok, .vf-res.ok) { background: var(--rg-ok-bg); color: var(--rg-ok); }
+html[data-tema] :is(.rg-msg.mal, .vf-res.mal, .rg-adj-item.is-error) { background: var(--rg-bad-bg); color: var(--rg-bad); }
+html[data-tema] .rg-adj-item.is-error small { color: var(--rg-bad); }
+html[data-tema] .rg-msg.info { background: var(--rg-acc-bg); color: var(--tm-accent-text); }
+html[data-tema] .rg-aviso { background: var(--rg-warn-bg); color: var(--rg-warn); }
+html[data-tema] .rg-aviso.adm { background: var(--rg-acc-bg); color: var(--tm-accent-text); }
+html[data-tema] .rg-chip { background: var(--rg-acc-bg); color: var(--tm-accent-text); }
+html[data-tema] .rg-e-recibido { background: var(--rg-info-bg); color: var(--rg-info); }
+html[data-tema] .rg-e-en_revision { background: var(--rg-acc-bg); color: var(--tm-accent-text); }
+html[data-tema] .rg-e-requerido { background: var(--rg-warn-bg); color: var(--rg-warn); }
+html[data-tema] .rg-e-resuelto { background: var(--rg-ok-bg); color: var(--rg-ok); }
+html[data-tema] .rg-e-rechazado { background: var(--rg-bad-bg); color: var(--rg-bad); }
+html[data-tema] :is(.rg-e-cancelado, .rg-e-archivado) { background: color-mix(in srgb, var(--tm-muted) 16%, var(--tm-surface-solid)); color: var(--tm-muted); }
+html[data-tema] :is(.rg-chip-int, .rg-chip-adm) { background: var(--tm-accent); color: var(--tm-on-accent); }
+html[data-tema] :is(.vf-pdf.ok) { color: var(--rg-ok); }
+html[data-tema] :is(.vf-pdf.mal) { color: var(--rg-bad); }
+
+/* Listas: expedientes, procedimientos, firmas, documentos */
+html[data-tema] :is(.rg-item, .rg-proc, .tr-firma, .tr-env, .pf-firma, .rg-hist-item) { background: color-mix(in srgb, var(--tm-surface-solid) 82%, transparent); border-color: var(--tm-line); }
+html[data-tema] :is(.rg-item:hover, .rg-item[aria-current=true], .rg-proc:hover) { background: var(--tm-surface-solid); border-color: var(--tm-accent); }
+html[data-tema] .rg-proc.is-general { background: linear-gradient(135deg, var(--rg-acc-bg), var(--tm-surface-solid)); border-color: color-mix(in srgb, var(--tm-accent) 45%, transparent); }
+html[data-tema] .rg-proc-cod { background: color-mix(in srgb, var(--tm-accent) 13%, transparent); }
+html[data-tema] :is(.rg-item-asunto, .rg-proc-txt strong, .pf-firma-cab strong, .rg-hist-cab, .rg-hist-texto, .vf-datos, .vf-tecnico, .vf-subir) { color: var(--tm-ink); }
+html[data-tema] :is(.pf-cargo, .tr-firma span) { color: var(--tm-muted); }
+html[data-tema] :is(.pf-firma small, .tr-firma small, .tr-env small, .pf-firma code, .tr-firma code) { color: var(--tm-muted); }
+html[data-tema] .pf-firma.is-revocada { background: color-mix(in srgb, var(--tm-muted) 10%, var(--tm-surface-solid)); }
+html[data-tema] .pf-firma.is-aviso { background: var(--rg-warn-bg); border-color: color-mix(in srgb, #d9950a 55%, transparent); }
+html[data-tema] :is(.rg-doc, .rg-adj-item) { background: var(--rg-input); border-color: var(--tm-line); color: var(--tm-ink); }
+html[data-tema] :is(.vf-code, .vf-subir) { background: color-mix(in srgb, var(--tm-surface-solid) 70%, transparent); color: var(--tm-ink); }
+
+/* Historial del expediente */
+html[data-tema] .rg-hist { border-color: var(--tm-line); }
+html[data-tema] .rg-hist-item::before { background: color-mix(in srgb, var(--tm-accent) 60%, var(--tm-surface-solid)); border-color: var(--tm-bg); }
+html[data-tema] .rg-hist-item.is-interna { background: var(--rg-warn-bg); }
+
+/* Ventanas y avisos flotantes */
+html[data-tema] .rg-modal { background: var(--tm-surface-solid); color: var(--tm-ink); box-shadow: 0 30px 80px var(--tm-shadow); }
+html[data-tema] .rg-modal-fondo { background: rgba(0, 0, 0, .45); }
+html[data-tema] .rg-toast { background: var(--tm-ink); color: var(--tm-bg); }
+html[data-tema] .rg-toast button { color: var(--tm-bg); }
+html[data-tema] .rg-hist-item.a-ciudadano::before { background: #5876c4; }
+html[data-tema] .rg-hist-item.t-requerimiento::before { background: #d98e04; }
+html[data-tema] .rg-hist-item.t-resolucion::before { background: #2e7d4f; }

@@ -31,6 +31,7 @@ html[data-tema] .ap-icon-button {
   color: var(--tm-accent-text); border-color: var(--tm-line);
   background: color-mix(in srgb, var(--tm-surface-solid) 80%, transparent); box-shadow: none;
 }
+html[data-tema] .ap-registro[data-active="true"] { color: var(--tm-on-accent); background: var(--tm-accent); border-color: transparent; }
 html[data-tema] .ap-icon-button:hover { background: color-mix(in srgb, var(--tm-accent) 14%, var(--tm-surface-solid)); }
 html[data-tema] .ap-glass {
   background: color-mix(in srgb, var(--tm-surface-solid) 95%, transparent);

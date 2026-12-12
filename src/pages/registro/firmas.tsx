@@ -82,7 +82,7 @@ export function EditorFirmado({ yo, exp, tipoInicial, firmas, onCerrar, onHecho 
         <label>Firma<select value={firmaId} required onChange={e => setFirmaId(Number(e.target.value))}>
           {firmas.map(f => <option key={f.id} value={f.id}>{f.nombre} · {f.cargo}</option>)}</select></label>
       </div>
-      <div><p style={{ fontSize: 13, fontWeight: 700, color: "#4b3554", margin: "0 0 6px" }}>Adjuntos <small style={{ fontWeight: 500, color: "#86728d" }}>(su huella SHA-256 queda dentro de lo firmado)</small></p>
+      <div><p style={{ fontSize: 13, fontWeight: 700, color: "var(--tm-ink, #4b3554)", margin: "0 0 6px" }}>Adjuntos <small style={{ fontWeight: 500, color: "var(--tm-muted, #86728d)" }}>(su huella SHA-256 queda dentro de lo firmado)</small></p>
         <Adjuntos base={BASE} limites={yo.limites} value={docs} onChange={setDocs} onOcupado={setSubiendo} /></div>
       <label style={{ display: "flex", gap: 10, alignItems: "center", fontWeight: 600 }}><input type="checkbox" checked={dm} onChange={e => setDm(e.target.checked)} style={{ width: 18, height: 18 }} /> Enviar también por MD de Discord</label>
       <label>PIN de la firma<input type="password" autoComplete="off" value={pin} minLength={6} maxLength={32} required onChange={e => setPin(e.target.value)} /></label>

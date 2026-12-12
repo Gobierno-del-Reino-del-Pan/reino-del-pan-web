@@ -93,7 +93,7 @@ function ResultadoJustificante({ j }: { j: Justificante }) {
     {j.documentos.length > 0 && <label className="vf-subir"><FileSearch size={16} /> ¿Tienes uno de los documentos presentados? Compruébalo aquí
       <input type="file" onChange={e => void comparar(e.currentTarget.files?.[0])} /></label>}
     {archivo && <p className={`vf-pdf ${archivo.doc ? "ok" : "mal"}`}>{archivo.doc ? `✔ «${archivo.nombre}» es exactamente el documento «${archivo.doc}» presentado.` : `✘ «${archivo.nombre}» no coincide con ningún documento de este asiento.`}</p>}
-    <p className="vf-pdf" style={{ color: "#3a2d42", fontWeight: 500 }}>Compara la huella del asiento con la que aparece en tu justificante PDF: si coinciden, el justificante no se ha modificado.</p>
+    <p className="vf-pdf" style={{ color: "var(--tm-ink, #3a2d42)", fontWeight: 500 }}>Compara la huella del asiento con la que aparece en tu justificante PDF: si coinciden, el justificante no se ha modificado.</p>
   </div>;
 }
 
@@ -126,7 +126,7 @@ export default function Verificar() {
 .vf-pagina{min-height:100vh;background:radial-gradient(ellipse 700px 500px at 90% 0%,rgba(178,140,200,.25),transparent 70%),#f7f2fa;color:#33263b}
 .vf-main{max-width:640px;margin:0 auto;padding:110px 18px 70px}
 .vf-caja{background:rgba(255,255,255,.8);border:1px solid rgba(132,103,149,.2);border-radius:28px;padding:clamp(22px,5vw,36px);box-shadow:0 20px 50px rgba(100,64,111,.1)}
-.vf-caja h1{font-size:clamp(26px,6vw,34px);margin:6px 0 8px;font-family:"Playfair Display",Georgia,serif}
+.vf-caja h1{font-size:clamp(26px,6vw,34px);font-size-adjust:none;letter-spacing:normal;line-height:1.12;margin:6px 0 8px;font-family:"Playfair Display",Georgia,serif}
 .vf-eyebrow{font-size:11px;letter-spacing:.16em;font-weight:760;color:#86638b;text-transform:uppercase;display:flex;align-items:center;gap:7px}
 .vf-sub{color:#6d5876;font-size:14px;line-height:1.6}
 .vf-form{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
