@@ -13,6 +13,7 @@
 import { Router } from 'express';
 import { notificar, pushDisponible } from './push.js';
 import { montarFirmaAdmin } from './firmaRoutes.js';
+import { rutaBuscarPersonas } from './buscarPersonas.js';
 
 const DISCORD_API = 'https://discord.com/api/v10';
 const DISCORD_ID = /^\d{15,22}$/;
@@ -135,6 +136,9 @@ export function createAdminRouter({ supabaseAdmin, getViewerId, guildId, botToke
       next();
     } catch (e) { next(e); }
   });
+
+  // Buscar a alguien por nombre, DPI, usuario o ID (formularios de notificaciones y avisos).
+  router.get('/personas', rutaBuscarPersonas(supabaseAdmin));
 
   async function catalogo() {
     const filas = requireResult(await supabaseAdmin.from('admin_comandos_catalogo')
