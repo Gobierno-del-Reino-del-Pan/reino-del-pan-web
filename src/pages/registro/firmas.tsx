@@ -5,7 +5,7 @@ import { Eye, KeyRound, PenLine, ShieldCheck, Stamp, Trash2 } from "lucide-react
 import { Adjuntos, api, fecha, fechaHora, post, type Limites } from "./comun";
 
 export const BASE = "/api/tramitacion";
-export type Yo = { id: string; rol: "admin" | "staff" | "funcionario"; rol_nombre: string; usuario: string | null; limites: Limites; presidencia?: boolean };
+export type Yo = { id: string; rol: "admin" | "staff" | "funcionario"; rol_nombre: string; usuario: string | null; limites: Limites; presidencia?: boolean; gestion?: boolean };
 export type Firma = { id: number; nombre: string; cargo: string; huella: string; creada_at: string; bloqueada_hasta: string | null; pin_temporal?: boolean };
 export type ExpRef = { id: number; numero: string; canal_id: string | null };
 type NotiEnviada = { id: number; csv: string; tipo: string; discord_id: string; expediente: string | null; titulo: string; destinatario: { nombre: string }; emitida_at: string; abierta_at: string | null; dm_estado: string; firmante: { nombre: string; cargo: string } | null };

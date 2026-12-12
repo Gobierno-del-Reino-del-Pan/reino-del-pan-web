@@ -22,7 +22,7 @@ export type Resumen = {
   discord_id?: string; usuario?: string | null; asignado?: { id: string; nombre: string | null } | null;
 };
 export type Campo = { clave: string; etiqueta: string; tipo: "texto" | "select" | "url"; opciones?: string[]; obligatorio?: boolean; ayuda?: string };
-export type Procedimiento = { codigo: string; nombre: string; descripcion: string; categoria: string; emoji: string; campos: Campo[] };
+export type Procedimiento = { codigo: string; nombre: string; descripcion: string; categoria: string; emoji: string; campos: Campo[]; activo?: boolean; orden?: number };
 export type Limites = { archivos: number; bytes: number; tipos: string[] };
 
 export async function api<T>(url: string, options?: RequestInit): Promise<T> {
