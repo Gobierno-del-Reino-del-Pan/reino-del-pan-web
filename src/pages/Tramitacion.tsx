@@ -32,9 +32,12 @@ type TipoDoc = keyof typeof TIPOS_DOC;
 function useFirmas() {
   const [firmas, setFirmas] = useState<Firma[]>([]);
   const [disponible, setDisponible] = useState(true);
-  const cargar = useCallback(() => api<{ firmas: Firma[]; disponible: boolean }>(`${BASE}/firma`).then(r => { setFirmas(r.firmas); setDisponible(r.disponible); }).catch(() => {}), []);
+  const [maximo, setMaximo] = useState(1);
+  const [presidente, setPresidente] = useState(false);
+  const cargar = useCallback(() => api<{ firmas: Firma[]; disponible: boolean; maximo: number; presidente: boolean }>(`${BASE}/firma`)
+    .then(r => { setFirmas(r.firmas); setDisponible(r.disponible); setMaximo(r.maximo); setPresidente(r.presidente); }).catch(() => {}), []);
   useEffect(() => { void cargar(); }, [cargar]);
-  return { firmas, disponible, cargar };
+  return { firmas, disponible, maximo, presidente, cargar };
 }
 
 /** Editor de documento firmado (con o sin expediente). */
@@ -242,7 +245,7 @@ function DetalleTram({ id, yo, procs, firmas, onVolver, onCambio, irFirmas }: {
   </div>;
 }
 
-function Firmas({ firmas, disponible, cargar }: { firmas: Firma[]; disponible: boolean; cargar: () => Promise<void> }) {
+function Firmas({ firmas, disponible, maximo, presidente, cargar }: { firmas: Firma[]; disponible: boolean; maximo: number; presidente: boolean; cargar: () => Promise<void> }) {
   const [nombre, setNombre] = useState("");
   const [cargo, setCargo] = useState("");
   const [pin, setPin] = useState("");
@@ -251,7 +254,9 @@ function Firmas({ firmas, disponible, cargar }: { firmas: Firma[]; disponible: b
   return <div className="rg-grid-2">
     <div className="rg-card">
       <h2><ShieldCheck size={17} style={{ verticalAlign: -3 }} /> Mis firmas electrónicas</h2>
-      <p className="rg-muted">Puedes tener hasta 3 firmas activas, cada una con su cargo (por ejemplo «Funcionaria del Registro» y «Ministra de Interior»). Al firmar eliges cuál usar. Revocar una no invalida lo ya firmado.</p>
+      <p className="rg-muted">{maximo === 1
+        ? "Como funcionario puedes tener una firma electrónica activa."
+        : `Puedes tener hasta ${maximo} firmas activas, cada una con su cargo (por ejemplo «Funcionaria del Registro» y «Ministra de Interior»). Al firmar eliges cuál usar.`} Revocar una firma no invalida lo ya firmado.{!presidente && " El cargo de Presidente está reservado a Panini."}</p>
       {!disponible && <p className="rg-msg mal">La firma electrónica no está disponible: falta FIRMA_SECRETO en el servidor.</p>}
       {firmas.length === 0 ? <p className="rg-vacio">Aún no tienes ninguna firma.</p> : <ul className="rg-lista" style={{ marginTop: 12 }}>
         {firmas.map(f => <li key={f.id} className="tr-firma">
@@ -264,13 +269,13 @@ function Firmas({ firmas, disponible, cargar }: { firmas: Firma[]; disponible: b
       </ul>}
       {msg && <p className={`rg-msg ${msg.ok ? "ok" : "mal"}`}>{msg.t}</p>}
     </div>
-    {firmas.length < 3 && <form className="rg-card rg-form" onSubmit={async e => {
+    {firmas.length < maximo && <form className="rg-card rg-form" onSubmit={async e => {
       e.preventDefault(); setMsg(null);
       if (pin !== pin2) { setMsg({ ok: false, t: "Los PIN no coinciden." }); return; }
       try { await post(`${BASE}/firma`, { nombre, cargo, pin }); setNombre(""); setCargo(""); setPin(""); setPin2(""); setMsg({ ok: true, t: "Firma creada. Guarda bien el PIN: no se puede recuperar." }); void cargar(); }
       catch (err) { setMsg({ ok: false, t: err instanceof Error ? err.message : "Error" }); }
     }}>
-      <h2>Crear firma ({firmas.length + 1} de 3)</h2>
+      <h2>{maximo === 1 ? "Crear mi firma" : `Crear firma (${firmas.length + 1} de ${maximo})`}</h2>
       <label>Nombre que aparecerá<input value={nombre} minLength={3} maxLength={80} required onChange={e => setNombre(e.target.value)} /></label>
       <label>Cargo<input value={cargo} minLength={2} maxLength={80} required onChange={e => setCargo(e.target.value)} placeholder="Funcionario del Registro General" /></label>
       <div className="rg-fila">
@@ -321,7 +326,7 @@ export default function Tramitacion() {
   const [lista, setLista] = useState<Resumen[] | null>(null);
   const [cont, setCont] = useState<Contadores | null>(null);
   const [sel, setSel] = useState<number | null>(() => { const n = Number(new URLSearchParams(window.location.search).get("exp")); return Number.isSafeInteger(n) && n > 0 ? n : null; });
-  const { firmas, disponible, cargar: cargarFirmas } = useFirmas();
+  const { firmas, disponible, maximo, presidente, cargar: cargarFirmas } = useFirmas();
 
   useEffect(() => {
     api<Yo>(`${BASE}/yo`).then(setYo).catch((e: Error & { status?: number }) => setError({ t: e.message, s: e.status }));
@@ -357,9 +362,9 @@ export default function Tramitacion() {
         <div className="rg-tabs" role="tablist">
           <button className="rg-tab" role="tab" aria-pressed={seccion === "bandeja"} onClick={() => setSeccion("bandeja")}><Inbox size={14} /> Bandeja {cont && <span className="rg-badge">{cont.abiertos}</span>}</button>
           <button className="rg-tab" role="tab" aria-pressed={seccion === "enviadas"} onClick={() => setSeccion("enviadas")}><Stamp size={14} /> Documentos firmados</button>
-          <button className="rg-tab" role="tab" aria-pressed={seccion === "firmas"} onClick={() => setSeccion("firmas")}><KeyRound size={14} /> Mis firmas <span className="rg-badge">{firmas.length}/3</span></button>
+          <button className="rg-tab" role="tab" aria-pressed={seccion === "firmas"} onClick={() => setSeccion("firmas")}><KeyRound size={14} /> {maximo === 1 ? "Mi firma" : "Mis firmas"} <span className="rg-badge">{firmas.length}/{maximo}</span></button>
         </div>
-        {seccion === "firmas" ? <Firmas firmas={firmas} disponible={disponible} cargar={cargarFirmas} />
+        {seccion === "firmas" ? <Firmas firmas={firmas} disponible={disponible} maximo={maximo} presidente={presidente} cargar={cargarFirmas} />
           : seccion === "enviadas" ? <Enviadas yo={yo} firmas={firmas} irFirmas={() => setSeccion("firmas")} />
           : <div className={`tr-layout${sel ? " con-detalle" : ""}`}>
             <aside className="rg-card tr-bandeja">

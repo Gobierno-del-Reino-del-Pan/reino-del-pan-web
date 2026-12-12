@@ -265,6 +265,13 @@ export async function pdfNotificacion(datos) {
 // ── Firmas de cada tramitador (hasta 3) ─────────────────────────────────────
 const PUBLICA = 'id,admin_id,nombre,cargo,huella,creada_at,revocada_at';
 export const MAX_FIRMAS = 3;
+// Solo Panini puede firmar como Presidente/Presidenta (cuenta de Discord fija, configurable).
+export const PRESIDENTE_ID = () => String(process.env.PRESIDENTE_DISCORD_ID || '1396303514120228956');
+// «Presidente», «Presidenta», «Presidencia»… pero no «Vicepresidente».
+export const esCargoPresidencial = cargo => /(?<!vice[\s-]?)presiden/i.test(String(cargo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+function comprobarCargo(id, cargo) {
+  if (esCargoPresidencial(cargo) && String(id) !== PRESIDENTE_ID()) throw appError(403, 'El cargo de Presidente solo lo puede usar Panini.');
+}
 const ABIERTOS = ['recibido', 'en_revision', 'requerido'];
 
 function limpiarTexto(v, min, max, nombre) {
@@ -284,28 +291,37 @@ async function elegirFirma(db, id, firmaId) {
   if (!lista.length) return null;
   if (firmaId == null || firmaId === '') {
     if (lista.length > 1) throw appError(400, 'Elige con cuál de tus firmas quieres firmar.');
+    comprobarCargo(id, lista[0].cargo);
     return lista[0];
   }
   const f = lista.find(x => String(x.id) === String(firmaId));
   if (!f) throw appError(400, 'Esa firma no es tuya o está revocada.');
+  comprobarCargo(id, f.cargo);
   return f;
 }
 
-/** /firma: listar, crear (máx. 3) y revocar. idDe(req) = ID de Discord del firmante. */
-export function montarFirma(router, { db, idDe }) {
+/**
+ * /firma: listar, crear y revocar. idDe(req) = ID de Discord del firmante;
+ * maximoDe(req) = cuántas firmas activas puede tener (los funcionarios, 1).
+ */
+export function montarFirma(router, { db, idDe, maximoDe = () => MAX_FIRMAS }) {
   router.get('/firma', async (req, res, next) => {
     try {
       const lista = await misFirmas(db, idDe(req));
-      res.json({ firmas: lista.map(firmaPublica), firma: lista[0] ? firmaPublica(lista[0]) : null, maximo: MAX_FIRMAS, disponible: !!secreto() });
+      res.json({ firmas: lista.map(firmaPublica), firma: lista[0] ? firmaPublica(lista[0]) : null, maximo: maximoDe(req),
+        presidente: String(idDe(req)) === PRESIDENTE_ID(), disponible: !!secreto() });
     } catch (e) { next(e); }
   });
 
   router.post('/firma', async (req, res, next) => {
     try {
       const id = idDe(req);
-      if ((await misFirmas(db, id)).length >= MAX_FIRMAS) throw appError(409, `Ya tienes ${MAX_FIRMAS} firmas activas. Revoca una antes de crear otra.`);
+      const maximo = maximoDe(req);
+      if ((await misFirmas(db, id)).length >= maximo)
+        throw appError(409, maximo === 1 ? 'Solo puedes tener una firma electrónica activa. Revócala antes de crear otra.' : `Ya tienes ${maximo} firmas activas. Revoca una antes de crear otra.`);
       const nombre = limpiarTexto(req.body?.nombre, 3, 80, 'El nombre');
       const cargo = limpiarTexto(req.body?.cargo, 2, 80, 'El cargo');
+      comprobarCargo(id, cargo);
       const pin = validarPin(req.body?.pin);
       const claves = crearClaves(pin);
       const fila = ok(await db.from('firmas_electronicas').insert({ admin_id: id, nombre, cargo, ...claves })

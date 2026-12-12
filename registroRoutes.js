@@ -13,7 +13,7 @@
 import { Router, json } from 'express';
 import { createHash, randomBytes } from 'node:crypto';
 import { notificar } from './push.js';
-import { canonico, fechaLarga, montarFirma, montarNotificacionesEmisor, origenPublico, pdfOficial, TIPOS_NOTIFICACION } from './firmaRoutes.js';
+import { canonico, fechaLarga, MAX_FIRMAS, montarFirma, montarNotificacionesEmisor, origenPublico, pdfOficial, TIPOS_NOTIFICACION } from './firmaRoutes.js';
 import { comprobarDocumentos, prepararSubida, urlDescarga, vincularDocumentos, limpiarSubidasHuerfanas, MAX_ARCHIVOS, MAX_BYTES, TIPOS_ADMITIDOS } from './registroDocs.js';
 import { borrarCanal, COLORES, crearCanalExpediente, permisoCiudadano, publicarEnCanal, rolTramitador } from './registroDiscord.js';
 
@@ -627,9 +627,10 @@ export function createTramitacionRouter({ supabaseAdmin: db, getViewerId }) {
     } catch (e) { next(e); }
   });
 
-  // Firmas (hasta 3 por tramitador) y notificaciones / requerimientos / resoluciones firmadas.
+  // Firmas (1 los funcionarios, hasta 3 staff y administración) y notificaciones / requerimientos / resoluciones firmadas.
   const idDe = req => req.tramitador.id;
-  montarFirma(router, { db, idDe });
+  // Los funcionarios solo pueden tener una firma; staff y administración, hasta 3.
+  montarFirma(router, { db, idDe, maximoDe: req => (req.tramitador.rol === 'funcionario' ? 1 : MAX_FIRMAS) });
   montarNotificacionesEmisor(router, { db, idDe, puede: async (req, t) => comprobarActuar(req, t) });
 
   router.use(errores('tramitacion'));
