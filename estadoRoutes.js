@@ -10,6 +10,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { clavePublicaPush, pushDisponible } from './push.js';
+import { esCsvNotificacion, montarNotificacionesCiudadano, verificarNotificacion } from './firmaRoutes.js';
 
 const DISCORD_ID = /^\d{15,22}$/;
 
@@ -255,9 +256,13 @@ export function montarEstado(router, { supabaseAdmin: db, guildId, appError, req
   router.get('/tramites', async (req, res, next) => {
     try {
       const filas = requireResult(await db.from('carpeta_tramites')
-        .select('numero,tipo,asunto,detalle,datos,estado,respuesta,created_at,updated_at')
-        .eq('discord_id', req.citizenId).order('created_at', { ascending: false }).limit(50));
-      res.json({ tramites: filas || [], tipos: TIPOS_TRAMITE });
+        .select('id,numero,tipo,asunto,detalle,datos,estado,respuesta,created_at,updated_at')
+        .eq('discord_id', req.citizenId).order('created_at', { ascending: false }).limit(50)) || [];
+      const ids = filas.map(f => f.id);
+      const notis = ids.length ? requireResult(await db.from('notificaciones_oficiales').select('csv,titulo,emitida_at,tramite_id')
+        .eq('discord_id', req.citizenId).in('tramite_id', ids)) : [];
+      res.json({ tipos: TIPOS_TRAMITE, tramites: filas.map(({ id, ...f }) => ({ ...f,
+        notificaciones: (notis || []).filter(x => x.tramite_id === id).map(({ tramite_id, ...x }) => x) })) });
     } catch (e) { next(e); }
   });
 
@@ -397,6 +402,9 @@ export function montarEstado(router, { supabaseAdmin: db, guildId, appError, req
     } catch (e) { next(e); }
   });
 
+  // Notificaciones oficiales firmadas (PDF) del ciudadano.
+  montarNotificacionesCiudadano(router, { supabaseAdmin: db, registrarAcceso });
+
   // ── Notificaciones push (PWA) ─────────────────────────────────────────────
   router.get('/push/clave', (req, res) => res.json({ clave: clavePublicaPush() }));
   router.post('/push/suscripcion', async (req, res, next) => {
@@ -434,6 +442,12 @@ export function verificarCertificado(db) {
   return async (req, res) => {
     const codigo = String(req.params.codigo || '').toUpperCase();
     res.setHeader('Cache-Control', 'no-store');
+    if (esCsvNotificacion(codigo)) {
+      try {
+        const n = await verificarNotificacion(db, codigo);
+        return n ? res.json({ notificacion: n }) : res.status(404).json({ error: 'No existe ninguna notificación con ese código.' });
+      } catch { return res.status(500).json({ error: 'No se pudo comprobar ahora mismo.' }); }
+    }
     if (!/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(codigo)) return res.status(400).json({ error: 'Código no válido.' });
     const { data, error } = await db.from('carpeta_certificados').select('tipo,datos,emitido_at,caduca_at').eq('codigo', codigo).maybeSingle();
     if (error) return res.status(500).json({ error: 'No se pudo comprobar ahora mismo.' });

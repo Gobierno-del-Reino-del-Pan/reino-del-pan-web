@@ -13,6 +13,7 @@
 import { Router } from 'express';
 import { notificar, pushDisponible } from './push.js';
 import { TIPOS_TRAMITE } from './estadoRoutes.js';
+import { montarFirmaAdmin } from './firmaRoutes.js';
 
 const DISCORD_API = 'https://discord.com/api/v10';
 const DISCORD_ID = /^\d{15,22}$/;
@@ -375,6 +376,9 @@ export function createAdminRouter({ supabaseAdmin, getViewerId, guildId, botToke
       res.status(201).json({ ok: true, id });
     } catch (e) { next(e); }
   });
+
+  // Firma electrónica del administrador y notificaciones oficiales en PDF.
+  montarFirmaAdmin(router, { supabaseAdmin, guildId });
 
   router.use((err, req, res, _next) => {
     const status = Number(err?.status) || 500;

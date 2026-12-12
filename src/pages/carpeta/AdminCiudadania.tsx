@@ -1,6 +1,7 @@
 // Administración · trámites de los ciudadanos y avisos a la Bandeja (con push).
 import { Fragment, useEffect, useState } from "react";
-import { Bell, CircleCheck, CircleX, Clock, FileText, Megaphone, RefreshCw, Send } from "lucide-react";
+import { EditorNotificacion } from "./AdminFirma";
+import { Bell, FileSignature, CircleCheck, CircleX, Clock, FileText, Megaphone, RefreshCw, Send } from "lucide-react";
 
 type Tramite = {
   id: number; numero: string; discord_id: string; tipo: string; asunto: string; detalle: string; datos: Record<string, string>;
@@ -30,6 +31,7 @@ export function TramitesAdmin() {
   const [abierto, setAbierto] = useState<number | null>(null);
   const [respuesta, setRespuesta] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [redactando, setRedactando] = useState<number | null>(null);
   useEffect(() => {
     let vivo = true; setError("");
     api<{ tramites: Tramite[]; tipos: Record<string, string> }>(`/api/admin/tramites?estado=${filtro}`)
@@ -76,6 +78,9 @@ export function TramitesAdmin() {
               <button type="button" className="cp-btn cp-btn-light gst-peligro" disabled={ocupado} onClick={() => void decidir(t, "rechazado")}><CircleX size={14} /> Rechazar</button>
             </div>
           </> : t.respuesta && <p className="gst-aviso">{t.respuesta}</p>}
+          {redactando === t.id
+            ? <div style={{ marginTop: 12 }}><EditorNotificacion discordId={t.discord_id} tramite={{ id: t.id, numero: t.numero, estado: t.estado }} onCerrar={() => setRedactando(null)} onHecho={() => setVersion(v => v + 1)} /></div>
+            : <button type="button" className="cp-btn cp-btn-light" style={{ marginTop: 10 }} onClick={() => setRedactando(t.id)}><FileSignature size={14} /> Redactar notificación firmada (PDF)</button>}
         </div>}
       </li>)}</ul>}
   </section>;
