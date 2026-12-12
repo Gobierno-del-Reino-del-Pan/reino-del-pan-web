@@ -1,211 +1,384 @@
-import { useEffect, useMemo, useState } from "react";
-import { Ban, Copy, Gauge, History, Search, ShieldAlert, Terminal, UserX, VolumeX } from "lucide-react";
+import { Component, useEffect, useMemo, useRef, useState } from "react";
+import type { ErrorInfo, FormEvent, ReactNode } from "react";
+import { ChevronLeft, Download, History, Play, RefreshCw, Search, ShieldAlert, Terminal, X } from "lucide-react";
 
-export type ComandoAdmin = { bot: string; modulo: string; comando: string; descripcion: string; web?: "xp" | "moderacion" };
-
-type Miembro = {
-  id: string; enServidor: boolean; username: string | null; nombre: string | null; avatar: string | null;
-  silenciadoHasta: string | null; esAdmin: boolean; nivel: number; totalXp: number; mensajes: number; dpi: string | null;
+type Opcion = { nombre: string; valor: string | number };
+type Param = {
+  nombre: string; descripcion: string; tipo: string; obligatorio: boolean;
+  opciones?: Opcion[]; min?: number; max?: number; autocompletar?: boolean; tipos_canal?: string[];
 };
-type Accion = { creado_en: string; admin_id: string; accion: string; objetivo_id: string | null; detalle: Record<string, unknown> };
+type Comando = { comando: string; descripcion: string; parametros: Param[] };
+type Bot = { id: string; nombre: string; actualizado: string; conectado: boolean; comandos: Comando[] };
+type Estado = { bots: Bot[]; esperados: { id: string; nombre: string }[] };
+type Servidor = { roles: { id: string; nombre: string }[]; canales: { id: string; nombre: string; tipo: string }[] };
+type Embed = { titulo?: string | null; descripcion?: string | null; campos?: { nombre: string; valor: string }[]; pie?: string | null; color?: number | null };
+type Entrada = { tipo: string; contenido?: string; embeds?: Embed[]; componentes?: string[] };
+type Ejecucion = {
+  id: number; creado_en: string; terminado_en: string | null; bot: string; comando: string; argumentos: Record<string, unknown>;
+  admin_id: string; estado: string; respuesta: Entrada[] | null; archivos: { indice: number; nombre: string; omitido: string | null }[] | null;
+  requiere_discord: boolean; error: string | null; final?: boolean;
+};
 
 const ID_RE = /^\d{15,22}$/;
-const fmt = (n: number) => n.toLocaleString("es-ES");
+const ESTADO: Record<string, { texto: string; clase: string }> = {
+  pendiente: { texto: "En cola", clase: "esp" }, ejecutando: { texto: "Ejecutando", clase: "esp" },
+  en_curso: { texto: "En marcha", clase: "esp" }, hecho: { texto: "Hecho", clase: "ok" },
+  error: { texto: "Error", clase: "err" }, cancelado: { texto: "Cancelado", clase: "neu" },
+};
+const estadoDe = (s: string) => ESTADO[s] || { texto: s, clase: "neu" };
+const CANAL_DISCORD: Record<string, string> = { text: "texto", voice: "voz", category: "categoria", news: "anuncios", forum: "foro", stage_voice: "escenario", media: "media" };
 
 async function api<T>(url: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
+  const r = await fetch(url, body !== undefined
+    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+    : { cache: "no-store" });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || `Error ${r.status}`);
+  if (!r.ok) throw new Error((d as { error?: string }).error || `Error ${r.status}`);
   return d as T;
 }
-
-const ACCIONES_LEGIBLES: Record<string, string> = {
-  addxp: "Añadió XP", quitxp: "Quitó XP", expulsar: "Expulsó", banear: "Baneó",
-  desbanear: "Desbaneó", silenciar: "Silenció", "quitar-silencio": "Quitó el silencio",
+const fecha = (s: string) => new Date(s).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" });
+const hace = (s: string) => {
+  const min = Math.round((Date.now() - new Date(s).getTime()) / 60000);
+  return min < 1 ? "ahora" : min < 60 ? `hace ${min} min` : min < 1440 ? `hace ${Math.round(min / 60)} h` : `hace ${Math.round(min / 1440)} d`;
 };
 
-export default function AdminPanel({ comandos }: { comandos: ComandoAdmin[] }) {
-  const [objetivo, setObjetivo] = useState("");
-  const [miembro, setMiembro] = useState<Miembro | null>(null);
-  const [buscando, setBuscando] = useState(false);
-  const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
-  const [ocupado, setOcupado] = useState(false);
-  const [cantidad, setCantidad] = useState("100");
-  const [motivo, setMotivo] = useState("");
-  const [minutos, setMinutos] = useState("60");
-  const [historial, setHistorial] = useState<Accion[] | null>(null);
+/* Texto de Discord legible: **negrita**, `código`, menciones y marcas de tiempo. */
+function textoDiscord(t: string) {
+  return t.replace(/<t:(\d+)(?::\w)?>/g, (_, s) => new Date(Number(s) * 1000).toLocaleString("es-ES"))
+    .replace(/<@!?(\d+)>/g, "@$1").replace(/<@&(\d+)>/g, "@rol:$1").replace(/<#(\d+)>/g, "#$1");
+}
+function Rich({ t }: { t: string }) {
+  const partes = textoDiscord(String(t)).split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return <>{partes.map((p, i) => p.length > 4 && p.startsWith("**") && p.endsWith("**") ? <strong key={i}>{p.slice(2, -2)}</strong>
+    : p.length > 2 && p.startsWith("`") && p.endsWith("`") ? <code key={i}>{p.slice(1, -1)}</code> : <span key={i}>{p}</span>)}</>;
+}
+
+function Resultado({ e }: { e: Ejecucion }) {
+  const est = estadoDe(e.estado);
+  const respuesta = Array.isArray(e.respuesta) ? e.respuesta : [];
+  const archivos = Array.isArray(e.archivos) ? e.archivos : [];
+  return <div className="ad-res">
+    <div className="ad-res-head"><span className={`ad-chip ad-${est.clase}`}>{est.texto}</span><code>/{e.comando}</code><small>{fecha(e.creado_en)}</small></div>
+    {!e.final && <p className="ad-sub">{e.estado === "pendiente" ? "Esperando a que el bot lo recoja…"
+      : e.estado === "en_curso" ? "El bot sigue trabajando (envíos por tandas, confirmaciones…). Esto es lo que ha respondido de momento:"
+      : "El bot lo está ejecutando…"}</p>}
+    {e.error && <p className="ad-aviso ad-error" role="alert">{e.error}</p>}
+    {e.requiere_discord && <p className="ad-aviso ad-warn">Este comando espera que se pulse un botón o se rellene un formulario: termínalo en Discord.</p>}
+    {respuesta.map((r, i) => <div key={i} className="ad-msg">
+      {r.tipo === "edicion" && <small className="ad-sub">Respuesta actualizada</small>}
+      {r.contenido && <p className="ad-msg-text"><Rich t={r.contenido} /></p>}
+      {(r.embeds || []).map((em, j) => <div key={j} className="ad-embed" style={em.color ? { borderLeftColor: `#${em.color.toString(16).padStart(6, "0")}` } : undefined}>
+        {em.titulo && <p className="ad-embed-t"><Rich t={em.titulo} /></p>}
+        {em.descripcion && <p className="ad-msg-text"><Rich t={em.descripcion} /></p>}
+        {!!em.campos?.length && <dl>{em.campos.map((c, k) => <div key={k}><dt><Rich t={c.nombre} /></dt><dd><Rich t={c.valor} /></dd></div>)}</dl>}
+        {em.pie && <small className="ad-sub"><Rich t={em.pie} /></small>}
+      </div>)}
+      {!!r.componentes?.length && <p className="ad-sub">Incluye botones ({r.componentes.join(", ")}). Para pulsarlos, abre Discord.</p>}
+    </div>)}
+    {!!archivos.length && <div className="ad-files">{archivos.map(a => a.omitido
+      ? <span key={a.indice} className="ad-sub">{a.nombre}: {a.omitido}</span>
+      : <a key={a.indice} className="cp-btn cp-btn-light" href={`/api/admin/comandos/${e.id}/archivo/${a.indice}`}><Download size={14} />{a.nombre}</a>)}</div>}
+    {e.final && e.estado === "hecho" && !respuesta.length && !archivos.length && <p className="ad-sub">El comando terminó sin respuesta.</p>}
+  </div>;
+}
+
+type Miembro = { nombre: string | null; username: string | null; enServidor: boolean; nivel: number; dpi: string | null };
+
+function CampoParam({ p, valor, onChange, servidor }: { p: Param; valor: string; onChange: (v: string) => void; servidor: Servidor | null }) {
+  const [ficha, setFicha] = useState("");
+  const esPersona = p.tipo === "usuario" || p.tipo === "mencionable";
+  useEffect(() => {
+    if (!esPersona || !ID_RE.test(valor)) { setFicha(""); return; }
+    let vivo = true;
+    const t = setTimeout(() => api<Miembro>(`/api/admin/miembro/${valor}`)
+      .then(m => { if (vivo) setFicha(m.enServidor ? `${m.nombre || m.username} · nivel ${m.nivel}${m.dpi ? ` · DPI ${m.dpi}` : ""}` : "No está en el servidor"); })
+      .catch(() => { if (vivo) setFicha(""); }), 350);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [esPersona, valor]);
+
+  const id = `ad-p-${p.nombre}`;
+  const vacio = p.obligatorio ? "Elige…" : "— (sin indicar)";
+  let control: ReactNode;
+  if (p.opciones?.length) {
+    control = <select id={id} className="cp-input" value={valor} onChange={e => onChange(e.target.value)} required={p.obligatorio}>
+      <option value="">{vacio}</option>
+      {p.opciones.map(o => <option key={String(o.valor)} value={String(o.valor)}>{o.nombre}</option>)}
+    </select>;
+  } else if (p.tipo === "booleano") {
+    control = <select id={id} className="cp-input" value={valor} onChange={e => onChange(e.target.value)} required={p.obligatorio}>
+      <option value="">{vacio}</option><option value="true">Sí</option><option value="false">No</option>
+    </select>;
+  } else if (p.tipo === "rol" && servidor) {
+    control = <select id={id} className="cp-input" value={valor} onChange={e => onChange(e.target.value)} required={p.obligatorio}>
+      <option value="">{vacio}</option>
+      {servidor.roles.map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}
+    </select>;
+  } else if (p.tipo === "canal" && servidor) {
+    const tipos = (p.tipos_canal || []).map(t => CANAL_DISCORD[t]).filter(Boolean);
+    control = <select id={id} className="cp-input" value={valor} onChange={e => onChange(e.target.value)} required={p.obligatorio}>
+      <option value="">{vacio}</option>
+      {servidor.canales.filter(c => !tipos.length || tipos.includes(c.tipo)).map(c => <option key={c.id} value={c.id}>{c.tipo === "categoria" ? "▸ " : "#"}{c.nombre}</option>)}
+    </select>;
+  } else if (p.tipo === "adjunto") {
+    control = <p className="ad-sub">Hay que adjuntar un archivo: este parámetro solo se puede usar desde Discord.</p>;
+  } else {
+    const num = p.tipo === "entero" || p.tipo === "decimal";
+    const idDiscord = ["usuario", "mencionable", "rol", "canal"].includes(p.tipo);
+    control = <input id={id} className="cp-input" value={valor} required={p.obligatorio}
+      inputMode={idDiscord ? "numeric" : undefined} type={num ? "number" : "text"} step={p.tipo === "decimal" ? "any" : p.tipo === "entero" ? 1 : undefined}
+      min={num ? p.min : undefined} max={num ? p.max : undefined} maxLength={!num && p.max ? p.max : undefined}
+      placeholder={idDiscord ? "ID de Discord" : p.autocompletar ? "Escribe el valor exacto (en Discord se autocompleta)" : ""}
+      onChange={e => onChange(idDiscord ? e.target.value.replace(/\D/g, "") : e.target.value)} />;
+  }
+  return <div className="ad-field">
+    <label htmlFor={id} className="ad-label">{p.nombre}{p.obligatorio && <span aria-hidden="true"> *</span>}{p.descripcion && <small>{p.descripcion}</small>}</label>
+    {control}
+    {ficha && <small className="ad-ficha">{ficha}</small>}
+  </div>;
+}
+
+function Formulario({ bot, cmd, servidor, onVolver, onEncolado }: {
+  bot: Bot; cmd: Comando; servidor: Servidor | null; onVolver: () => void; onEncolado: (id: number) => void;
+}) {
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const [canal, setCanal] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState("");
+  const parametros = Array.isArray(cmd.parametros) ? cmd.parametros : [];
+  const soloDiscord = parametros.some(p => p.tipo === "adjunto" && p.obligatorio);
+
+  async function enviar(ev: FormEvent) {
+    ev.preventDefault(); setError("");
+    const argumentos: Record<string, string> = {};
+    for (const p of parametros) if (vals[p.nombre]) argumentos[p.nombre] = vals[p.nombre];
+    const resumen = Object.entries(argumentos).map(([k, v]) => `${k}: ${v}`).join("\n");
+    if (!window.confirm(`Ejecutar /${cmd.comando} con ${bot.nombre}${resumen ? `\n\n${resumen}` : ""}\n\n¿Confirmas?`)) return;
+    setEnviando(true);
+    try {
+      const r = await api<{ id: number }>("/api/admin/comandos", { bot: bot.id, comando: cmd.comando, argumentos, canal_id: canal || null });
+      onEncolado(r.id);
+    } catch (e) { setError((e as Error).message); }
+    finally { setEnviando(false); }
+  }
+
+  return <form className="ad-block" onSubmit={enviar}>
+    <button type="button" className="ad-back" onClick={onVolver}><ChevronLeft size={15} />Todos los comandos</button>
+    <div className="ad-h" role="heading" aria-level={3}><Terminal size={16} /> /{cmd.comando}<small className="ad-sub">· {bot.nombre}</small></div>
+    {cmd.descripcion && <p className="ad-sub">{cmd.descripcion}</p>}
+    {!bot.conectado && <p className="ad-aviso ad-warn">Este bot no ha dado señales recientemente. El comando se quedará en cola hasta que vuelva.</p>}
+    <div className="ad-fields">
+      {parametros.map(p => <CampoParam key={p.nombre} p={p} servidor={servidor} valor={vals[p.nombre] ?? ""} onChange={v => setVals(s => ({ ...s, [p.nombre]: v }))} />)}
+      <div className="ad-field">
+        <label htmlFor="ad-canal" className="ad-label">Canal donde se ejecuta<small>Como si escribieras el comando en ese canal. Por defecto, el canal del sistema.</small></label>
+        {servidor
+          ? <select id="ad-canal" className="cp-input" value={canal} onChange={e => setCanal(e.target.value)}>
+            <option value="">Por defecto</option>
+            {servidor.canales.filter(c => ["texto", "anuncios", "foro"].includes(c.tipo)).map(c => <option key={c.id} value={c.id}>#{c.nombre}</option>)}
+          </select>
+          : <input id="ad-canal" className="cp-input" inputMode="numeric" placeholder="ID del canal (opcional)" value={canal} onChange={e => setCanal(e.target.value.replace(/\D/g, ""))} />}
+      </div>
+    </div>
+    {!parametros.length && <p className="ad-sub" style={{ marginTop: 10 }}>Este comando no tiene opciones.</p>}
+    {error && <p className="ad-aviso ad-error" role="alert">{error}</p>}
+    <button className="cp-btn" type="submit" disabled={enviando || soloDiscord} style={{ marginTop: 14 }}>
+      <Play size={15} />{enviando ? "Enviando…" : `Ejecutar /${cmd.comando}`}
+    </button>
+  </form>;
+}
+
+function Panel() {
+  const [estado, setEstado] = useState<Estado | null>(null);
+  const [errorCarga, setErrorCarga] = useState("");
+  const [servidor, setServidor] = useState<Servidor | null>(null);
   const [filtro, setFiltro] = useState("");
-  const [copiado, setCopiado] = useState("");
+  const [sel, setSel] = useState<{ bot: Bot; cmd: Comando } | null>(null);
+  const [activa, setActiva] = useState<Ejecucion | null>(null);
+  const [historial, setHistorial] = useState<Ejecucion[]>([]);
+  const [abierta, setAbierta] = useState<number | null>(null);
+  const sondeo = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const montado = useRef(true);
 
-  const cargarHistorial = () => api<{ acciones: Accion[] }>("/api/admin/historial").then(d => setHistorial(d.acciones)).catch(() => setHistorial([]));
-  useEffect(() => { void cargarHistorial(); }, []);
-
-  async function buscar(id = objetivo.trim(), limpiar = true) {
-    if (limpiar) setAviso(null);
-    if (!ID_RE.test(id)) { setAviso({ tipo: "error", texto: "Escribe el ID de Discord del usuario (15–22 cifras)." }); return; }
-    setBuscando(true);
-    try { setMiembro(await api<Miembro>(`/api/admin/miembro/${id}`)); }
-    catch (e) { setMiembro(null); setAviso({ tipo: "error", texto: (e as Error).message }); }
-    finally { setBuscando(false); }
-  }
-
-  async function ejecutar(desc: string, fn: () => Promise<string>) {
-    if (!window.confirm(`${desc}\n\n¿Confirmas la acción?`)) return;
-    setOcupado(true); setAviso(null);
-    try { setAviso({ tipo: "ok", texto: await fn() }); void cargarHistorial(); if (miembro) void buscar(miembro.id, false); }
-    catch (e) { setAviso({ tipo: "error", texto: (e as Error).message }); }
-    finally { setOcupado(false); }
-  }
-
-  const nombre = miembro?.nombre || miembro?.username || objetivo;
-  const xp = (accion: "add" | "quit") => {
-    const n = Number(cantidad);
-    if (!Number.isInteger(n) || n < 1) { setAviso({ tipo: "error", texto: "La cantidad de XP debe ser un número entero positivo." }); return; }
-    void ejecutar(`${accion === "add" ? "Añadir" : "Quitar"} ${fmt(n)} XP a ${nombre}.`, async () => {
-      const r = await api<{ nivel: number; nivelAntes: number; totalXp: number; rolesError: string | null }>("/api/admin/xp", { usuario: miembro!.id, cantidad: n, accion });
-      return `${accion === "add" ? "Añadidos" : "Retirados"} ${fmt(n)} XP a ${nombre}. Nivel ${r.nivelAntes} → ${r.nivel} · XP total ${fmt(r.totalXp)}.`
-        + (r.rolesError ? ` Aviso con los roles de nivel: ${r.rolesError}` : "");
-    });
+  const cargarHistorial = () => api<{ comandos: Ejecucion[] }>("/api/admin/comandos")
+    .then(d => { if (montado.current) setHistorial(Array.isArray(d.comandos) ? d.comandos : []); }).catch(() => undefined);
+  const cargar = () => {
+    setErrorCarga("");
+    api<Estado>("/api/admin/estado")
+      .then(d => { if (montado.current) setEstado({ bots: Array.isArray(d.bots) ? d.bots : [], esperados: Array.isArray(d.esperados) ? d.esperados : [] }); })
+      .catch(e => { if (montado.current) setErrorCarga((e as Error).message); });
+    cargarHistorial();
   };
-  const moderar = (accion: string, texto: string, extra: Record<string, unknown> = {}) =>
-    void ejecutar(`${texto} a ${nombre}.${motivo ? `\nMotivo: ${motivo}` : ""}`, async () => {
-      await api("/api/admin/moderacion", { accion, usuario: miembro?.id || objetivo.trim(), motivo, ...extra });
-      return `${texto}: hecho.`;
-    });
+  useEffect(() => {
+    montado.current = true;
+    cargar();
+    api<Servidor>("/api/admin/servidor").then(d => { if (montado.current) setServidor(d); }).catch(() => undefined);
+    return () => { montado.current = false; if (sondeo.current) clearTimeout(sondeo.current); };
+  }, []);
+
+  function seguir(id: number, intento = 0) {
+    if (sondeo.current) clearTimeout(sondeo.current);
+    api<Ejecucion>(`/api/admin/comandos/${id}`).then(e => {
+      if (!montado.current) return;
+      setActiva(e);
+      if (!e.final && intento < 200) sondeo.current = setTimeout(() => seguir(id, intento + 1), intento < 20 ? 2000 : 5000);
+      else cargarHistorial();
+    }).catch(() => { if (montado.current && intento < 200) sondeo.current = setTimeout(() => seguir(id, intento + 1), 5000); });
+  }
+  async function cancelar(id: number) {
+    try { await api(`/api/admin/comandos/${id}/cancelar`, {}); seguir(id); }
+    catch (e) { window.alert((e as Error).message); }
+  }
 
   const grupos = useMemo(() => {
     const q = filtro.trim().toLowerCase();
-    const out = new Map<string, ComandoAdmin[]>();
-    for (const c of comandos) {
-      if (q && !`${c.comando} ${c.descripcion} ${c.modulo}`.toLowerCase().includes(q)) continue;
-      const k = `${c.bot} · ${c.modulo}`;
-      out.set(k, [...(out.get(k) || []), c]);
-    }
-    return Array.from(out.entries());
-  }, [comandos, filtro]);
-
-  const copiar = async (cmd: string) => {
-    try { await navigator.clipboard.writeText(cmd); setCopiado(cmd); setTimeout(() => setCopiado(""), 1500); } catch { /* sin portapapeles */ }
-  };
+    return (estado?.bots || []).map(b => ({
+      bot: b, comandos: (b.comandos || []).filter(c => !q || `${c.comando} ${c.descripcion}`.toLowerCase().includes(q)),
+    })).filter(g => g.comandos.length);
+  }, [estado, filtro]);
+  const nombreBot = (id: string) => estado?.bots.find(b => b.id === id)?.nombre || id;
 
   return <div className="ad-wrap">
-    <style>{ADMIN_CSS}</style>
     <p className="cp-notice ad-notice"><ShieldAlert size={15} aria-hidden="true" />
-      Solo ves esta sección porque tienes el rol de administrador en Discord. Cada acción se comprueba de nuevo en el servidor y queda registrada.</p>
+      <span>Solo ves esta sección porque tienes el rol de administrador en Discord. Los comandos los ejecuta el propio bot, con el mismo código que en Discord, y quedan registrados.</span></p>
 
-    <section className="ad-block">
-      <div className="ad-h" role="heading" aria-level={3}><Search size={16} /> Buscar miembro</div>
-      <form className="ad-row" onSubmit={e => { e.preventDefault(); void buscar(); }}>
-        <input className="cp-input" inputMode="numeric" placeholder="ID de Discord, p. ej. 1034843093826031618" value={objetivo} onChange={e => setObjetivo(e.target.value.replace(/\D/g, ""))} aria-label="ID de Discord del miembro" />
-        <button className="cp-btn" type="submit" disabled={buscando}>{buscando ? "Buscando…" : "Buscar"}</button>
-      </form>
-      {miembro && <div className="ad-member">
-        {miembro.avatar ? <img src={miembro.avatar} alt="" width={52} height={52} /> : <span className="ad-avatar-ph" aria-hidden="true">?</span>}
-        <div>
-          <p className="ad-member-name">{miembro.nombre || "Sin nombre"} {miembro.username && <small>@{miembro.username}</small>}</p>
-          <p className="ad-member-meta">
-            {miembro.enServidor ? "En el servidor" : "No está en el servidor"} · Nivel {miembro.nivel} · {fmt(miembro.totalXp)} XP · {fmt(miembro.mensajes)} mensajes · {miembro.dpi ? `DPI ${miembro.dpi}` : "Sin DPI"}
-            {miembro.esAdmin && " · Administrador"}
-            {miembro.silenciadoHasta && new Date(miembro.silenciadoHasta) > new Date() && ` · Silenciado hasta ${new Date(miembro.silenciadoHasta).toLocaleString("es-ES")}`}
-          </p>
-        </div>
-      </div>}
-      {aviso && <p className={`ad-aviso ad-${aviso.tipo}`} role={aviso.tipo === "error" ? "alert" : "status"}>{aviso.texto}</p>}
-    </section>
+    {errorCarga && <div className="ad-aviso ad-error ad-row" role="alert"><span>No se pudo cargar el panel: {errorCarga}</span>
+      <button type="button" className="ad-copy" onClick={cargar}><RefreshCw size={13} />Reintentar</button></div>}
 
-    <div className="ad-grid">
-      <section className="ad-block">
-        <div className="ad-h" role="heading" aria-level={3}><Gauge size={16} /> Niveles · /addxp y /quitxp</div>
-        <p className="ad-sub">Usa la misma curva de niveles que el bot y ajusta los roles de nivel.</p>
+    {estado && <section className="ad-bots" aria-label="Estado de los bots">
+      {estado.bots.map(b => <div key={b.id} className="ad-bot"><span className={`ad-dot ${b.conectado ? "on" : "off"}`} aria-hidden="true" />
+        <div><strong>{b.nombre}</strong><small>{b.conectado ? "Conectado" : "Sin señal"} · {(b.comandos || []).length} comandos · {hace(b.actualizado)}</small></div></div>)}
+      {estado.esperados.map(b => <div key={b.id} className="ad-bot"><span className="ad-dot off" aria-hidden="true" />
+        <div><strong>{b.nombre}</strong><small>Puente aún no instalado</small></div></div>)}
+    </section>}
+
+    {activa && <section className="ad-block" aria-live="polite">
+      <div className="ad-res-top"><div className="ad-h" role="heading" aria-level={3}><Play size={16} /> Última ejecución · {nombreBot(activa.bot)}</div>
         <div className="ad-row">
-          <input className="cp-input" inputMode="numeric" value={cantidad} onChange={e => setCantidad(e.target.value.replace(/\D/g, ""))} aria-label="Cantidad de XP" />
-          <button className="cp-btn" disabled={!miembro?.enServidor || ocupado} onClick={() => xp("add")}>Añadir XP</button>
-          <button className="cp-btn cp-btn-light" disabled={!miembro?.enServidor || ocupado} onClick={() => xp("quit")}>Quitar XP</button>
-        </div>
-        {!miembro && <p className="ad-sub">Busca primero a un miembro.</p>}
-      </section>
+          {activa.estado === "pendiente" && <button type="button" className="ad-copy" onClick={() => cancelar(activa.id)}><X size={13} />Cancelar</button>}
+          <button type="button" className="ad-copy" onClick={() => { if (sondeo.current) clearTimeout(sondeo.current); setActiva(null); }} aria-label="Cerrar resultado"><X size={13} /></button>
+        </div></div>
+      <Resultado e={activa} />
+    </section>}
 
-      <section className="ad-block">
-        <div className="ad-h" role="heading" aria-level={3}><ShieldAlert size={16} /> Moderación</div>
-        <p className="ad-sub">Equivale a /silenciar, /expulsar, /banear y /unban. El motivo se guarda en el registro de auditoría de Discord.</p>
-        <input className="cp-input" placeholder="Motivo (obligatorio salvo para desbanear o quitar silencio)" value={motivo} maxLength={400} onChange={e => setMotivo(e.target.value)} aria-label="Motivo" />
-        <div className="ad-row" style={{ marginTop: 10 }}>
-          <input className="cp-input ad-min" inputMode="numeric" value={minutos} onChange={e => setMinutos(e.target.value.replace(/\D/g, ""))} aria-label="Minutos de silencio" />
-          <span className="ad-sub">min</span>
-          <button className="cp-btn cp-btn-light" disabled={!miembro?.enServidor || ocupado} onClick={() => moderar("silenciar", `Silenciar ${minutos} min`, { minutos: Number(minutos) })}><VolumeX size={15} />Silenciar</button>
-          <button className="cp-btn cp-btn-light" disabled={!miembro?.enServidor || ocupado} onClick={() => moderar("quitar-silencio", "Quitar el silencio")}>Quitar silencio</button>
-        </div>
-        <div className="ad-row" style={{ marginTop: 10 }}>
-          <button className="cp-btn ad-danger" disabled={!miembro?.enServidor || ocupado} onClick={() => moderar("expulsar", "Expulsar del servidor")}><UserX size={15} />Expulsar</button>
-          <button className="cp-btn ad-danger" disabled={!ID_RE.test(miembro?.id || objetivo.trim()) || ocupado} onClick={() => moderar("banear", "Banear permanentemente")}><Ban size={15} />Banear</button>
-          <button className="cp-btn cp-btn-light" disabled={!ID_RE.test(miembro?.id || objetivo.trim()) || ocupado} onClick={() => moderar("desbanear", "Desbanear")}>Desbanear</button>
-        </div>
-      </section>
-    </div>
+    {sel
+      ? <Formulario bot={sel.bot} cmd={sel.cmd} servidor={servidor} onVolver={() => setSel(null)}
+        onEncolado={id => { setActiva(null); seguir(id); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+      : <section className="ad-block">
+        <div className="ad-h" role="heading" aria-level={3}><Terminal size={16} /> Comandos de administración</div>
+        <p className="ad-sub">Elige un comando para rellenar sus opciones y ejecutarlo.</p>
+        <div className="ad-search"><Search size={15} aria-hidden="true" />
+          <input className="cp-input" placeholder="Buscar comando…" value={filtro} onChange={e => setFiltro(e.target.value)} aria-label="Buscar comando" /></div>
+        {!estado && !errorCarga && <p className="ad-sub">Cargando comandos…</p>}
+        {estado && !estado.bots.length && <p className="ad-aviso ad-warn">Ningún bot ha publicado todavía sus comandos. Instala el puente en los bots (bot/PUENTE_WEB_ADMIN.md) y reinícialos.</p>}
+        {estado && !!estado.bots.length && !grupos.length && <p className="ad-sub" style={{ marginTop: 10 }}>Ningún comando coincide con «{filtro}».</p>}
+        {grupos.map(g => <div key={g.bot.id} className="ad-cmd-group">
+          <p className="ad-cmd-title">{g.bot.nombre}</p>
+          <ul>{g.comandos.map(c => <li key={c.comando}>
+            <button type="button" className="ad-cmd" onClick={() => setSel({ bot: g.bot, cmd: c })}>
+              <code>/{c.comando}</code><span>{c.descripcion}</span>
+              <small>{(c.parametros || []).length ? `${c.parametros.length} ${c.parametros.length > 1 ? "opciones" : "opción"}` : "sin opciones"}</small>
+            </button>
+          </li>)}</ul>
+        </div>)}
+      </section>}
 
     <section className="ad-block">
-      <div className="ad-h" role="heading" aria-level={3}><History size={16} /> Últimas acciones desde la web</div>
-      {historial === null ? <p className="ad-sub">Cargando…</p> : historial.length === 0 ? <p className="ad-sub">Todavía no hay acciones registradas.</p> :
-        <ul className="ad-log">{historial.map((a, i) => <li key={i}>
-          <time>{new Date(a.creado_en).toLocaleString("es-ES")}</time>
-          <span><strong>{ACCIONES_LEGIBLES[a.accion] || a.accion}</strong> · objetivo {a.objetivo_id || "—"} · admin {a.admin_id}
-            {typeof a.detalle?.cantidad === "number" && ` · ${fmt(a.detalle.cantidad as number)} XP`}
-            {typeof a.detalle?.motivo === "string" && a.detalle.motivo && ` · «${a.detalle.motivo}»`}</span>
+      <div className="ad-res-top"><div className="ad-h" role="heading" aria-level={3}><History size={16} /> Historial</div>
+        <button type="button" className="ad-copy" onClick={cargar}><RefreshCw size={13} />Actualizar</button></div>
+      {!historial.length ? <p className="ad-sub">Todavía no se ha ejecutado ningún comando desde la web.</p> :
+        <ul className="ad-log">{historial.map(h => <li key={h.id}>
+          <button type="button" className="ad-log-row" aria-expanded={abierta === h.id} onClick={() => setAbierta(abierta === h.id ? null : h.id)}>
+            <span className={`ad-chip ad-${estadoDe(h.estado).clase}`}>{estadoDe(h.estado).texto}</span>
+            <code>/{h.comando}</code><span className="ad-sub">{nombreBot(h.bot)} · admin {h.admin_id} · {fecha(h.creado_en)}</span>
+          </button>
+          {abierta === h.id && <Resultado e={{ ...h, final: true }} />}
         </li>)}</ul>}
     </section>
-
-    <section className="ad-block">
-      <div className="ad-h" role="heading" aria-level={3}><Terminal size={16} /> Todos los comandos de administración</div>
-      <p className="ad-sub">Los marcados «en la web» se pueden hacer desde aquí. El resto, cópialos y lánzalos en Discord.</p>
-      <input className="cp-input" placeholder="Filtrar comandos…" value={filtro} onChange={e => setFiltro(e.target.value)} aria-label="Filtrar comandos" style={{ margin: "8px 0 12px" }} />
-      {grupos.map(([grupo, lista]) => <div key={grupo} className="ad-cmd-group">
-        <p className="ad-cmd-title">{grupo}</p>
-        <ul>{lista.map(c => <li key={c.bot + c.comando}>
-          <code>{c.comando}</code>
-          <span>{c.descripcion}</span>
-          {c.web ? <em className="ad-tag">en la web</em> :
-            <button type="button" className="ad-copy" onClick={() => copiar(c.comando)} aria-label={`Copiar ${c.comando}`}><Copy size={13} />{copiado === c.comando ? "Copiado" : "Copiar"}</button>}
-        </li>)}</ul>
-      </div>)}
-    </section>
   </div>;
+}
+
+class Protector extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.error("[admin]", error, info.componentStack); }
+  render() {
+    if (this.state.error) return <p className="ad-aviso ad-error" role="alert">El panel de administración ha fallado: {this.state.error.message}. Recarga la página; si se repite, avisa con este mensaje.</p>;
+    return this.props.children;
+  }
+}
+
+export default function AdminPanel() {
+  return <><style>{ADMIN_CSS}</style><Protector><Panel /></Protector></>;
 }
 
 const ADMIN_CSS = `
 .ad-wrap{display:grid;gap:16px}
 .ad-notice{display:flex;gap:8px;align-items:flex-start}
 .ad-notice svg{flex:none;margin-top:2px}
-.ad-block{border-radius:18px;padding:16px;background:rgba(255,255,255,.45);border:1px solid rgba(131,102,147,.16)}
-.ad-h{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;letter-spacing:0;margin:0 0 8px;color:var(--cp-ink)}
+.ad-block{border-radius:18px;padding:16px;background:rgba(255,255,255,.45);border:1px solid rgba(131,102,147,.16);min-width:0}
+.ad-h{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;letter-spacing:0;margin:0 0 6px;color:var(--cp-ink)}
+.ad-h small{font-weight:600}
 .ad-sub{font-size:12px;line-height:1.55;color:#6b5a72;margin:0}
 .ad-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.ad-row .cp-input{flex:1 1 180px;width:auto}
-.ad-row .cp-input.ad-min{flex:0 0 80px}
-.ad-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
-.ad-member{display:flex;gap:12px;align-items:center;margin-top:12px}
-.ad-member img,.ad-avatar-ph{width:52px;height:52px;border-radius:16px;object-fit:cover;flex:none;display:grid;place-items:center;background:rgba(112,81,128,.12)}
-.ad-member-name{font-weight:800;font-size:15px;margin:0}
-.ad-member-name small{font-weight:600;color:#7b6a82;margin-left:6px}
-.ad-member-meta{font-size:12px;color:#6b5a72;margin:3px 0 0}
-.ad-aviso{margin:12px 0 0;font-size:12.5px;border-radius:12px;padding:10px 12px}
-.ad-ok{background:rgba(22,163,74,.1);color:#166534}
-.ad-error{background:rgba(220,38,38,.09);color:#991b1b}
-.cp-btn.ad-danger{background:#b42318;border-color:#b42318}
-.cp-btn:disabled{opacity:.45;cursor:not-allowed}
-.ad-log{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:12px}
-.ad-log li{display:flex;gap:10px;flex-wrap:wrap}
-.ad-log time{color:#7b6a82;min-width:140px}
-.ad-cmd-group{margin-top:10px}
+.ad-aviso{margin:10px 0 0;font-size:12.5px;line-height:1.5;border-radius:12px;padding:10px 12px}
+.ad-error{background:rgba(220,38,38,.1);color:#991b1b}
+.ad-warn{background:rgba(217,119,6,.12);color:#92400e}
+.ad-bots{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.ad-bot{display:flex;gap:10px;align-items:center;border-radius:14px;padding:10px 12px;background:rgba(255,255,255,.4);border:1px solid rgba(131,102,147,.14)}
+.ad-bot strong{display:block;font-size:13px}
+.ad-bot small{display:block;font-size:11px;color:#6b5a72}
+.ad-dot{width:10px;height:10px;border-radius:50%;flex:none}
+.ad-dot.on{background:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.18)}
+.ad-dot.off{background:#9ca3af}
+.ad-search{position:relative;margin:10px 0 4px}
+.ad-search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);opacity:.6;pointer-events:none}
+.ad-search .cp-input{padding-left:40px}
+.ad-cmd-group{margin-top:12px}
 .ad-cmd-title{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#7b5c86;margin:0 0 6px}
-.ad-cmd-group ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-.ad-cmd-group li{display:grid;grid-template-columns:minmax(150px,auto) 1fr auto;gap:10px;align-items:center;font-size:12.5px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.4)}
-.ad-cmd-group code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace!important;font-weight:700;color:#5b2a67}
-.ad-tag{font-style:normal;font-size:10.5px;font-weight:800;color:#166534;background:rgba(22,163,74,.12);padding:3px 8px;border-radius:99px;white-space:nowrap}
+.ad-cmd-group ul,.ad-log{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.ad-cmd{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:minmax(160px,auto) 1fr auto;gap:10px;align-items:center;font-size:12.5px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.45);cursor:pointer;color:inherit}
+.ad-cmd:hover,.ad-cmd:focus-visible{background:rgba(255,255,255,.8);outline:2px solid rgba(136,96,160,.3)}
+.ad-cmd small{font-size:11px;color:#7b6a82;white-space:nowrap}
+.ad-wrap code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace!important;font-weight:700;color:#5b2a67;overflow-wrap:anywhere}
+.ad-back{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#6b5a72;margin-bottom:8px}
+.ad-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.ad-field{display:grid;gap:5px;align-content:start}
+.ad-label{font-size:12.5px;font-weight:800}
+.ad-label small{display:block;font-weight:500;font-size:11.5px;color:#6b5a72;margin-top:2px}
+.ad-ficha{font-size:11.5px;color:#166534}
 .ad-copy{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;border-radius:9px;padding:5px 9px;border:1px solid rgba(131,102,147,.25);background:transparent;color:#665073;cursor:pointer}
-@media(max-width:620px){.ad-cmd-group li{grid-template-columns:1fr auto}.ad-cmd-group li span{grid-column:1/-1;order:3}}
-.cp-page[data-themed=true] .ad-block{background:var(--t-surface,rgba(255,255,255,.06));border-color:var(--t-edge,rgba(255,255,255,.12))}
-.cp-page[data-themed=true] :is(.ad-sub,.ad-member-meta,.ad-log time,.ad-member-name small){color:var(--t-muted)}
-.cp-page[data-themed=true] .ad-cmd-group li{background:color-mix(in srgb,var(--t-ink) 5%,transparent)}
-.cp-page[data-themed=true] :is(.ad-cmd-group code,.ad-cmd-title){color:var(--t-accent-text)}
-.cp-page[data-themed=true] .ad-copy{color:var(--t-ink);border-color:var(--t-edge)}
+.ad-wrap .cp-btn:disabled{opacity:.45;cursor:not-allowed}
+.ad-res-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.ad-res{display:grid;gap:8px;margin-top:8px}
+.ad-res-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ad-res-head small{font-size:11px;color:#7b6a82}
+.ad-chip{font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.ad-ok{background:rgba(22,163,74,.14);color:#166534}
+.ad-err{background:rgba(220,38,38,.12);color:#991b1b}
+.ad-esp{background:rgba(217,119,6,.14);color:#92400e}
+.ad-neu{background:rgba(107,114,128,.14);color:#374151}
+.ad-msg{display:grid;gap:6px}
+.ad-msg-text{font-size:13px;line-height:1.55;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ad-embed{border-left:4px solid #8660a0;border-radius:8px;padding:10px 12px;background:rgba(255,255,255,.5);display:grid;gap:6px}
+.ad-embed-t{font-weight:800;font-size:13.5px;margin:0}
+.ad-embed dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:0}
+.ad-embed dt{font-size:11.5px;font-weight:800}
+.ad-embed dd{margin:2px 0 0;font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ad-files{display:flex;flex-wrap:wrap;gap:8px}
+.ad-log-row{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:7px 8px;border-radius:10px}
+.ad-log-row:hover,.ad-log-row:focus-visible{background:rgba(255,255,255,.5)}
+.ad-log li>.ad-res{padding:0 8px 10px}
+@media(max-width:620px){.ad-cmd{grid-template-columns:1fr auto}.ad-cmd span{grid-column:1/-1;order:3}}
+.cp-page[data-themed=true] :is(.ad-block,.ad-bot){background:var(--t-surface,rgba(255,255,255,.06));border-color:var(--t-edge,rgba(255,255,255,.12))}
+.cp-page[data-themed=true] :is(.ad-sub,.ad-label small,.ad-bot small,.ad-cmd small,.ad-res-head small,.ad-back){color:var(--t-muted)}
+.cp-page[data-themed=true] :is(.ad-cmd,.ad-embed){background:color-mix(in srgb,var(--t-ink) 6%,transparent)}
+.cp-page[data-themed=true] :is(.ad-cmd:hover,.ad-cmd:focus-visible,.ad-log-row:hover,.ad-log-row:focus-visible){background:color-mix(in srgb,var(--t-ink) 11%,transparent)}
+.cp-page[data-themed=true] :is(.ad-wrap code,.ad-cmd-title){color:var(--t-accent-text)}
+.cp-page[data-themed=true] :is(.ad-copy,.ad-h,.ad-label,.ad-bot strong,.ad-msg-text,.ad-embed){color:var(--t-ink)}
+.cp-page[data-themed=true] .ad-copy{border-color:var(--t-edge)}
+.cp-page[data-themed=true] :is(.ad-ok,.ad-ficha){color:color-mix(in srgb,#16a34a 55%,var(--t-ink))}
+.cp-page[data-themed=true] .ad-ok{background:color-mix(in srgb,#16a34a 16%,transparent)}
+.cp-page[data-themed=true] :is(.ad-err,.ad-error){color:color-mix(in srgb,#dc2626 55%,var(--t-ink));background:color-mix(in srgb,#dc2626 14%,transparent)}
+.cp-page[data-themed=true] :is(.ad-esp,.ad-warn){color:color-mix(in srgb,#d97706 55%,var(--t-ink));background:color-mix(in srgb,#d97706 15%,transparent)}
+.cp-page[data-themed=true] :is(.ad-block,.ad-bot,.cp-input){border-color:color-mix(in srgb,var(--t-ink) 14%,transparent)}
+.cp-page[data-themed=true] .ad-neu{color:var(--t-muted)}
 `;
