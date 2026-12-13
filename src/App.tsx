@@ -25,6 +25,7 @@ const JuegoLimpio = lazy(() => import("./pages/LALIGA/juego-limpio"));
 const Reglamento = lazy(() => import("./pages/LALIGA/reglamento"));
 const LPB = lazy(() => import("./pages/LaboralBank/LPB"));
 const Level = lazy(() => import("./pages/level"));
+const Cartera = lazy(() => import("./pages/Cartera"));
 const PanelDeControl = lazy(() => import("./pages/TVP/PanelDeControl.tsx"));
 const Consorcio = lazy(() => import("./pages/Consorcio/consorcio"));
 const Maps = lazy(() => import("./pages/TerritorialDivisions.tsx"));
@@ -90,6 +91,7 @@ function App() {
           <Route path="/dpi/create" component={CreateDPI} />
           <Route path="/dpi/restore" component={RestoreDPI} />
           <Route path="/carpeta" component={Carpeta} />
+          <Route path="/cartera" component={Cartera} />
           <Route path="/registro" component={Registro} />
           <Route path="/tramitacion" component={Tramitacion} />
           <Route path="/portafirmas" component={Portafirmas} />

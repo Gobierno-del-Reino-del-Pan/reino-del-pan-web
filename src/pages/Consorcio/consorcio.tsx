@@ -150,7 +150,7 @@ export default function Consorcio() {
   // Generar código QR basado en el número de tarjeta real devuelto por la DB
   useEffect(() => {
     if (!tarjeta || !tarjeta.numero_tarjeta) return;
-    const urlSimulada = `https://consorciopan.gob/validar/${tarjeta.numero_tarjeta}`;
+    const urlSimulada = `${window.location.origin}/api/transporte/verificar/${encodeURIComponent(tarjeta.numero_tarjeta)}`;
 
     QRCode.toDataURL(
       urlSimulada,
@@ -968,6 +968,13 @@ export default function Consorcio() {
                 >
                   {emitiendo ? "Ampliando plazo..." : "🔄 Ampliar vigencia (+1 Año)"}
                 </button>
+                <a
+                  className="btn-secondary"
+                  href="/cartera"
+                  style={{ marginTop: "8px", marginLeft: "6px", padding: "6px 12px", fontSize: "0.75rem", display: "inline-block", textDecoration: "none" }}
+                >
+                  📲 Llevarla en el móvil
+                </a>
               </div>
             </div>
 

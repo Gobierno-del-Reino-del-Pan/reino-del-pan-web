@@ -25,7 +25,7 @@ function precargaPWA(): Plugin {
         c.viteMetadata?.importedCss.forEach(css => lista.add(css));
       };
       for (const c of chunks) {
-        if (c.isEntry || /pages[\\/](Carpeta|Verificar)\.tsx$/.test(c.facadeModuleId || "")) anadir(c.fileName);
+        if (c.isEntry || /pages[\\/](Carpeta|Cartera|Verificar)\.tsx$/.test(c.facadeModuleId || "")) anadir(c.fileName);
       }
       this.emitFile({ type: "asset", fileName: "precarga-pwa.json", source: JSON.stringify([...lista].map(f => `/${f}`)) });
     },
