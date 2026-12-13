@@ -4,6 +4,7 @@
  * NUNCA importar aquí un cliente Supabase con clave pública para las transferencias.
  * @see ../INSTRUCCIONES.md
  */
+import { progresoNivel, temporadaActual } from "./nivelesCurva.js";
 import { Router, json, raw } from 'express';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -233,44 +234,18 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
     } catch (error) { next(error); }
   });
 
-  // Mismo motor XP que el cog AEPT del bot: curva MEE6.
-  // Python: xp_needed_for_next(level) = 5*level**2 + 50*level + 100
-  //         total_xp_for_level(level) =
-  //           5*level*(level-1)*(2*level-1)//6 + 25*level*(level-1) + 100*level
-  //         progress_xp(total,level) = total - total_xp_for_level(level)
-  // No se usan fórmulas aproximadas ni variables de entorno para la XP.
-  function xpNeededForNext(level) {
-    return 5 * level ** 2 + 50 * level + 100;
-  }
-  function totalXpForLevel(level) {
-    return Math.floor(5 * level * (level - 1) * (2 * level - 1) / 6) +
-      25 * level * (level - 1) + 100 * level;
-  }
-  function levelFromTotalXp(total) {
-    let lo = 0, hi = 1;
-    while (totalXpForLevel(hi) <= total) hi *= 2;
-    while (lo + 1 < hi) {
-      const mid = Math.floor((lo + hi) / 2);
-      if (totalXpForLevel(mid) <= total) lo = mid;
-      else hi = mid;
-    }
-    return lo;
-  }
+  // Mismo motor XP que el cog AEPT del bot. La curva depende de la temporada
+  // abierta (aept_temporadas): MEE6 en la Temporada 1, la nueva desde la 2.
   router.get('/progress', async (req, res, next) => {
     try {
       const rows = requireResult(await supabaseAdmin.from('user_levels')
         .select('level,xp,total_xp').eq('user_id', req.citizenId).limit(1));
       const row = rows?.[0] || {};
-      const total = Math.max(0, Math.floor(Number(row.total_xp) || 0));
-      // El bot calcula el nivel desde el total acumulado y persiste "xp" como XP del nivel.
-      // Volver a calcularlo evita mostrar datos parciales si hubo un cambio reciente de nivel.
-      const level = levelFromTotalXp(total);
-      const target = xpNeededForNext(level);
-      const xp = Math.max(0, total - totalXpForLevel(level));
-      const remaining = Math.max(0, target - xp);
+      // Se recalcula desde el total para no mostrar datos parciales tras un cambio de nivel.
+      const temporada = await temporadaActual(supabaseAdmin);
       res.json({ progress: {
-        level, xp, target, remaining, total_xp: total,
-        percent: Math.max(0, Math.min(100, Math.round(xp * 100 / target))),
+        ...progresoNivel(temporada.curva, row.total_xp),
+        temporada: temporada.numero,
         estimated: false,
       } });
     } catch (error) { next(error); }

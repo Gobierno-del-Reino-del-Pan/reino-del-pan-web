@@ -4,6 +4,7 @@ import { createAdminRouter } from "./adminRoutes.js";
 import { createRegistroRouter, createTramitacionRouter } from "./registroRoutes.js";
 import { verificarCertificado } from "./estadoRoutes.js";
 import { createBetPanRouter } from "./BetPan.mjs";
+import { progresoNivel, temporadaActual, xpSiguiente } from "./nivelesCurva.js";
 import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -601,64 +602,130 @@ app.get("/api/me/refresh", requireAuth, async (req, res) => {
 });
 
 // ── ENDPOINT LEADERBOARD ──
+// Temporadas cerradas que tienen clasificación archivada (aept_historico).
+async function temporadasCerradas() {
+  const { data, error } = await supabase.from("aept_temporadas")
+    .select("numero, nombre, curva, inicio, fin").not("fin", "is", null)
+    .order("numero", { ascending: false });
+  if (error) return [];
+  return (data || []).map(t => ({ numero: Number(t.numero), nombre: t.nombre, curva: t.curva === "t2" ? "t2" : "mee6", inicio: t.inicio, fin: t.fin }));
+}
+
+async function avataresDe(ids) {
+  const avatarMap = {};
+  for (let i = 0; i < ids.length; i += 300) {
+    const { data, error } = await supabase.from("usuarios")
+      .select("discord_id, avatar_url").in("discord_id", ids.slice(i, i + 300));
+    if (error) throw error;
+    (data || []).forEach(u => { avatarMap[u.discord_id] = u.avatar_url; });
+  }
+  return avatarMap;
+}
+
+function destacadosDe(usuarios) {
+  const masMensajes = [...usuarios].sort((a, b) => b.messages - a.messages)[0] || null;
+  const activos = usuarios.filter(u => u.messages > 0);
+  const menosMensajes = activos.length > 0
+    ? [...activos].sort((a, b) => a.messages - b.messages)[0]
+    : (usuarios[usuarios.length - 1] || null);
+  return { masMensajes, menosMensajes };
+}
+
 app.get("/api/leaderboard", async (req, res) => {
   try {
+    const [temporada, historicos] = await Promise.all([temporadaActual(supabase), temporadasCerradas()]);
     const { data: ranking, error: levelErr } = await supabase
       .from("user_levels")
       .select("user_id, username, level, xp, total_xp, messages")
-      .order("total_xp", { ascending: false });
+      .order("total_xp", { ascending: false })
+      .order("messages", { ascending: false });
 
     if (levelErr) throw levelErr;
-    if (!ranking || ranking.length === 0) {
+    // Tras abrir una temporada todos vuelven a 0: no se clasifica a quien no ha sumado nada.
+    const filas = (ranking || []).filter(u => Number(u.total_xp) > 0 || Number(u.messages) > 0);
+    if (filas.length === 0) {
       return res.json({
+        temporada, historicos,
         top5: [],
         rankingCompleto: [],
         destacados: { masMensajes: null, menosMensajes: null }
       });
     }
 
-    const userIds = ranking.map(u => u.user_id);
+    const avatarMap = await avataresDe(filas.map(u => u.user_id));
 
-    const { data: dbUsuarios, error: userErr } = await supabase
-      .from("usuarios")
-      .select("discord_id, avatar_url")
-      .in("discord_id", userIds);
-
-    if (userErr) throw userErr;
-
-    const avatarMap = {};
-    (dbUsuarios || []).forEach(u => {
-      avatarMap[u.discord_id] = u.avatar_url;
+    const usuariosFormateados = filas.map((u, index) => {
+      const p = progresoNivel(temporada.curva, u.total_xp);
+      return {
+        posicion: index + 1,
+        id: u.user_id,
+        username: u.username,
+        level: p.level,
+        xp: p.xp,
+        xp_siguiente: p.target,
+        total_xp: u.total_xp,
+        messages: u.messages,
+        avatar: avatarMap[u.user_id] || `https://cdn.discordapp.com/embed/avatars/${index % 5}.png`
+      };
     });
 
-    const usuariosFormateados = ranking.map((u, index) => ({
-      posicion: index + 1,
-      id: u.user_id,
-      username: u.username,
-      level: u.level,
-      xp: u.xp,
-      total_xp: u.total_xp,
-      messages: u.messages,
-      avatar: avatarMap[u.user_id] || `https://cdn.discordapp.com/embed/avatars/${index % 5}.png`
-    }));
-
-    const top5 = usuariosFormateados.slice(0, 5);
-    const rankingCompleto = usuariosFormateados;
-
-    const masMensajes = [...usuariosFormateados].sort((a, b) => b.messages - a.messages)[0] || null;
-    const activos = usuariosFormateados.filter(u => u.messages > 0);
-    const menosMensajes = activos.length > 0
-      ? [...activos].sort((a, b) => a.messages - b.messages)[0]
-      : (usuariosFormateados[usuariosFormateados.length - 1] || null);
-
     return res.json({
-      top5,
-      rankingCompleto,
-      destacados: { masMensajes, menosMensajes }
+      temporada, historicos,
+      top5: usuariosFormateados.slice(0, 5),
+      rankingCompleto: usuariosFormateados,
+      destacados: destacadosDe(usuariosFormateados)
     });
   } catch (err) {
     console.error("[/api/leaderboard] Error catastrófico:", err);
     return res.status(500).json({ error: "Error interno al procesar el ranking." });
+  }
+});
+
+// Clasificación final archivada de una temporada cerrada (niveles con su sistema original).
+app.get("/api/leaderboard/historico", async (req, res) => {
+  try {
+    const historicos = await temporadasCerradas();
+    const numero = Number(req.query.temporada || historicos[0]?.numero || 1);
+    const temporada = historicos.find(t => t.numero === numero);
+    if (!Number.isInteger(numero) || !temporada) {
+      return res.status(404).json({ error: "Esa temporada no tiene clasificación archivada.", historicos });
+    }
+    const filas = [];
+    for (let desde = 0; ; desde += 1000) {
+      const { data, error } = await supabase.from("aept_historico")
+        .select("user_id, username, posicion, level, total_xp, messages")
+        .eq("temporada", numero).order("posicion", { ascending: true })
+        .range(desde, desde + 999);
+      if (error) throw error;
+      filas.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    const curva = temporada.curva;
+    const avatarMap = await avataresDe(filas.map(u => u.user_id));
+    const usuarios = filas.map((u, index) => {
+      const p = progresoNivel(curva, u.total_xp);
+      return {
+        posicion: Number(u.posicion),
+        id: u.user_id,
+        username: u.username,
+        level: Number(u.level),
+        xp: p.level === Number(u.level) ? p.xp : 0,
+        xp_siguiente: xpSiguiente(curva, u.level),
+        total_xp: Number(u.total_xp),
+        messages: Number(u.messages),
+        avatar: avatarMap[u.user_id] || `https://cdn.discordapp.com/embed/avatars/${index % 5}.png`
+      };
+    });
+    res.set("Cache-Control", "public, max-age=300");
+    return res.json({
+      temporada, historicos,
+      top5: usuarios.slice(0, 5),
+      rankingCompleto: usuarios,
+      destacados: destacadosDe(usuarios)
+    });
+  } catch (err) {
+    console.error("[/api/leaderboard/historico]", err);
+    return res.status(500).json({ error: "Error interno al leer el histórico." });
   }
 });
 
