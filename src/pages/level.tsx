@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { SyntheticEvent } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
-  ArrowUpRight, ChevronRight, Crown, MessageCircle, RefreshCw,
+  ArrowUpRight, ChevronRight, Crown, History, MessageCircle, RefreshCw,
   Search, Sparkles, Trophy, X,
 } from "lucide-react";
 import Header from "../components/Header";
@@ -18,8 +18,13 @@ interface RankUser {
   total_xp: number;
   messages: number;
   avatar: string;
+  /** XP necesaria para pasar del nivel actual al siguiente. */
+  xp_siguiente?: number;
 }
+interface Temporada { numero: number; nombre: string; curva?: string; inicio?: string; fin?: string | null }
 interface LeaderboardData {
+  temporada?: Temporada;
+  historicos?: Temporada[];
   top5: RankUser[];
   rankingCompleto: RankUser[];
   destacados: {
@@ -39,10 +44,10 @@ interface UserProfile {
   animal_favorito: string | null;
   equipo_futbol: string | null;
 }
-const XP_PER_LEVEL = 500;
 const DEFAULT_AVATAR = "https://cdn.discordapp.com/embed/avatars/0.png";
 const formatNumber = (n: number) => Number(n || 0).toLocaleString("es-ES");
-const xpProgress = (xp: number) => Math.min(100, Math.max(0, (Number(xp || 0) % XP_PER_LEVEL) / XP_PER_LEVEL * 100));
+const xpProgress = (xp: number, target?: number) => target && target > 0 ? Math.min(100, Math.max(0, Number(xp || 0) / target * 100)) : 0;
+const formatDate = (d?: string | null) => d ? new Date(d).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }) : "";
 const safeAvatar = (user: RankUser) => {
   const value = user.avatar?.trim();
   if (value && /^https:\/\//i.test(value) && !/\b(null|undefined)\b/i.test(value)) return value;
@@ -72,11 +77,12 @@ function normalizedHandle(value: string) {
 function Avatar({ user, className = "" }: { user: RankUser; className?: string }) {
   return <img className={`lvl-avatar ${className}`} src={safeAvatar(user)} onError={imageFallback} alt="" loading="lazy" />;
 }
-function XPBar({ xp }: { xp: number }) {
+function XPBar({ user }: { user: RankUser }) {
+  const pct = xpProgress(user.xp, user.xp_siguiente);
   return (
-    <div className="lvl-xp-line" aria-label={`${Math.round(xpProgress(xp))}% de progreso hacia el siguiente nivel`}>
-      <div className="lvl-xp-track"><div style={{ width: `${xpProgress(xp)}%` }} /></div>
-      <span>{Math.round(xpProgress(xp))}%</span>
+    <div className="lvl-xp-line" aria-label={`${Math.round(pct)}% de progreso hacia el siguiente nivel`} title={user.xp_siguiente ? `${formatNumber(user.xp)} / ${formatNumber(user.xp_siguiente)} XP` : undefined}>
+      <div className="lvl-xp-track"><div style={{ width: `${pct}%` }} /></div>
+      <span>{Math.round(pct)}%</span>
     </div>
   );
 }
@@ -254,21 +260,28 @@ export default function Level() {
   const [retry, setRetry] = useState(0);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  // null = temporada en curso; un número = clasificación archivada de esa temporada.
+  const [vista, setVista] = useState<number | null>(null);
+  const [historicos, setHistoricos] = useState<Temporada[]>([]);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError(false);
-    fetch("/api/leaderboard", { signal: controller.signal })
+    fetch(vista === null ? "/api/leaderboard" : `/api/leaderboard/historico?temporada=${vista}`, { signal: controller.signal })
       .then(async r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((result: LeaderboardData) => {
         if (!controller.signal.aborted) {
           if (!result || !Array.isArray(result.rankingCompleto) || !Array.isArray(result.top5)) throw new Error("Datos inválidos");
+          if (Array.isArray(result.historicos)) setHistoricos(result.historicos);
           setData(result);
         }
       })
       .catch(err => { if (!controller.signal.aborted && err.name !== "AbortError") setError(true); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [retry]);
+  }, [retry, vista]);
+  const cambiarVista = (v: number | null) => { if (v !== vista) { setSearchTerm(""); setData(null); setVista(v); } };
+  const enHistorico = vista !== null;
+  const temporada = data?.temporada;
 
   const filtered = useMemo(() => {
     const term = searchTerm.trim().toLocaleLowerCase("es-ES");
@@ -291,6 +304,13 @@ export default function Level() {
       .lvl-page button{cursor:pointer}
       .lvl-shell{max-width:1200px;width:100%;padding-inline:clamp(15px,3.5vw,32px);margin-inline:auto}
       .lvl-glass{background:linear-gradient(137deg,rgba(255,255,255,.92),rgba(255,255,255,.59) 55%,rgba(248,231,246,.65));border:1px solid rgba(255,255,255,.92);box-shadow:inset 0 1px 0 #fff,0 18px 44px rgba(72,16,65,.075),0 2px 5px rgba(66,15,59,.045);-webkit-backdrop-filter:blur(24px) saturate(155%);backdrop-filter:blur(24px) saturate(155%)}
+      .lvl-tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:fit-content;max-width:100%;margin:-14px auto 24px;padding:6px;border-radius:18px}
+      .lvl-tabs button{display:inline-flex;align-items:center;gap:7px;border:1px solid transparent;background:transparent;color:#7b4b73;font-size:12px;font-weight:800;padding:9px 14px;border-radius:13px;min-height:40px;transition:background .2s,color .2s}
+      .lvl-tabs button:hover{background:#fff9}
+      .lvl-tabs button.is-active{background:#630B57;color:#fff;box-shadow:0 6px 16px #630B5728}
+      .lvl-tabs button:focus-visible{outline:2px solid #b77aaf;outline-offset:2px}
+      .lvl-archive-note{display:flex;align-items:flex-start;gap:10px;max-width:760px;margin:0 auto 22px;padding:12px 16px;border-radius:16px;background:#f7e9f3;border:1px solid #ecd3e6;color:#5d3756;font-size:12px;line-height:1.6}
+      .lvl-archive-note svg{flex-shrink:0;margin-top:3px;color:#630B57}
       .lvl-main{padding-block:clamp(30px,5vw,66px) clamp(65px,8vw,110px)}
       .lvl-hero{text-align:center;margin:0 auto 38px;max-width:750px}
       .lvl-eyebrow{display:inline-flex;align-items:center;gap:8px;text-transform:uppercase;letter-spacing:.14em;font-weight:800;font-size:10px;color:var(--lvl-primary);border-radius:50px;padding:9px 14px;background:#fff9;border:1px solid #fff}
@@ -402,6 +422,18 @@ export default function Level() {
         <h1>Tabla de <span>clasificación.</span></h1>
         <p>La actividad que mueve el Estado Paniense. Descubre el podio, consulta los niveles y conoce a los ciudadanos más participativos.</p>
       </motion.div>
+      {historicos.length > 0 && <div className="lvl-tabs lvl-glass" role="tablist" aria-label="Temporada">
+        <button type="button" role="tab" aria-selected={!enHistorico} className={!enHistorico ? "is-active" : ""} onClick={() => cambiarVista(null)}>
+          <Sparkles size={15} aria-hidden="true" /> Temporada actual
+        </button>
+        {historicos.map(t => <button key={t.numero} type="button" role="tab" aria-selected={vista === t.numero} className={vista === t.numero ? "is-active" : ""} onClick={() => cambiarVista(t.numero)}>
+          <History size={15} aria-hidden="true" /> Histórico · {t.nombre}
+        </button>)}
+      </div>}
+      {enHistorico && temporada && !loading && <div className="lvl-archive-note" role="note">
+        <History size={16} aria-hidden="true" />
+        <span><strong>{temporada.nombre}</strong> · clasificación final{temporada.fin ? ` a ${formatDate(temporada.fin)}` : ""}. Los niveles se muestran con el sistema de esa temporada y ya no cambian.</span>
+      </div>}
       <AnimatePresence mode="wait">
         {loading && <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><LoadingSkeleton /></motion.div>}
         {!loading && error && <motion.div key="error" {...fade} className="lvl-error lvl-glass" style={{ borderRadius: 25 }} role="alert">
@@ -416,24 +448,24 @@ export default function Level() {
             {data.destacados.menosMensajes && <HighlightCard user={data.destacados.menosMensajes} label="El más reservado" icon="quiet" onUser={openProfile} />}
           </div>}
           <section aria-labelledby="lvl-elite-title" className="lvl-featured lvl-glass">
-            <div className="lvl-card-head"><strong id="lvl-elite-title"><Trophy size={18} /> Élite del Estado Paniense · Top 5</strong><small>Clasificación oficial de XP</small></div>
+            <div className="lvl-card-head"><strong id="lvl-elite-title"><Trophy size={18} /> {enHistorico ? `Élite de la ${temporada?.nombre ?? "temporada"} · Top 5` : "Élite del Estado Paniense · Top 5"}</strong><small>{enHistorico ? "Clasificación final archivada" : temporada ? `Clasificación oficial de XP · ${temporada.nombre}` : "Clasificación oficial de XP"}</small></div>
             {top3.length > 0 && <Podium top3={top3} onUser={openProfile} />}
             {rest.map(user => <button className="lvl-rank-row" type="button" key={user.id} onClick={() => openProfile(user.id)}>
               <span className="lvl-rank-pos">{user.posicion.toString().padStart(2, "0")}</span>
-              <Avatar user={user} /><div className="lvl-rank-name"><strong title={user.username}>@{user.username}</strong><XPBar xp={user.xp} /></div>
+              <Avatar user={user} /><div className="lvl-rank-name"><strong title={user.username}>@{user.username}</strong><XPBar user={user} /></div>
               <div className="lvl-rank-stats"><strong>Nv. {user.level}</strong>{formatNumber(user.total_xp)} XP</div>
               <ChevronRight size={17} color="#86527c" aria-hidden="true" />
             </button>)}
-            {data.top5.length === 0 && <div className="lvl-empty">Todavía no hay ciudadanos clasificados.</div>}
+            {data.top5.length === 0 && <div className="lvl-empty">{enHistorico ? "Esta temporada no tiene clasificación archivada." : "Todavía no hay ciudadanos clasificados en esta temporada. ¡Escribe en el servidor para estrenar el ranking!"}</div>}
           </section>
           <section className="lvl-table-box lvl-glass" aria-labelledby="lvl-list-title">
-            <div className="lvl-table-toolbar"><div><span className="lvl-eyebrow-small">Registro general de ciudadanos</span><h2 id="lvl-list-title">Clasificación completa</h2><p>{formatNumber(data.rankingCompleto.length)} ciudadanos registrados en el ranking</p></div>
+            <div className="lvl-table-toolbar"><div><span className="lvl-eyebrow-small">Registro general de ciudadanos</span><h2 id="lvl-list-title">{enHistorico ? `Clasificación final · ${temporada?.nombre ?? ""}` : "Clasificación completa"}</h2><p>{formatNumber(data.rankingCompleto.length)} ciudadanos {enHistorico ? "clasificados al cierre" : "registrados en el ranking"}</p></div>
               <label className="lvl-search"><Search size={17} aria-hidden="true" /><input type="search" aria-label="Buscar por nombre o ID" placeholder="Buscar ciudadano o ID…" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />{searchTerm && <button type="button" onClick={() => setSearchTerm("")} aria-label="Limpiar búsqueda"><X size={17}/></button>}</label>
             </div>
             <table className="lvl-table"><thead><tr><th scope="col">#</th><th scope="col">Ciudadano</th><th scope="col">Nivel</th><th scope="col">Mensajes</th><th scope="col">XP total</th></tr></thead><tbody>
               {filtered.map(user => <tr key={user.id} tabIndex={0} role="button" aria-label={`Abrir perfil de ${user.username}`} onClick={() => openProfile(user.id)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openProfile(user.id); } }}>
                 <td>{user.posicion}</td>
-                <td><div className="lvl-table-user"><Avatar user={user} /><span><strong title={user.username}>@{user.username}</strong><XPBar xp={user.xp} /></span></div></td>
+                <td><div className="lvl-table-user"><Avatar user={user} /><span><strong title={user.username}>@{user.username}</strong><XPBar user={user} /></span></div></td>
                 <td><span className="lvl-tag">Nv. {user.level}</span></td>
                 <td>{formatNumber(user.messages)}</td><td>{formatNumber(user.total_xp)} XP</td>
               </tr>)}

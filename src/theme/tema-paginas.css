@@ -135,6 +135,11 @@ html[data-tema] :is(.lvl-eyebrow, .lvl-search, .lvl-favorite, .lvl-modal-toolbar
 html[data-tema] :is(.lvl-eyebrow-small, .lvl-highlight-arrow, .lvl-card-head strong, .lvl-table td:first-child, .lvl-favorites h3, .lvl-modal-toolbar, .lvl-modal-toolbar button, .lvl-search, .lvl-search button) { color: var(--tm-accent-text); }
 html[data-tema] :is(.lvl-highlight-detail span, .lvl-xp-line span, .lvl-table th, .lvl-favorite small, .lvl-modal-status) { color: var(--tm-muted); }
 html[data-tema] .lvl-search input { color: var(--tm-ink); }
+html[data-tema] .lvl-tabs button { color: var(--tm-muted); }
+html[data-tema] .lvl-tabs button:hover { background: color-mix(in srgb, var(--tm-accent) 10%, transparent); }
+html[data-tema] .lvl-tabs button.is-active { background: var(--tm-accent); color: var(--tm-on-accent); box-shadow: 0 6px 16px var(--tm-shadow); }
+html[data-tema] .lvl-archive-note { background: color-mix(in srgb, var(--tm-accent) 10%, var(--tm-surface-solid)); border-color: var(--tm-line); color: var(--tm-ink); }
+html[data-tema] .lvl-archive-note svg { color: var(--tm-accent-text); }
 html[data-tema] .lvl-search:focus-within { outline-color: var(--tm-accent); }
 html[data-tema] :is(.lvl-highlight:hover, .lvl-rank-row:hover) { border-color: color-mix(in srgb, var(--tm-accent) 45%, transparent); }
 html[data-tema] :is(.lvl-rank-row:hover, .lvl-table tbody tr:hover) { background: color-mix(in srgb, var(--tm-accent) 8%, transparent); }
