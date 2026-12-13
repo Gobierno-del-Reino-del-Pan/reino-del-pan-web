@@ -36,7 +36,7 @@ function originIsAllowed(req) {
   catch { return false; }
 }
 
-function makeCertificate(tipo, datos) {
+export function makeCertificate(tipo, datos) {
   return new Promise((resolve, reject) => {
     // stdout son bytes PDF: mismo crear_pdf(tipo,datos) que invoca el bot Python.
     const python = process.env.REGISTRO_CIVIL_PYTHON || 'python3';
