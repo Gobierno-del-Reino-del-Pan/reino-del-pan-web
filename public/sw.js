@@ -4,14 +4,16 @@
  * - Algunos datos de la Carpeta se guardan para verlos sin conexión; se borran al cerrar sesión.
  * - Recibe las notificaciones push y abre la página indicada al pulsarlas.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const ESTATICOS = `estado-estaticos-${VERSION}`;
 const PAGINAS = `estado-paginas-${VERSION}`;
 const DATOS = `estado-datos-${VERSION}`;
-const PRECARGA = ['/offline.html', '/pwa/icon-192.png', '/pwa/badge-96.png', '/logo.png', '/manifest.webmanifest'];
+const PRECARGA = ['/offline.html', '/pwa/icon-192.png', '/pwa/badge-96.png', '/logo.png', '/manifest.webmanifest',
+  '/CONSORCIO/consorcio-128.png'];
 const API_OFFLINE = [
   '/api/me', '/api/citizen/resumen', '/api/citizen/bandeja', '/api/citizen/profile',
   '/api/citizen/progress', '/api/citizen/tramites', '/api/citizen/historial', '/api/citizen/theme',
+  '/api/transporte/tarjeta',
 ];
 
 self.addEventListener('install', event => {
@@ -25,6 +27,7 @@ self.addEventListener('install', event => {
     } catch (e) { /* sin lista: se guardan según se visitan */ }
     // Página de la app para abrir sin conexión desde el icono.
     try { const r = await fetch('/carpeta'); if (r.ok) await (await caches.open(PAGINAS)).put('/__app', r); } catch (e) { /* nada */ }
+    try { const r = await fetch('/cartera'); if (r.ok) await (await caches.open(PAGINAS)).put('/cartera', r); } catch (e) { /* nada */ }
     await self.skipWaiting();
   })());
 });

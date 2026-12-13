@@ -1056,6 +1056,54 @@ app.post("/api/transporte/tarjeta/solicitar", requireAuth, async (req, res) => {
  * POST /api/transporte/tarjeta/renovar
  * Extiende la validez de la tarjeta por 1 año más e incrementa el contador de renovaciones.
  */
+/**
+ * GET /api/transporte/verificar/:numero
+ * Página pública que abre el QR de la tarjeta (Cartera y Consorcio): confirma si
+ * la tarjeta existe y está en vigor. Solo muestra el nombre con la inicial del
+ * apellido para no exponer datos de quien no la enseña.
+ */
+function tarjetaVerificacionHtml(t) {
+  const fecha = d => d ? new Date(d).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Madrid" }) : "—";
+  const vigente = t && t.activa && (!t.caduca_at || new Date(t.caduca_at) > new Date());
+  const estado = !t ? ["No encontrada", "No existe ninguna tarjeta con ese número.", "#9b1c31", "✕"]
+    : vigente ? ["Tarjeta válida", "Tarjeta de transporte en vigor del Consorcio de Transportes.", "#1f7a3f", "✓"]
+    : ["Tarjeta no válida", t.activa ? "La tarjeta está caducada." : "La tarjeta está desactivada.", "#9b5b00", "!"];
+  const filas = t ? [
+    ["Número", t.numero_tarjeta], ["Titular", `${t.nombre || ""} ${(t.apellidos || "").trim().charAt(0)}${t.apellidos ? "." : ""}`.trim()],
+    ["Región", t.region || "—"], ["Emitida", fecha(t.emitida_at)], ["Válida hasta", fecha(t.caduca_at)],
+  ] : [];
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>${escHtml(estado[0])} · Consorcio de Transportes</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f0fa;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#2b1d33;padding:18px;box-sizing:border-box}
+.c{width:min(100%,420px);background:#fff;border-radius:24px;box-shadow:0 18px 50px rgba(60,20,70,.14);overflow:hidden}
+.h{display:flex;align-items:center;gap:12px;padding:18px 20px;border-bottom:1px solid #eee3f1}.h img{width:44px;height:44px;object-fit:contain}
+.h small{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#7b6582}.h strong{font-size:15px}
+.e{padding:22px 20px 8px;text-align:center}.i{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;margin:0 auto 10px;color:#fff;font-size:30px;font-weight:800;background:${estado[2]}}
+.e h1{margin:0 0 6px;font-size:22px;color:${estado[2]}}.e p{margin:0;color:#6d5a72;font-size:14px}
+dl{margin:16px 20px 20px;display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:14px}dt{color:#7b6582}dd{margin:0;font-weight:650;text-align:right}
+.f{padding:12px 20px 16px;font-size:11.5px;color:#8a7790;text-align:center;border-top:1px solid #eee3f1}</style></head>
+<body><main class="c"><div class="h"><img src="/CONSORCIO/consorcio-128.png" alt=""><div><small>Estado Paniense</small><strong>Consorcio de Transportes</strong></div></div>
+<div class="e"><div class="i">${estado[3]}</div><h1>${escHtml(estado[0])}</h1><p>${escHtml(estado[1])}</p></div>
+${filas.length ? `<dl>${filas.map(([k, v]) => `<dt>${escHtml(k)}</dt><dd>${escHtml(v)}</dd>`).join("")}</dl>` : ""}
+<div class="f">Comprobado el ${escHtml(new Date().toLocaleString("es-ES", { timeZone: "Europe/Madrid" }))} · Documento del Estado Paniense (comunidad de Discord)</div></main></body></html>`;
+}
+
+app.get("/api/transporte/verificar/:numero", async (req, res) => {
+  const numero = String(req.params.numero || "").trim().toUpperCase();
+  res.set("Cache-Control", "no-store");
+  if (!/^CTPAN-\d{1,12}$/.test(numero)) return res.status(404).send(tarjetaVerificacionHtml(null));
+  try {
+    const { data, error } = await supabase.from("consorcio_tarjetas")
+      .select("numero_tarjeta, nombre, apellidos, region, emitida_at, caduca_at, activa")
+      .eq("numero_tarjeta", numero).maybeSingle();
+    if (error) throw error;
+    return res.status(data ? 200 : 404).send(tarjetaVerificacionHtml(data));
+  } catch (err) {
+    console.error("[/api/transporte/verificar]", err);
+    return res.status(500).send("Error interno.");
+  }
+});
+
 app.post("/api/transporte/tarjeta/renovar", requireAuth, async (req, res) => {
   try {
     const discordId = req.user.id;
