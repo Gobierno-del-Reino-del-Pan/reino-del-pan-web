@@ -40,7 +40,7 @@ export default function Ajustes({ yo }: { yo: Yo }) {
         <span style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 550 }}><Moon size={18} />Tema</span>
         <Segmentado id="tema" valor={a.tema} cambiar={tema => cambiar({ tema })} opciones={[{ v: "sistema", t: "Automático" }, { v: "claro", t: "Claro" }, { v: "oscuro", t: "Oscuro" }]} />
         <span style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 550, marginTop: 6 }}><Palette size={18} />Color · {PALETAS[a.color]?.nombre}</span>
-        <div role="radiogroup" aria-label="Color de la app" style={{ display: "flex", justifyContent: "space-between", gap: 6, padding: "2px 2px 4px" }}>
+        <div role="radiogroup" aria-label="Color de la app" style={{ display: "grid", gridTemplateColumns: "repeat(6,minmax(0,1fr))", gap: 8, padding: "2px 2px 4px", justifyItems: "center" }}>
           {(Object.keys(PALETAS) as Color[]).map(c => <button key={c} role="radio" aria-checked={a.color === c} aria-label={PALETAS[c].nombre} className="ap-muestra"
             onClick={() => cambiar({ color: c })} style={{ background: `linear-gradient(135deg,${PALETAS[c].claro["--acento"]},${PALETAS[c].claro["--acento-2"]})` }} />)}
         </div>

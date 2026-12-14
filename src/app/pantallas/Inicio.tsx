@@ -99,7 +99,7 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
         </motion.div>
 
         {/* Mosaico */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 12 }}>
           <motion.a {...entrar(3)} href="/level" className="g ap-tarjeta" style={{ gridColumn: "1 / -1" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
               <span style={{ color: "var(--tinta-2)", fontSize: 13, fontWeight: 600, display: "flex", gap: 6, alignItems: "center" }}><Trophy size={15} />Nivel</span>
@@ -135,7 +135,7 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
         {/* Accesos rápidos */}
         <motion.div {...entrar(7)}>
           <div className="ap-seccion">Accesos rápidos</div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 10 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 10 }}>
             {[
               { t: "Mostrar DPI", I: QrCode, f: () => ir("/dpi") },
               { t: "Transporte", I: CreditCard, f: () => ir("/cartera") },
