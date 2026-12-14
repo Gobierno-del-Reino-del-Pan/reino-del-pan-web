@@ -27,9 +27,11 @@ type ChatLista = {
 };
 type Lista = { chats: ChatLista[]; bloqueados: string[] };
 type Dinero = { importe: number; concepto: string | null; solicitud: string | null };
+type PokemonMsg = { id: number; nombre: string; nivel: number; shiny: boolean; ball: string };
 type Mensaje = {
   dinero?: Dinero | null;
-  id: number; autor: string; tipo: "texto" | "foto" | "sistema" | "pago" | "solicitud"; texto: string | null; foto: string | null; fecha: string; borrado: boolean;
+  pokemon?: PokemonMsg | null;
+  id: number; autor: string; tipo: "texto" | "foto" | "sistema" | "pago" | "solicitud" | "pokemon"; texto: string | null; foto: string | null; fecha: string; borrado: boolean;
   respondeA: { id: number; autor: P; tipo: string; texto: string } | null;
   local?: { estado: "enviando" | "error"; reintentar: () => void; url?: string };
 };
@@ -265,6 +267,7 @@ function Conversacion({ id, yo }: { id: string; yo: Yo }) {
   const [dinero, setDinero] = useState<"enviar" | "pedir" | null>(null);
   const [estados, setEstados] = useState<Record<string, string>>({});
   const [pagando, setPagando] = useState<Mensaje | null>(null);
+  const [pokemon, setPokemon] = useState(false);
   const banco = useBanco();
   const ultimoId = useRef(0);
   const pidiendo = useRef(false);
@@ -439,6 +442,8 @@ function Conversacion({ id, yo }: { id: string; yo: Yo }) {
         </button>
         {chat?.tipo === "directo" && chat.con && !noPuede && <button className="ap-boton-redondo" aria-label="Enviar Panedas con BuckMe"
           onClick={() => setDinero("enviar")}><img src="/app/buckme.png" alt="" height={20} style={{ width: "auto" }} /></button>}
+        {chat?.tipo === "directo" && chat.con && !noPuede && <button className="ap-boton-redondo" aria-label="Enviar un Pokémon con Rotomi"
+          onClick={() => setPokemon(true)}><img src="/rotomi.png" alt="" height={30} style={{ width: "auto" }} /></button>}
       </header>
 
       <div style={{ padding: "8px 10px 0", maxWidth: 720, margin: "0 auto" }}>
@@ -510,7 +515,9 @@ function Conversacion({ id, yo }: { id: string; yo: Yo }) {
       <HojaFoto foto={fotoNueva} cerrar={() => { if (fotoNueva) URL.revokeObjectURL(fotoNueva.url); setFotoNueva(null); }} enviar={enviarFoto} />
       <VisorFoto url={verFoto} cerrar={() => setVerFoto(null)} />
       {chat && <HojaInfo abierta={info} cerrar={() => setInfo(false)} chat={chat} yoId={yoId} recargar={cargar}
-        denunciar={d => { setInfo(false); setDenunciar(d); }} dinero={m => { setInfo(false); setDinero(m); }} />}
+        denunciar={d => { setInfo(false); setDenunciar(d); }} dinero={m => { setInfo(false); setDinero(m); }} pokemon={() => { setInfo(false); setPokemon(true); }} />}
+      {chat?.con && <HojaPokemon abierta={pokemon} cerrar={() => setPokemon(false)} chat={chat.id} con={chat.con}
+        hecho={() => { setPokemon(false); abajo.current = true; void nuevos(); refrescar(URL_LISTA); refrescar("/api/citizen/pokemon"); }} />}
       {chat && <HojaDenuncia d={denunciar} chat={chat.id} cerrar={() => setDenunciar(null)} />}
       {chat?.con && <HojaDinero modo={dinero} cambiarModo={setDinero} cerrar={() => setDinero(null)} chat={chat.id} con={chat.con} banco={banco.datos}
         hecho={() => { abajo.current = true; void nuevos(); refrescar(URL_BANCO); refrescar(URL_LISTA); }} />}
@@ -529,6 +536,7 @@ function Burbuja({ m, mio, grupo, seguido, autor, leido, abrirMenu, verFoto, res
   const pulsado = useRef<number | null>(null);
   if (m.tipo === "sistema") return <div style={{ textAlign: "center", margin: "8px 20px" }}>
     <span style={{ display: "inline-block", fontSize: 12.5, color: "var(--tinta-2)", padding: "4px 10px", borderRadius: 10, background: "color-mix(in srgb, var(--tinta-3) 12%, transparent)" }}>{m.texto}</span></div>;
+  if (m.pokemon) return <TarjetaPokemon m={m} mio={mio} autor={autor} abrirMenu={abrirMenu} />;
   if (m.dinero) return <TarjetaDinero m={m} mio={mio} autor={autor} estado={estado} pagar={pagar} rechazar={rechazar} abrirMenu={abrirMenu} />;
   const color = colorAutor(m.autor);
   const empezarPulsar = () => { pulsado.current = window.setTimeout(() => { pulsado.current = null; navigator.vibrate?.(12); abrirMenu(); }, 450); };
@@ -581,8 +589,8 @@ function MenuMensaje({ m, mio, cerrar, responder, borrar, denunciar, puedeRespon
           {m.tipo === "foto" ? `📷 ${m.texto || "Foto"}` : m.texto} · {new Date(m.fecha).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}</p>
         <div className="g ap-lista">
           {puedeResponder && <Fila icono={<Reply size={17} />} color={TURQ} titulo="Responder" onClick={responder} />}
-          {m.texto && !m.dinero && <Fila icono={<Copy size={17} />} color="#8e8e93" titulo="Copiar texto" onClick={() => { void navigator.clipboard?.writeText(m.texto!); avisar("Copiado"); cerrar(); }} />}
-          {mio ? (m.tipo === "pago" || m.tipo === "solicitud" ? null : <Fila icono={<Trash2 size={17} />} color="var(--mal)" titulo="Eliminar para todos" onClick={borrar} />)
+          {m.texto && !m.dinero && !m.pokemon && <Fila icono={<Copy size={17} />} color="#8e8e93" titulo="Copiar texto" onClick={() => { void navigator.clipboard?.writeText(m.texto!); avisar("Copiado"); cerrar(); }} />}
+          {mio ? (m.tipo === "pago" || m.tipo === "solicitud" || m.tipo === "pokemon" ? null : <Fila icono={<Trash2 size={17} />} color="var(--mal)" titulo="Eliminar para todos" onClick={borrar} />)
             : <Fila icono={<Flag size={17} />} color="var(--mal)" titulo="Denunciar mensaje" sub="Lo revisará la administración" onClick={denunciar} />}
         </div>
       </>}
@@ -625,9 +633,9 @@ function VisorFoto({ url, cerrar }: { url: string | null; cerrar: () => void }) 
   );
 }
 
-function HojaInfo({ abierta, cerrar, chat, yoId, recargar, denunciar, dinero }: {
+function HojaInfo({ abierta, cerrar, chat, yoId, recargar, denunciar, dinero, pokemon }: {
   abierta: boolean; cerrar: () => void; chat: ChatInfo; yoId: string; recargar: () => Promise<void>;
-  denunciar: (d: { denunciado: string }) => void; dinero: (m: "enviar" | "pedir") => void;
+  denunciar: (d: { denunciado: string }) => void; dinero: (m: "enviar" | "pedir") => void; pokemon: () => void;
 }) {
   const [, ir] = useLocation();
   const [ocupado, setOcupado] = useState(false);
@@ -669,13 +677,16 @@ function HojaInfo({ abierta, cerrar, chat, yoId, recargar, denunciar, dinero }: 
     <Hoja abierta={abierta} cerrar={cerrar} titulo={chat.tipo === "grupo" ? "Info del grupo" : "Info del contacto"}>
       {cabecera}
       {chat.tipo === "directo" && chat.con && <>
-        {!chat.bloqueado && !chat.meBloquea && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14 }}>
+        {!chat.bloqueado && !chat.meBloquea && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 14 }}>
           <button className="g" style={{ padding: "12px 8px", borderRadius: 16, display: "grid", justifyItems: "center", gap: 5, fontSize: 13, fontWeight: 600 }}
             onClick={() => dinero("enviar")}>
             <Send size={20} color={TURQ} />Enviar Ᵽ</button>
           <button className="g" style={{ padding: "12px 8px", borderRadius: 16, display: "grid", justifyItems: "center", gap: 5, fontSize: 13, fontWeight: 600 }}
             onClick={() => dinero("pedir")}>
             <HandCoins size={20} color={TURQ} />Pedir Ᵽ</button>
+          <button className="g" style={{ padding: "12px 8px", borderRadius: 16, display: "grid", justifyItems: "center", gap: 5, fontSize: 13, fontWeight: 600 }}
+            onClick={pokemon}>
+            <img src="/rotomi.png" alt="" height={20} style={{ width: "auto" }} />Pokémon</button>
         </div>}
       </>}
 
@@ -810,6 +821,110 @@ function TarjetaDinero({ m, mio, autor, estado, pagar, rechazar, abrirMenu }: {
         </div>
       </div>
     </motion.div>
+  );
+}
+
+// ── Rotomi en el chat ──────────────────────────────────────────────────────
+const spritePokemon = (id: number, shiny: boolean) =>
+  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${shiny ? "shiny/" : ""}${id}.png`;
+const artePokemon = (id: number, shiny: boolean) =>
+  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${shiny ? "shiny/" : ""}${id}.png`;
+const ROTOMI = "linear-gradient(140deg,#7a1fa2 0%,#c2185b 60%,#ff7043 130%)";
+
+function TarjetaPokemon({ m, mio, autor, abrirMenu }: { m: Mensaje; mio: boolean; autor: P; abrirMenu: () => void }) {
+  const p = m.pokemon!;
+  const [, ir] = useLocation();
+  const [mal, setMal] = useState(false);
+  return (
+    <motion.div initial={false} animate={{ opacity: 1 }} style={{ display: "flex", justifyContent: mio ? "flex-end" : "flex-start", marginTop: 8 }}>
+      <div onContextMenu={ev => { ev.preventDefault(); abrirMenu(); }}
+        style={{ width: "min(250px, 74%)", borderRadius: 20, overflow: "hidden", boxShadow: "var(--sombra)", border: "1px solid var(--vidrio-borde)", background: "var(--vidrio-fuerte)" }}>
+        <div style={{ padding: "10px 14px 4px", color: "#fff", background: ROTOMI, position: "relative" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 650, opacity: .95 }}>
+            <img src="/rotomi.png" alt="" height={16} style={{ width: "auto" }} />Rotomi · {mio ? "Has enviado" : `${corto(autor)} te ha enviado`}</div>
+          <div style={{ display: "grid", placeItems: "center", height: 120 }}>
+            {mal ? <span aria-hidden style={{ fontSize: 54 }}>❔</span>
+              : <img src={artePokemon(p.id, p.shiny)} alt={p.nombre} loading="lazy" onError={() => setMal(true)}
+                style={{ height: 112, width: 112, objectFit: "contain", filter: "drop-shadow(0 6px 12px rgba(0,0,0,.3))" }} />}
+          </div>
+        </div>
+        <div style={{ padding: "8px 12px 10px", display: "grid", gap: 6 }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+            <b style={{ fontSize: 17, textTransform: "capitalize" }}>{p.shiny ? "✨ " : ""}{p.nombre}</b>
+            <span style={{ fontSize: 13, color: "var(--tinta-2)" }}>Nv. {p.nivel} · #{p.id}</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12.5, color: "var(--tinta-2)" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#c2185b", fontWeight: 650 }}><Check size={14} />{mio ? "Transferido" : "Ya está en tu PC"}</span>
+            <span>{hora(m.fecha)}</span>
+          </div>
+          {!mio && <button className="ap-btn-2" style={{ padding: "7px 10px", fontSize: 14 }} onClick={() => ir("/rotomi")}>Ver en Rotomi</button>}
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+type CapturaRotomi = { id: number | null; pokemon_id: number; pokemon_name: string; level: number; is_shiny: boolean };
+
+/** Elegir una captura propia y transferirla a la otra persona del chat. */
+function HojaPokemon({ abierta, cerrar, chat, con, hecho }: { abierta: boolean; cerrar: () => void; chat: string; con: P; hecho: () => void }) {
+  const [lista, setLista] = useState<CapturaRotomi[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [elegido, setElegido] = useState<CapturaRotomi | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  useEffect(() => {
+    if (!abierta) return;
+    setElegido(null); setQ(""); setError(null);
+    api<{ captures: CapturaRotomi[] }>("/api/citizen/pokemon").then(r => setLista(r.captures)).catch(e => setError((e as Error).message));
+  }, [abierta]);
+  const filtradas = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return (lista ?? []).filter(c => c.id && (!t || c.pokemon_name.toLowerCase().includes(t) || String(c.pokemon_id) === t));
+  }, [lista, q]);
+  async function enviar() {
+    if (!elegido?.id) return;
+    setOcupado(true);
+    try {
+      await api("/api/citizen/pokemon/transfer", { method: "POST", body: JSON.stringify({ captureId: elegido.id, recipientId: con.id, chat }) });
+      navigator.vibrate?.([20, 40, 20]);
+      avisar(`${elegido.pokemon_name} enviado a ${llamar(con)}`);
+      hecho();
+    } catch (e) { avisar((e as Error).message); }
+    finally { setOcupado(false); }
+  }
+  return (
+    <Hoja abierta={abierta} cerrar={cerrar} titulo={elegido ? <span style={{ textTransform: "capitalize" }}>Enviar {elegido.pokemon_name}</span> : "Enviar un Pokémon"}>
+      {elegido ? <div style={{ textAlign: "center" }}>
+        <img src={artePokemon(elegido.pokemon_id, elegido.is_shiny)} alt="" style={{ width: 150, height: 150, objectFit: "contain" }} />
+        <div style={{ fontSize: 15, color: "var(--tinta-2)", marginBottom: 6 }}>{elegido.is_shiny ? "✨ Shiny · " : ""}Nv. {elegido.level} · #{elegido.pokemon_id}</div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, margin: "6px 0 10px" }}>
+          <Avatar id={con.id} avatar={con.avatar} tam={28} /><b>{llamar(con)}</b></div>
+        <p className="ap-sub" style={{ fontSize: 13.5, lineHeight: 1.5 }}>Pasará a su PC de Rotomi y desaparecerá del tuyo. No se puede deshacer.</p>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button className="ap-btn ap-btn-2" style={{ flex: 1 }} onClick={() => setElegido(null)} disabled={ocupado}>Elegir otro</button>
+          <button className="ap-btn" style={{ flex: 1, background: ROTOMI }} disabled={ocupado} onClick={() => void enviar()}>
+            {ocupado ? <Loader2 size={18} className="ap-gira" /> : <Send size={18} />}Enviar</button>
+        </div>
+      </div> : <>
+        <div style={{ marginBottom: 10 }}>
+          <div style={{ position: "relative" }}><Search size={17} style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", color: "var(--tinta-3)" }} />
+            <input className="ap-input" style={{ paddingLeft: 40 }} value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar en tu PC" aria-label="Buscar en tu PC" /></div></div>
+        {error ? <p className="ap-aviso" style={{ color: "var(--mal)" }}>{error}</p>
+          : !lista ? <div className="ap-vacio"><Loader2 className="ap-gira" size={22} /></div>
+          : !filtradas.length ? <p className="ap-sub" style={{ textAlign: "center" }}>{lista.length ? "Ningún Pokémon coincide." : "Tu PC de Rotomi está vacío."}</p>
+          : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(76px, 1fr))", gap: 8, maxHeight: "52vh", overflowY: "auto", padding: 2 }}>
+            {filtradas.slice(0, 120).map(c => <motion.button key={c.id} whileTap={{ scale: .92 }} className="g" onClick={() => setElegido(c)}
+              aria-label={`${c.pokemon_name}${c.is_shiny ? " shiny" : ""}, nivel ${c.level}`}
+              style={{ borderRadius: 16, padding: "6px 4px 8px", display: "grid", justifyItems: "center", gap: 2, position: "relative" }}>
+              {c.is_shiny && <span aria-hidden style={{ position: "absolute", top: 4, right: 6, fontSize: 12 }}>✨</span>}
+              <img src={spritePokemon(c.pokemon_id, c.is_shiny)} alt="" loading="lazy" style={{ width: 56, height: 56, imageRendering: "pixelated" }} />
+              <span style={{ fontSize: 11.5, fontWeight: 600, textTransform: "capitalize", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.pokemon_name}</span>
+              <span style={{ fontSize: 10.5, color: "var(--tinta-3)" }}>Nv. {c.level}</span>
+            </motion.button>)}
+          </div>}
+      </>}
+    </Hoja>
   );
 }
 

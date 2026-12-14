@@ -63,6 +63,7 @@ export function resumen(m) {
   if (m.tipo === 'foto') return m.texto ? `📷 ${m.texto}` : '📷 Foto';
   if (m.tipo === 'pago') return `💸 ${m.texto || 'Pago'}`;
   if (m.tipo === 'solicitud') return `🧾 ${m.texto || 'Solicitud de dinero'}`;
+  if (m.tipo === 'pokemon') return `🎁 ${m.texto || 'Pokémon'}`;
   return m.texto || '';
 }
 
@@ -80,6 +81,33 @@ export async function apuntarDinero(db, { chat, autor, otro, tipo, importe, conc
   const datos = { importe: Number(importe), concepto: concepto || null, ...(movimiento ? { movimiento: String(movimiento) } : {}), ...(solicitud ? { solicitud: String(solicitud) } : {}) };
   const texto = `${tipo === 'pago' ? 'Pago' : 'Solicitud'} de ${pd(importe)}${concepto ? ` · ${concepto}` : ''}`.slice(0, 300);
   const { data, error } = await db.from('whatup_mensajes').insert({ chat, autor, tipo, texto, datos }).select('id');
+  if (error) throw error;
+  await db.from('whatup_miembros').update({ salido_at: null }).eq('chat', chat).not('salido_at', 'is', null);
+  await db.from('whatup_miembros').update({ leido_hasta: data[0].id }).eq('chat', chat).eq('discord_id', autor);
+  return data[0].id;
+}
+
+/** ¿Es `chat` el chat directo entre a y b? (y ninguno ha bloqueado al otro) */
+export async function chatDirectoEntre(db, chat, a, b) {
+  if (!UUID.test(String(chat || ''))) return { ok: false };
+  const { data: c } = await db.from('whatup_chats').select('id,clave').eq('id', chat).limit(1);
+  if (!c?.[0] || c[0].clave !== claveDirecto(a, b)) return { ok: false };
+  const { data: bl } = await db.from('whatup_bloqueos').select('quien').or(`and(quien.eq.${a},a.eq.${b}),and(quien.eq.${b},a.eq.${a})`);
+  return { ok: true, bloqueado: !!bl?.length };
+}
+
+/**
+ * Deja en el chat directo la tarjeta de un Pokémon ya transferido.
+ * `captura`: { pokemon_id, pokemon_name, level, is_shiny, ball_used }.
+ */
+export async function apuntarPokemon(db, { chat, autor, otro, captura }) {
+  if (!(await chatDirectoEntre(db, chat, autor, otro)).ok) return null;
+  const datos = {
+    pokemon_id: Number(captura.pokemon_id) || 0, nombre: String(captura.pokemon_name || 'Pokémon').slice(0, 60),
+    nivel: Number(captura.level) || 1, shiny: !!captura.is_shiny, ball: String(captura.ball_used || 'pokeball').slice(0, 30),
+  };
+  const texto = `${datos.shiny ? '✨ ' : ''}${datos.nombre} (Nv. ${datos.nivel})`;
+  const { data, error } = await db.from('whatup_mensajes').insert({ chat, autor, tipo: 'pokemon', texto, datos }).select('id');
   if (error) throw error;
   await db.from('whatup_miembros').update({ salido_at: null }).eq('chat', chat).not('salido_at', 'is', null);
   await db.from('whatup_miembros').update({ leido_hasta: data[0].id }).eq('chat', chat).eq('discord_id', autor);
@@ -172,6 +200,7 @@ export function montarAireWhatup(router, { supabaseAdmin: db, appError, requireR
     const d = x.datos || {};
     return {
       dinero: x.tipo === 'pago' || x.tipo === 'solicitud' ? { importe: Number(d.importe) || 0, concepto: d.concepto || null, solicitud: d.solicitud || null } : null,
+      pokemon: x.tipo === 'pokemon' ? { id: Number(d.pokemon_id) || 0, nombre: d.nombre || 'Pokémon', nivel: Number(d.nivel) || 1, shiny: !!d.shiny, ball: d.ball || 'pokeball' } : null,
       id: x.id, autor: String(x.autor), tipo: x.tipo, fecha: x.created_at, borrado,
       texto: borrado ? null : x.texto, foto: borrado || !x.foto ? null : urls.get(x.foto) || null,
       respondeA: r ? { id: r.id, autor: persona(gente, r.autor), tipo: r.tipo, texto: r.borrado_at ? 'Mensaje eliminado' : resumen(r) } : null,
@@ -422,6 +451,7 @@ export function montarAireWhatup(router, { supabaseAdmin: db, appError, requireR
       const m = requireResult(await db.from('whatup_mensajes').select('id,autor,tipo,foto,borrado_at').eq('id', Number(req.params.m)).eq('chat', c.id).limit(1))?.[0];
       if (!m || m.tipo === 'sistema') throw appError(404, 'Ese mensaje no existe.');
       if (m.tipo === 'pago' || m.tipo === 'solicitud') throw appError(400, 'Los pagos y las solicitudes de dinero no se pueden borrar.');
+      if (m.tipo === 'pokemon') throw appError(400, 'Los envíos de Pokémon no se pueden borrar.');
       if (String(m.autor) !== yo) throw appError(403, 'Solo puedes eliminar tus propios mensajes.');
       if (!m.borrado_at) {
         requireResult(await db.from('whatup_mensajes').update({ borrado_at: new Date().toISOString(), texto: m.tipo === 'foto' ? null : '' }).eq('id', m.id).select('id'));
