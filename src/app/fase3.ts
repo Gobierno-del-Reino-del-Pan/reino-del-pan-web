@@ -6,7 +6,7 @@ export type Persona = { id: string; usuario: string | null; avatar: string | nul
 export type Movimiento = {
   id: string; importe: number; concepto: string | null; tipo: "envio" | "solicitud" | "qr" | "iban" | "banco" | "efectivo"; fecha: string;
   /** De dónde sale: BuckMe, CaixaPan, BetPan, ingreso/retirada de efectivo, tienda o el bot de economía. */
-  origen?: "buckme" | "caixapan" | "betpan" | "efectivo" | "tienda" | "bot" | "pokemon" | "trabajo" | "robo" | "hacienda"; etiqueta?: string; con: Persona | null;
+  origen?: "buckme" | "caixapan" | "betpan" | "efectivo" | "tienda" | "bot" | "pokemon" | "trabajo" | "robo" | "hacienda" | "hucha"; etiqueta?: string; con: Persona | null;
 };
 export type Banco = {
   saldo: number | null; titular: string | null;
@@ -22,7 +22,7 @@ export type Banco = {
     enviadas: { id: string; importe: number; concepto: string | null; estado: string; fecha: string; a: Persona | null }[];
   };
 };
-export type Carnet = { numero: string; clase: "B"; expedido: string; caduca: string };
+export type Carnet = { numero: string; clase: "B"; expedido: string; caduca: string; puntos?: number; sinPuntos?: boolean };
 export type EstadoCarnet = { carnet: Carnet | null; ultimoExamen: { aciertos: number; aprobado: boolean } | null; examen: { preguntas: number; aprobar: number; banco: number } };
 export type Fotos = { perfil: string | null; documentos: string | null; firma?: string | null; firmaFecha?: string | null };
 

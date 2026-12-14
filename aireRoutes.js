@@ -21,6 +21,8 @@ import {
 import { notificar } from './push.js';
 import { buscarPersonas } from './buscarPersonas.js';
 import { apuntarDinero } from './aireWhatup.js';
+import { montarBancoPlus } from './aireBancoPlus.js';
+import { montarMultas } from './aireMultas.js';
 import {
   ACIERTOS_PARA_APROBAR, AÑOS_VALIDEZ_CARNET, PREGUNTAS_CARNET, PREGUNTAS_POR_EXAMEN,
 } from './aireExamen.js';
@@ -245,9 +247,9 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
   // PokéTienda…) queda en banco_movimientos gracias al disparador de
   // sql/023. Si la tabla aún no existe, simplemente no aporta filas.
   async function otrosMovimientos(id) {
-    if (!DISCORD_ID.test(String(id))) return { caixa: [], bet: [], banco: [], recibos: [] };
+    if (!DISCORD_ID.test(String(id))) return { caixa: [], bet: [], banco: [], recibos: [], huchas: [] };
     const leer = q => q.then(r => (r.error ? [] : r.data || []), () => []);
-    const [caixa, bet, banco, recibos] = await Promise.all([
+    const [caixa, bet, banco, recibos, huchas] = await Promise.all([
       leer(db.from('caixapan_transactions').select('id,sender_id,recipient_id,kind,amount,created_at')
         .or(`sender_id.eq.${id},recipient_id.eq.${id}`).order('created_at', { ascending: false }).limit(40)),
       leer(db.from('betpan_ledger').select('id,delta,reason,created_at').eq('user_id', id).eq('wallet_source', 'bank')
@@ -256,12 +258,19 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
         .order('created_at', { ascending: false }).limit(60)),
       leer(db.from('aire_recibos').select('id,impuesto,concepto,importe,pagado_at').eq('discord_id', id).eq('estado', 'pagado')
         .order('pagado_at', { ascending: false }).limit(30)),
+      leer(db.from('aire_hucha_movimientos').select('id,tipo,importe,created_at,aire_huchas(nombre,emoji)').eq('discord_id', id)
+        .in('tipo', ['deposito', 'retirada']).order('created_at', { ascending: false }).limit(30)),
     ]);
-    return { caixa, bet, banco, recibos };
+    return { caixa, bet, banco, recibos, huchas };
   }
 
-  function unirMovimientos(buckme, { caixa, bet, banco, recibos = [] }, id) {
+  function unirMovimientos(buckme, { caixa, bet, banco, recibos = [], huchas = [] }, id) {
     const lista = [...buckme];
+    for (const h of huchas) {
+      const nombre = `${h.aire_huchas?.emoji ? `${h.aire_huchas.emoji} ` : ''}${h.aire_huchas?.nombre || 'Hucha'}`;
+      lista.push({ id: `hu-${h.id}`, importe: h.tipo === 'deposito' ? -Number(h.importe) : Number(h.importe), concepto: null, tipo: 'banco',
+        origen: 'hucha', etiqueta: h.tipo === 'deposito' ? `A la hucha · ${nombre}` : `Desde la hucha · ${nombre}`, fecha: h.created_at, con: null });
+    }
     for (const r of recibos) {
       lista.push({ id: `tr-${r.id}`, importe: -Number(r.importe), concepto: r.concepto, tipo: 'banco',
         origen: 'hacienda', etiqueta: r.impuesto === 'ivtm' ? 'Hacienda · IVTM' : 'Hacienda · IBI', fecha: r.pagado_at, con: null });
@@ -344,6 +353,11 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
       });
     } catch (e) { next(e); }
   });
+
+  // ── Banco+: huchas, programadas, alertas y extracto (aireBancoPlus.js) ──
+  montarBancoPlus(router, { db, appError, requireResult, exigirCuenta, autorizar, personas, titular, ERRORES_SQL, LIMITES });
+  // ── Multas, puntos del carnet y panel de staff (aireMultas.js) ──────────
+  montarMultas(router, { db, appError, requireResult, exigirCuenta, autorizar, personas });
 
   // ── Movimientos del EFECTIVO (lo que el bot guarda fuera del banco) ──────
   // BetPan y Pokémon llevan libro propio; el resto sale de efectivo_movimientos
@@ -640,12 +654,13 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
     try {
       const id = req.citizenId;
       const [carnet, ultimo] = await Promise.all([
-        db.from('aire_carnets').select('numero,clase,expedido,caduca').eq('discord_id', id).limit(1).then(requireResult),
+        db.from('aire_carnets').select('*').eq('discord_id', id).limit(1).then(requireResult),
         db.from('aire_examenes').select('aciertos,aprobado,corregido_at').eq('discord_id', id).eq('tipo', 'carnet').not('corregido_at', 'is', null)
           .order('created_at', { ascending: false }).limit(1).then(requireResult),
       ]);
       res.json({
-        carnet: carnet?.[0] || null, ultimoExamen: ultimo?.[0] || null,
+        carnet: carnet?.[0] ? (({ numero, clase, expedido, caduca, sin_puntos_at, puntos }) => ({ numero, clase, expedido, caduca, puntos: puntos ?? 12, sinPuntos: !!sin_puntos_at }))(carnet[0]) : null,
+        ultimoExamen: ultimo?.[0] || null,
         examen: { preguntas: PREGUNTAS_POR_EXAMEN, aprobar: ACIERTOS_PARA_APROBAR, banco: PREGUNTAS_CARNET.length },
       });
     } catch (e) { next(e); }
@@ -653,8 +668,9 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
   router.post('/aire/carnet/examen', async (req, res, next) => {
     try {
       const id = req.citizenId;
-      const vigente = requireResult(await db.from('aire_carnets').select('caduca').eq('discord_id', id).limit(1))?.[0];
-      if (vigente && new Date(vigente.caduca) > new Date()) throw appError(409, 'Ya tienes el carnet B en vigor.');
+      const vigente = requireResult(await db.from('aire_carnets').select('*').eq('discord_id', id).limit(1))?.[0];
+      // Con el carnet sin puntos se puede volver a examinar para recuperarlo.
+      if (vigente && new Date(vigente.caduca) > new Date() && !vigente.sin_puntos_at) throw appError(409, 'Ya tienes el carnet B en vigor.');
       const indices = [...PREGUNTAS_CARNET.keys()];
       for (let i = indices.length - 1; i > 0; i--) { const j = randomInt(i + 1); [indices[i], indices[j]] = [indices[j], indices[i]]; }
       const elegidas = indices.slice(0, PREGUNTAS_POR_EXAMEN);
@@ -689,10 +705,13 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
         const hoy = new Date();
         const caduca = new Date(hoy); caduca.setUTCFullYear(caduca.getUTCFullYear() + AÑOS_VALIDEZ_CARNET);
         const numero = quien?.dpi_number ? String(quien.dpi_number) : `B${String(randomInt(1e9)).padStart(9, '0')}`;
-        carnet = requireResult(await db.from('aire_carnets').upsert({
-          discord_id: id, numero, clase: 'B', expedido: hoy.toISOString().slice(0, 10),
-          caduca: caduca.toISOString().slice(0, 10), examen: ex.id,
-        }, { onConflict: 'discord_id' }).select('numero,clase,expedido,caduca'))?.[0] || null;
+        const fila = { discord_id: id, numero, clase: 'B', expedido: hoy.toISOString().slice(0, 10), caduca: caduca.toISOString().slice(0, 10), examen: ex.id };
+        // Con sql/031 el carnet vuelve a 12 puntos; sin esas columnas, se guarda igual.
+        let r = await db.from('aire_carnets').upsert({ ...fila, puntos: 12, sin_puntos_at: null }, { onConflict: 'discord_id' }).select('numero,clase,expedido,caduca');
+        if (r.error && /puntos/.test(String(r.error.message))) r = await db.from('aire_carnets').upsert(fila, { onConflict: 'discord_id' }).select('numero,clase,expedido,caduca');
+        carnet = requireResult(r)?.[0] || null;
+        if (carnet) carnet.puntos = 12;
+        if (carnet) carnet.sinPuntos = false;
       }
       res.json({ aciertos, total: ex.preguntas.length, aprobado, correctas, carnet });
     } catch (e) { next(e); }

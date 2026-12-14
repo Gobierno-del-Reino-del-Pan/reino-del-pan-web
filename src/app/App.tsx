@@ -13,6 +13,10 @@ import Buscar from "./pantallas/Buscar";
 const Cartera = lazy(() => import("./pantallas/Cartera"));
 const Dpi = lazy(() => import("./pantallas/Dpi"));
 const Banco = lazy(() => import("./pantallas/Banco"));
+const Multas = lazy(() => import("./pantallas/Multas"));
+const PanelStaff = lazy(() => import("./pantallas/Multas").then(m => ({ default: m.PanelStaff })));
+const Huchas = lazy(() => import("./pantallas/BancoPlus").then(m => ({ default: m.Huchas })));
+const Programadas = lazy(() => import("./pantallas/BancoPlus").then(m => ({ default: m.Programadas })));
 const Electa = lazy(() => import("./pantallas/Electa"));
 const Mas = lazy(() => import("./pantallas/Mas"));
 const Ajustes = lazy(() => import("./pantallas/Ajustes"));
@@ -60,7 +64,7 @@ function useTema() {
 function BarraPestanas({ abrirBuscar }: { abrirBuscar: () => void }) {
   const [ruta, ir] = useLocation();
   const activa = PESTANAS.find(p => p.ruta !== "/" && (ruta === p.ruta || ruta.startsWith(p.ruta + "/")))?.ruta
-    ?? (ruta === "/dpi" || ruta === "/carnet" ? "/cartera" : ruta === "/ajustes" || ruta.startsWith("/tramites") || ruta === "/whatup" ? "/mas" : "/");
+    ?? (ruta === "/dpi" || ruta === "/carnet" ? "/cartera" : ruta === "/huchas" ? "/banco" : ruta === "/ajustes" || ruta.startsWith("/tramites") || ruta === "/whatup" || ruta === "/multas" || ruta === "/staff" ? "/mas" : "/");
   return (
     <nav className="ap-tabbar" aria-label="Secciones">
       <div className="ap-tabs g">
@@ -126,6 +130,10 @@ function Contenido() {
               <Route path="/dpi"><Dpi yo={yo.datos} recargar={yo.recargar} /></Route>
               <Route path="/banco"><Banco yo={yo.datos} /></Route>
               <Route path="/banco/pagar"><Banco yo={yo.datos} /></Route>
+              <Route path="/banco/programadas"><Programadas /></Route>
+              <Route path="/huchas"><Huchas /></Route>
+              <Route path="/multas"><Multas /></Route>
+              <Route path="/staff"><PanelStaff /></Route>
               <Route path="/carnet"><Carnet yo={yo.datos} /></Route>
               <Route path="/entrenador"><Entrenador yo={yo.datos} /></Route>
               <Route path="/sanitaria"><Sanitaria yo={yo.datos} /></Route>

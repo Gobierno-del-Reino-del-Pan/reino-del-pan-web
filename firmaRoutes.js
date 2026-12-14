@@ -96,13 +96,13 @@ export function comprobarFirma(clavePublicaB64, texto, firmaB64) {
 // ── PDF ─────────────────────────────────────────────────────────────────────
 // Las fuentes estándar del PDF solo cubren WinAnsi: se sustituyen los caracteres que no caben.
 const EXTRA_WINANSI = new Set('€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ');
-function winansi(t) {
+export function winansi(t) {
   return String(t ?? '').replace(/\r\n?/g, '\n').replace(/\t/g, '    ')
     .replace(/[​-‍️]/g, '')
     .replace(/[\u{10000}-\u{10FFFF}]/gu, '')  // emojis y otros símbolos fuera del PDF estándar
     .split('').map(c => (c === '\n' || (c >= ' ' && c.charCodeAt(0) <= 0xff && !(c.charCodeAt(0) >= 0x7f && c.charCodeAt(0) < 0xa0)) || EXTRA_WINANSI.has(c)) ? c : '?').join('');
 }
-function partirLineas(texto, fuente, tam, ancho) {
+export function partirLineas(texto, fuente, tam, ancho) {
   const lineas = [];
   for (const parrafo of winansi(texto).split('\n')) {
     if (!parrafo.trim()) { lineas.push(''); continue; }
@@ -552,6 +552,22 @@ export async function vistaPreviaNotificacion(db, { emisorId, body }) {
     firmante: f ? { nombre: f.nombre, cargo: f.cargo, huella: f.huella } : null, emitida_at: ahora,
     plazo_dias: n.plazoDias, plazo_hasta: plazoHasta(n.plazoDias), documentos: docs });
 }
+
+/**
+ * Firma con PIN un contenido cualquiera (p. ej. una multa) con la firma
+ * electrónica de `id`. Devuelve lo necesario para comprobarla después.
+ */
+export async function firmarContenido(db, id, { firmaId, pin, contenido }) {
+  const p = validarPin(pin);
+  const f = await elegirFirma(db, id, firmaId);
+  if (!f) throw appError(409, 'Primero crea tu firma electrónica en la Sede de Tramitación.');
+  if (f.pin_temporal) throw appError(409, 'Esta firma tiene un PIN temporal. Cámbialo en el Portafirmas antes de firmar.');
+  const clave = await abrirConPin(db, f, p);
+  const texto = canonico(contenido);
+  return { firma_id: f.id, nombre: f.nombre, cargo: f.cargo, huella: f.huella, texto, firma: firmar(clave, texto) };
+}
+/** Firmas activas de `id` (sin claves). */
+export async function firmasDe(db, id) { return (await misFirmas(db, id)).map(firmaPublica); }
 
 /**
  * Firma y emite una notificación / requerimiento / resolución.

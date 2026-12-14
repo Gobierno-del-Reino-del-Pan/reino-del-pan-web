@@ -1,7 +1,8 @@
-import { FileText, Inbox, Users, Sparkles, Award, Settings, Globe, BookOpen, TrainFront, Trophy, PenLine, HelpCircle, Car, Landmark } from "lucide-react";
+import { Receipt, FileText, Inbox, Users, Sparkles, Award, Settings, Globe, BookOpen, TrainFront, Trophy, PenLine, HelpCircle, Car, Landmark } from "lucide-react";
 import { type Yo, useDatos } from "../datos";
 import { Pantalla, Fila, Avatar } from "../componentes";
 import { useFotos, avatarDe } from "../fase3";
+import { FilaStaff } from "./Multas";
 
 export default function Mas({ yo }: { yo: Yo }) {
   const miFoto = avatarDe(yo, useFotos().datos, "perfil", 256);
@@ -17,12 +18,14 @@ export default function Mas({ yo }: { yo: Yo }) {
         <Fila icono={<img src="/app/whatup.png" alt="" width={32} height={32} style={{ borderRadius: "50%" }} />} color="transparent" titulo="WhatUP" sub="Chats y grupos con otros ciudadanos" href="/whatup"
           derecha={sinLeer ? <span style={{ minWidth: 22, height: 22, padding: "0 7px", borderRadius: 99, fontSize: 12.5, fontWeight: 700, display: "grid", placeItems: "center", color: "#fff", background: "#22aed6" }}>{sinLeer > 99 ? "99+" : sinLeer}</span> : undefined} />
       </div>
+      <FilaStaff />
 
       <div className="ap-seccion">Carpeta Ciudadana</div>
       <div className="g ap-lista">
         <Fila icono={<FileText size={18} />} color="#5856d6" titulo="Trámites" sub="Partidos, certificados y renovaciones" href="/tramites" />
         <Fila icono={<Inbox size={18} />} color="#ff9500" titulo="Notificaciones" sub="Avisos y notificaciones oficiales" href="/notificaciones" />
         <Fila icono={<Car size={18} />} color="#0a84ff" titulo="Carnet de conducir" sub="Permiso B: examen y carnet" href="/carnet" />
+        <Fila icono={<Receipt size={18} />} color="#ff3b30" titulo="Multas" sub="Multas y puntos del carnet" href="/multas" />
         <Fila icono={<Landmark size={18} />} color="#7c3aed" titulo="Vehículos y vivienda" sub="Matrícula, IVTM e IBI" href="/bienes" />
         <Fila icono={<Users size={18} />} color="#ff2d55" titulo="Familia" sub="Registro Civil: bodas y adopciones" href="/familia" />
         <Fila icono={<Sparkles size={18} />} color="#af52de" titulo="Rotomi" sub="Tu PC Pokémon" href="/rotomi" />

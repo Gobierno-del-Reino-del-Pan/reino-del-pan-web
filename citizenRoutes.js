@@ -8,7 +8,7 @@ import { fotosDe } from './fotos.js';
 import { notificar } from './push.js';
 import { montarAireDocumentos } from './aireDocumentos.js';
 import { montarAireBienes } from './aireBienes.js';
-import { montarAireWhatup } from './aireWhatup.js';
+import { montarAireWhatup, chatDirectoEntre, apuntarPokemon } from './aireWhatup.js';
 import { progresoNivel, temporadaActual } from "./nivelesCurva.js";
 import { Router, json, raw } from 'express';
 import { randomUUID } from 'node:crypto';
@@ -392,11 +392,17 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
 
   router.post('/pokemon/transfer', async (req, res, next) => {
     try {
-      const { captureId, recipientId } = req.body || {};
+      const { captureId, recipientId, chat } = req.body || {};
       if (!Number.isSafeInteger(captureId) || captureId <= 0 || !DISCORD_ID.test(String(recipientId || '')))
         throw appError(400, 'Selecciona una captura y un usuario válidos.');
       if (String(recipientId) === req.citizenId) throw appError(400, 'No puedes transferirte un Pokémon a ti mismo.');
-      const captura = (await supabaseAdmin.from('capturas').select('pokemon_name,is_shiny,level').eq('id', captureId).eq('discord_id', req.citizenId).limit(1)).data?.[0];
+      // Desde WhatUP: tiene que ser su chat directo y sin bloqueos.
+      if (chat) {
+        const c = await chatDirectoEntre(supabaseAdmin, chat, req.citizenId, String(recipientId));
+        if (!c.ok) throw appError(400, 'Ese chat no es con esta persona.');
+        if (c.bloqueado) throw appError(403, 'No puedes enviar nada a esta persona.');
+      }
+      const captura = (await supabaseAdmin.from('capturas').select('pokemon_id,pokemon_name,is_shiny,level,ball_used').eq('id', captureId).eq('discord_id', req.citizenId).limit(1)).data?.[0];
       const result = await supabaseAdmin.rpc('transferir_captura_paniense', {
         p_capture_id: captureId, p_sender_id: req.citizenId, p_recipient_id: String(recipientId),
       });
@@ -406,6 +412,11 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
           throw appError(503, 'Rotomi no puede transferir: falta la función SQL transferir_captura_paniense. Ejecuta sql/001_rotomi_transferencias.sql en Supabase y comprueba capturas.id.');
         throw result.error;
       }
+      let enChat = null;
+      if (chat && captura) {
+        enChat = await apuntarPokemon(supabaseAdmin, { chat, autor: req.citizenId, otro: String(recipientId), captura })
+          .catch(e => { console.error('[whatup pokemon]', e?.message || e); return null; });
+      }
       // Aviso (y push) a quien lo recibe: abre su Rotomi en la app.
       const emisor = (await supabaseAdmin.from('usuarios').select('username').eq('discord_id', req.citizenId).limit(1)).data?.[0]?.username;
       const nombre = captura?.pokemon_name ? String(captura.pokemon_name) : 'un Pokémon';
@@ -413,9 +424,9 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
         discordId: String(recipientId), tipo: 'rotomi',
         titulo: `Has recibido ${captura?.is_shiny ? '✨ ' : ''}${nombre}`.slice(0, 120),
         cuerpo: `${emisor ? '@' + emisor : 'Un entrenador'} te ha enviado ${nombre}${captura?.level ? ` (Nv. ${captura.level})` : ''} a tu PC de Rotomi.`,
-        enlace: '/app/rotomi',
+        enlace: enChat ? `/app/whatup/${chat}` : '/app/rotomi',
       }).catch(() => {});
-      res.json({ ok: true });
+      res.json({ ok: true, mensaje: enChat });
     } catch (error) { next(error); }
   });
 
