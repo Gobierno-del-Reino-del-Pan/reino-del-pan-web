@@ -144,6 +144,7 @@ async function pdfJustificante(db, t, origen) {
       [`Verificable en ${url}`, 'enlace'],
     ] },
     urlVerificacion: url,
+    selloAire: t.via === 'aire',
     pie: `Registro ${t.numero} · CSV ${t.justificante_csv}`,
   });
 }
@@ -184,7 +185,7 @@ async function nombresDe(db, ids) {
   return new Map(filas.map(u => [String(u.discord_id), u]));
 }
 
-const CAMPOS_EXP = 'id,numero,discord_id,procedimiento,asunto,expone,solicita,datos,estado,respuesta,canal_id,asignado_a,asignado_at,derivado_admin,derivado_por,derivado_motivo,derivado_at,justificante_csv,plazo_hasta,ultima_actividad_at,created_at,updated_at,canal_cerrado_at,registrado_por';
+const CAMPOS_EXP = 'id,numero,discord_id,procedimiento,asunto,expone,solicita,datos,estado,respuesta,canal_id,asignado_a,asignado_at,derivado_admin,derivado_por,derivado_motivo,derivado_at,justificante_csv,plazo_hasta,ultima_actividad_at,created_at,updated_at,canal_cerrado_at,registrado_por,via';
 
 /** Expediente completo. `interno` añade notas internas y datos de tramitación. */
 async function detalleExpediente(db, t, { interno }) {
@@ -245,14 +246,14 @@ function resumen(t, procs, nombres) {
  * canal de Discord y aviso al interesado). Lo usan el Registro (el ciudadano) y la
  * Sede (un tramitador que lo registra en nombre de alguien).
  */
-async function registrarExpediente(db, req, { proc, discordId, asunto, expone, solicita, datos, docs, registradoPor = null, asignar = false }) {
+async function registrarExpediente(db, req, { proc, discordId, asunto, expone, solicita, datos, docs, registradoPor = null, asignar = false, via = 'web' }) {
   const { data: numero, error } = await db.rpc('registro_siguiente_numero', { p_codigo: proc.codigo });
   if (error || !numero) throw error || appError(500, 'No se pudo asignar el número de registro.');
   const momento = ahora();
   const t = ok(await db.from('carpeta_tramites').insert({
     numero, discord_id: discordId, tipo: proc.codigo, procedimiento: proc.codigo, asunto,
     detalle: expone.slice(0, 2000), expone, solicita, datos, estado: asignar ? 'en_revision' : 'recibido',
-    justificante_csv: generarJustificante(), created_at: momento, updated_at: momento, ultima_actividad_at: momento,
+    justificante_csv: generarJustificante(), via, created_at: momento, updated_at: momento, ultima_actividad_at: momento,
     ...(registradoPor ? { registrado_por: registradoPor } : {}),
     ...(asignar && registradoPor ? { asignado_a: registradoPor, asignado_at: momento } : {}),
   }).select(CAMPOS_EXP).single());
@@ -395,7 +396,8 @@ export function createRegistroRouter({ supabaseAdmin: db, getViewerId }) {
       if ((abiertos || 0) >= MAX_ABIERTOS) throw appError(429, `Tienes ${abiertos} expedientes abiertos. Espera a que se resuelva alguno o aporta en uno de ellos.`);
       if ((hoy || 0) >= MAX_AL_DIA) throw appError(429, 'Has presentado demasiados escritos hoy. Vuelve a intentarlo mañana.');
       const docs = await comprobarDocumentos(db, b.documentos, req.citizenId);
-      const t = await registrarExpediente(db, req, { proc, discordId: req.citizenId, asunto, expone, solicita, datos, docs });
+      const via = req.body?.via === 'aire' ? 'aire' : 'web';
+      const t = await registrarExpediente(db, req, { proc, discordId: req.citizenId, asunto, expone, solicita, datos, docs, via });
       res.status(201).json({ expediente: await detalleExpediente(db, t, { interno: false }) });
     } catch (e) { next(e); }
   });

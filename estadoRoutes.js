@@ -8,6 +8,7 @@
  * Trámites con número de expediente · Hacienda · Registro de accesos ·
  * Descarga de mis datos · Suscripciones push de la PWA.
  */
+import { CSV_FIRMA, verificarFirma } from './aireDocumentos.js';
 import { randomBytes } from 'node:crypto';
 import { MODOS_QR, crearCodigoQr } from './dpiQr.js';
 import { clavePublicaPush, pushDisponible } from './push.js';
@@ -400,6 +401,12 @@ export function verificarCertificado(db) {
       try {
         const n = await verificarNotificacion(db, codigo);
         return n ? res.json({ notificacion: n }) : res.status(404).json({ error: 'No existe ninguna notificación con ese código.' });
+      } catch { return res.status(500).json({ error: 'No se pudo comprobar ahora mismo.' }); }
+    }
+    if (CSV_FIRMA.test(codigo)) {
+      try {
+        const f = await verificarFirma(db, codigo);
+        return f ? res.json({ firma: f }) : res.status(404).json({ error: 'No existe ninguna firma con ese código.' });
       } catch { return res.status(500).json({ error: 'No se pudo comprobar ahora mismo.' }); }
     }
     if (esJustificante(codigo)) {

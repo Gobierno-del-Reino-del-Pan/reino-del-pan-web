@@ -2,11 +2,11 @@
 import { startAuthentication, startRegistration, browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { api, useDatos, type Yo } from "./datos";
 
-export type Persona = { id: string; usuario: string | null; avatar: string | null };
+export type Persona = { id: string; usuario: string | null; avatar: string | null; nombre?: string | null };
 export type Movimiento = {
-  id: string; importe: number; concepto: string | null; tipo: "envio" | "solicitud" | "qr" | "iban" | "banco"; fecha: string;
+  id: string; importe: number; concepto: string | null; tipo: "envio" | "solicitud" | "qr" | "iban" | "banco" | "efectivo"; fecha: string;
   /** De dónde sale: BuckMe, CaixaPan, BetPan, ingreso/retirada de efectivo, tienda o el bot de economía. */
-  origen?: "buckme" | "caixapan" | "betpan" | "efectivo" | "tienda" | "bot"; etiqueta?: string; con: Persona | null;
+  origen?: "buckme" | "caixapan" | "betpan" | "efectivo" | "tienda" | "bot" | "pokemon" | "trabajo" | "robo"; etiqueta?: string; con: Persona | null;
 };
 export type Banco = {
   saldo: number | null; titular: string | null;
@@ -24,7 +24,7 @@ export type Banco = {
 };
 export type Carnet = { numero: string; clase: "B"; expedido: string; caduca: string };
 export type EstadoCarnet = { carnet: Carnet | null; ultimoExamen: { aciertos: number; aprobado: boolean } | null; examen: { preguntas: number; aprobar: number; banco: number } };
-export type Fotos = { perfil: string | null; documentos: string | null };
+export type Fotos = { perfil: string | null; documentos: string | null; firma?: string | null; firmaFecha?: string | null };
 
 export const useBanco = () => useDatos<Banco>("/api/citizen/aire/banco");
 export const useCarnet = () => useDatos<EstadoCarnet>("/api/citizen/aire/carnet");

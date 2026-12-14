@@ -146,7 +146,7 @@ function Nuevo() {
     if (!proc) return;
     setEnviando(true); setError(null);
     try {
-      const r = await api<{ expediente: { id: number } }>("/api/registro/expedientes", { method: "POST", body: JSON.stringify({ procedimiento: proc.codigo, asunto, expone, solicita, campos, documentos: docs }) });
+      const r = await api<{ expediente: { id: number } }>("/api/registro/expedientes", { method: "POST", body: JSON.stringify({ procedimiento: proc.codigo, asunto, expone, solicita, campos, documentos: docs, via: "aire" }) });
       avisar("Escrito presentado"); ir(`/tramites/${r.expediente.id}`);
     } catch (e) { setError((e as Error).message); } finally { setEnviando(false); }
   }

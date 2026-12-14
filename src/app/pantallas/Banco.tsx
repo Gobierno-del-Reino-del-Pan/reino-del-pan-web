@@ -3,9 +3,9 @@ import { useLocation, useSearch } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Eye, EyeOff, Send, QrCode, HandCoins, ScanLine, Copy, ShieldCheck, KeyRound, CreditCard, Trash2, Plus,
-  ArrowDownLeft, ArrowUpRight, Search, Landmark, Banknote, Lock, Check, X, Clock, Dices, ShoppingBag, Smartphone, Bot,
+  ArrowDownLeft, ArrowUpRight, Search, Banknote, Lock, Check, X, Clock, Dices, ShoppingBag, Smartphone, Bot, Sparkles, Briefcase, VenetianMask,
 } from "lucide-react";
-import { type Yo, api, useAjustes, useEconomia, pd, num, hace } from "../datos";
+import { type Yo, api, useAjustes, useEconomia, useDatos, pd, num, hace } from "../datos";
 import { Pantalla, Fila, Hoja, Qr, Segmentado, Avatar, Interruptor, avisar, muelle, usePantallaEncendida } from "../componentes";
 import {
   type Banco as TBanco, type Movimiento, type Firma, type Persona, useBanco, formatoIban, leerImporte, darDeAltaPasskey,
@@ -44,6 +44,7 @@ export default function Banco({ yo }: { yo: Yo }) {
   const recargar = banco.recargar;
   const oc = ocultarSaldos ? "ap-oculto" : "";
   const piel = pielDe(estiloBanco);
+  const [verMovs, setVerMovs] = useState<"banco" | "efectivo">("banco");
 
   const abrirQr = useCallback(async (ficha: string) => {
     try {
@@ -122,9 +123,10 @@ export default function Banco({ yo }: { yo: Yo }) {
         <Limites b={b} />
 
         <div className="ap-seccion">Movimientos</div>
-        {b.movimientos?.length ? <div className="g ap-lista">
+        <div style={{ marginBottom: 10 }}><Segmentado id="movs" valor={verMovs} cambiar={setVerMovs} opciones={[{ v: "banco", t: "Banco" }, { v: "efectivo", t: "Efectivo" }]} /></div>
+        {verMovs === "banco" ? (b.movimientos?.length ? <div className="g ap-lista">
           {b.movimientos.slice(0, 30).map(m => <FilaMovimiento key={m.id} m={m} oc={oc} />)}
-        </div> : <div className="g ap-vacio">Aún no hay movimientos en tu cuenta.</div>}
+        </div> : <div className="g ap-vacio">Aún no hay movimientos en tu cuenta.</div>) : <MovimientosEfectivo oc={oc} />}
 
         {!!b.solicitudes?.enviadas.length && <>
           <div className="ap-seccion">Lo que has pedido</div>
@@ -157,11 +159,6 @@ export default function Banco({ yo }: { yo: Yo }) {
             })} />} flecha={false} />
         </div>
       </>}
-
-      <div className="ap-seccion">Más</div>
-      <div className="g ap-lista">
-        <Fila icono={<Landmark size={18} />} titulo="Web del Laboral Panian Bank" sub={estiloBanco !== "lpb" ? `Tu cuenta es de LPB; ${piel.nombre} es solo el aspecto` : undefined} href="/lpb" externo />
-      </div>
 
       {/* ── Hojas ── */}
       <ElegirPin abierta={abrir} cerrar={() => setAbrir(false)} titulo="Elige tu PIN" listo={async pin => {
@@ -291,17 +288,17 @@ function HojaEnviar({ paso, cerrar, b, continuar }: {
     <Hoja abierta cerrar={cerrar} titulo={paso.tipo === "enviar" ? "Enviar dinero" : "Pedir dinero"}>
       <AnimatePresence mode="wait" initial={false}>
         {!destino ? <motion.div key="quien" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
-          {paso.tipo === "enviar" && <div style={{ marginBottom: 12 }}><Segmentado id="destino" valor={modo} cambiar={v => { setModo(v); setQ(""); }} opciones={[{ v: "usuario", t: "@usuario" }, { v: "iban", t: "IBAN" }]} /></div>}
+          {paso.tipo === "enviar" && <div style={{ marginBottom: 12 }}><Segmentado id="destino" valor={modo} cambiar={v => { setModo(v); setQ(""); }} opciones={[{ v: "usuario", t: "Persona" }, { v: "iban", t: "IBAN" }]} /></div>}
           <label className="ap-campo"><span>{modo === "usuario" ? "¿A quién?" : "IBAN paniense"}</span>
             <div style={{ position: "relative" }}>
               <input className="ap-input" autoFocus value={q} onChange={e => setQ(e.target.value)} inputMode={modo === "iban" ? "text" : "search"} autoCapitalize={modo === "iban" ? "characters" : "none"} autoCorrect="off" spellCheck={false}
-                placeholder={modo === "usuario" ? "@usuario de Discord" : "PN00 0000 0000 0000 0000 0000"} style={{ paddingLeft: 40 }} />
+                placeholder={modo === "usuario" ? "Nombre, @usuario o DPI" : "PN00 0000 0000 0000 0000 0000"} style={{ paddingLeft: 40 }} />
               <Search size={18} style={{ position: "absolute", left: 13, top: 15, color: "var(--tinta-3)" }} />
             </div>
           </label>
           {error && <p className="ap-aviso" style={{ color: "var(--mal)" }}>{error}</p>}
           {lista.length > 0 && <div className="g ap-lista">
-            {lista.map(p => <Fila key={p.id} icono={<Avatar id={p.id} avatar={p.avatar} tam={30} />} color="transparent" titulo={`@${p.usuario}`}
+            {lista.map(p => <Fila key={p.id} icono={<Avatar id={p.id} avatar={p.avatar} tam={30} />} color="transparent" titulo={p.nombre || `@${p.usuario}`} sub={p.nombre ? `@${p.usuario}` : undefined}
               onClick={() => setDestino(modo === "iban" ? { persona: p, iban: q.replace(/\s/g, "").toUpperCase() } : { persona: p })} />)}
           </div>}
           {!lista.length && !error && <p className="ap-sub" style={{ fontSize: 13.5, textAlign: "center", margin: "18px 0 6px" }}>{buscando ? "Buscando…" : modo === "usuario" ? "Solo aparecen ciudadanos con DPI verificado." : "Escribe el IBAN completo (24 caracteres)."}</p>}
@@ -407,7 +404,24 @@ const ORIGENES: Record<string, { I: typeof Bot; color: string }> = {
   efectivo: { I: Banknote, color: "#3a8a3a" },
   tienda: { I: ShoppingBag, color: "#b06a00" },
   bot: { I: Bot, color: "#5b5bd6" },
+  pokemon: { I: Sparkles, color: "#d97706" },
+  trabajo: { I: Briefcase, color: "#2563eb" },
+  robo: { I: VenetianMask, color: "#6b7280" },
 };
+
+/** Lo que pasa por el efectivo del bot (trabajos, robos, BetPan, Pokémon…). */
+function MovimientosEfectivo({ oc }: { oc: string }) {
+  const d = useDatos<{ efectivo: number | null; movimientos: Movimiento[] }>("/api/citizen/aire/banco/efectivo");
+  if (!d.datos) return <div className="g ap-vacio">{d.error || "Cargando…"}</div>;
+  return <>
+    <div className="g ap-lista" style={{ marginBottom: 10 }}>
+      <Fila icono={<Banknote size={18} />} color="#3a8a3a" titulo="Efectivo ahora" derecha={<b className={oc}>{d.datos.efectivo != null ? pd(d.datos.efectivo) : "—"}</b>} flecha={false} />
+    </div>
+    {d.datos.movimientos.length ? <div className="g ap-lista">
+      {d.datos.movimientos.slice(0, 40).map(m => <FilaMovimiento key={m.id} m={m} oc={oc} />)}
+    </div> : <div className="g ap-vacio">Aún no hay movimientos de efectivo.</div>}
+  </>;
+}
 const SUB_BUCKME: Record<string, string> = { envio: "BuckMe", solicitud: "Solicitud pagada", qr: "Pago con QR", iban: "Transferencia IBAN" };
 
 function FilaMovimiento({ m, oc }: { m: Movimiento; oc: string }) {

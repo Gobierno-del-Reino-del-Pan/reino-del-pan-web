@@ -11,6 +11,7 @@
  * texto, firmante y fecha). El PDF lleva ese contenido, la firma, la huella de la
  * clave y un Código Seguro de Verificación (CSV) con QR a /verificar/CSV.
  */
+import { SELLO_AIRE_PNG_BASE64 } from './selloAire.js';
 import { createCipheriv, createDecipheriv, createHash, createPrivateKey, createPublicKey,
   generateKeyPairSync, randomBytes, scryptSync, sign, verify } from 'node:crypto';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
@@ -214,6 +215,18 @@ export async function pdfOficial(d) {
   if (qr) pag.drawImage(qr, { x: M + ANCHO - 112, y: fyTop - altoFirma + 10, width: 102, height: 102 });
   let by = fyTop - 18;
   for (const [l, f, s, c] of lineasCierre) { pag.drawText(l, { x: M + 12, y: by, size: s, font: f, color: c }); by -= s + 4; }
+  y = fyTop - altoFirma;
+
+  // Trámite hecho desde Aiяǝ: logo doble Estado + Aiяǝ, centrado al final.
+  if (d.selloAire) {
+    const sello = await pdf.embedPng(Buffer.from(SELLO_AIRE_PNG_BASE64, 'base64'));
+    const ancho = 130, alto = ancho * sello.height / sello.width;
+    espacio(alto + 34);
+    pag.drawImage(sello, { x: (A4[0] - ancho) / 2, y: y - 14 - alto, width: ancho, height: alto });
+    const t = 'Trámite realizado desde la app del Estado Paniense';
+    const w = normal.widthOfTextAtSize(t, 7.5);
+    pag.drawText(t, { x: (A4[0] - w) / 2, y: y - 26 - alto, size: 7.5, font: normal, color: gris });
+  }
 
   paginas.forEach((p, i) => {
     const pie = winansi(`${d.pie || ''} · Página ${i + 1} de ${paginas.length}`.replace(/^ · /, ''));

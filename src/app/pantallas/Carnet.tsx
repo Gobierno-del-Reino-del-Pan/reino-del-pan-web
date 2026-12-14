@@ -86,7 +86,7 @@ export default function Carnet({ yo }: { yo: Yo }) {
               {p.opciones.map((o, k) => <motion.button key={k} whileTap={{ scale: .97 }} className="g" disabled={ocupado} onClick={() => void responder(k)}
                 style={{ padding: "16px 16px", borderRadius: 18, textAlign: "left", fontSize: 16, fontWeight: 560, display: "flex", gap: 12, alignItems: "center",
                   outline: resp[i] === k ? "2px solid var(--acento)" : undefined }}>
-                <span style={{ width: 28, height: 28, borderRadius: 99, display: "grid", placeItems: "center", background: "var(--vidrio-fuerte)", fontWeight: 700, flexShrink: 0 }}>{"ABC"[k]}</span>{o}</motion.button>)}
+                <span style={{ width: 28, height: 28, borderRadius: 99, display: "grid", placeItems: "center", background: "var(--vidrio-fuerte)", fontWeight: 700, flexShrink: 0 }}>{"ABCD"[k]}</span>{o}</motion.button>)}
             </div>
           </motion.div>
         </AnimatePresence>

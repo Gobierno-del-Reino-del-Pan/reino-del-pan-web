@@ -19,6 +19,7 @@ import {
   verifyAuthenticationResponse, verifyRegistrationResponse,
 } from '@simplewebauthn/server';
 import { notificar } from './push.js';
+import { buscarPersonas } from './buscarPersonas.js';
 import {
   ACIERTOS_PARA_APROBAR, AÑOS_VALIDEZ_CARNET, PREGUNTAS_CARNET, PREGUNTAS_POR_EXAMEN,
 } from './aireExamen.js';
@@ -37,6 +38,11 @@ const FOTO_BUCKET = 'aire-fotos';
 // Etiquetas de los movimientos que no son BuckMe.
 const CAIXA = { nfc_payment: 'Pago con móvil · CaixaPan', transfer: 'Transferencia · CaixaPan', invoice: 'Factura · CaixaPan', invoice_payment: 'Factura · CaixaPan' };
 const JUEGOS = { deportes: 'Apuestas deportivas', blackjack: 'Blackjack', roulette: 'Ruleta', slots: 'Tragaperras', krule: 'K-Rule', coin: 'Cara o cruz', dice: 'Dados', bingo: 'Bingo' };
+const MOTIVO_EFECTIVO = {
+  deposito: ['efectivo', 'Ingreso en el banco'], retirada: ['efectivo', 'Retirada del banco'],
+  trabajo: ['trabajo', 'Trabajo'], robo: ['robo', 'Robo'], crimen: ['robo', 'Crimen'], pluriempleo: ['trabajo', 'Pluriempleo'],
+  cobro_rol: ['trabajo', 'Cobro de rol'], tienda: ['tienda', 'Compra en tienda'],
+};
 export function etiquetaBetpan(motivo) {
   const p = String(motivo || '').split(':');
   if (p[0] !== 'betpan') return 'BetPan';
@@ -332,6 +338,43 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
     } catch (e) { next(e); }
   });
 
+  // ── Movimientos del EFECTIVO (lo que el bot guarda fuera del banco) ──────
+  // BetPan y Pokémon llevan libro propio; el resto sale de efectivo_movimientos
+  // (sql/026). Si esa tabla no existe aún, solo se ven los otros dos.
+  router.get('/aire/banco/efectivo', async (req, res, next) => {
+    try {
+      const id = req.citizenId;
+      if (!DISCORD_ID.test(String(id))) throw appError(400, 'Usuario no válido.');
+      const leer = q => q.then(r => (r.error ? [] : r.data || []), () => []);
+      const [eco, bet, poke, efe] = await Promise.all([
+        db.from('users_economy').select('cash').eq('id', id).limit(1).then(requireResult),
+        leer(db.from('betpan_ledger').select('id,delta,reason,created_at').eq('user_id', id).eq('wallet_source', 'cash')
+          .order('created_at', { ascending: false }).limit(40)),
+        leer(db.from('pokemon_panedas_ledger').select('event_key,amount,reason,created_at').eq('discord_id', id)
+          .order('created_at', { ascending: false }).limit(40)),
+        leer(db.from('efectivo_movimientos').select('id,delta,motivo,created_at').eq('discord_id', id)
+          .order('created_at', { ascending: false }).limit(60)),
+      ]);
+      const lista = [
+        ...bet.map(b => ({ id: `bp-${b.id}`, importe: Number(b.delta), origen: 'betpan', etiqueta: etiquetaBetpan(b.reason), fecha: b.created_at })),
+        ...poke.map(p => ({ id: `pk-${p.event_key}`, importe: Number(p.amount), origen: 'pokemon', etiqueta: 'Pokémon · Panedas', fecha: p.created_at })),
+      ];
+      const visto = new Set(lista.map(m => `${new Date(m.fecha).getTime()}|${m.importe}`));
+      for (const e of efe) {
+        const importe = Number(e.delta);
+        if (visto.has(`${new Date(e.created_at).getTime()}|${importe}`)) continue;
+        const [origen, etiqueta] = MOTIVO_EFECTIVO[e.motivo] || ['bot', importe > 0 ? 'Cobro en efectivo' : 'Gasto en efectivo'];
+        lista.push({ id: `ef-${e.id}`, importe, origen, etiqueta, fecha: e.created_at });
+      }
+      res.set('Cache-Control', 'private, no-store');
+      res.json({
+        efectivo: eco?.[0] ? Number(eco[0].cash) || 0 : null,
+        movimientos: lista.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 60)
+          .map(m => ({ ...m, concepto: null, tipo: 'efectivo', con: null })),
+      });
+    } catch (e) { next(e); }
+  });
+
   // Abrir la cuenta: genera IBAN y tarjeta y guarda el PIN cifrado.
   router.post('/aire/banco/abrir', async (req, res, next) => {
     try {
@@ -388,22 +431,17 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
         const p = (await personas([c[0].discord_id])).get(String(c[0].discord_id));
         return res.json({ personas: p ? [p] : [] });
       }
-      const q = String(req.query.q || '').trim().replace(/^@/, '');
+      // Por @usuario, nombre y apellidos o DPI; solo ciudadanos verificados con cartera.
+      const q = String(req.query.q || '').trim();
       if (q.length < 2) return res.json({ personas: [] });
-      if (q.length > 40 || /[%_*(),\\]/.test(q)) throw appError(400, 'Escribe un nombre de usuario válido.');
-      const filas = requireResult(await db.from('usuarios').select('discord_id').ilike('username', `%${q}%`).limit(20)) || [];
-      const ids = filas.map(f => String(f.discord_id)).filter(i => i !== req.citizenId);
-      if (!ids.length) return res.json({ personas: [] });
-      const [eco, ver] = await Promise.all([
-        db.from('users_economy').select('id').in('id', ids).then(requireResult),
-        db.from('verificados').select('discord_id').in('discord_id', ids).then(requireResult),
-      ]);
-      const conEco = new Set((eco || []).map(e => String(e.id)));
-      const conDpi = new Set((ver || []).map(v => String(v.discord_id)));
-      const gente = await personas(ids.filter(i => conEco.has(i) && conDpi.has(i)));
-      const lista = [...gente.values()].sort((a, b) =>
-        (a.usuario?.toLowerCase() === q.toLowerCase() ? -1 : 0) - (b.usuario?.toLowerCase() === q.toLowerCase() ? -1 : 0)
-        || String(a.usuario).localeCompare(String(b.usuario)));
+      if (q.length > 40) throw appError(400, 'Escribe menos de 40 letras.');
+      const halladas = (await buscarPersonas(db, q, { soloVerificados: true })).filter(p => p.id !== req.citizenId);
+      if (!halladas.length) return res.json({ personas: [] });
+      const ids = halladas.map(p => p.id);
+      const eco = requireResult(await db.from('users_economy').select('id').in('id', ids)) || [];
+      const conEco = new Set(eco.map(e => String(e.id)));
+      const gente = await personas(ids.filter(i => conEco.has(i)));
+      const lista = halladas.filter(p => gente.has(p.id)).map(p => ({ ...gente.get(p.id), nombre: p.nombre }));
       res.json({ personas: lista.slice(0, 10) });
     } catch (e) { next(e); }
   });
@@ -590,7 +628,7 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
       const id = req.citizenId;
       const [carnet, ultimo] = await Promise.all([
         db.from('aire_carnets').select('numero,clase,expedido,caduca').eq('discord_id', id).limit(1).then(requireResult),
-        db.from('aire_examenes').select('aciertos,aprobado,corregido_at').eq('discord_id', id).not('corregido_at', 'is', null)
+        db.from('aire_examenes').select('aciertos,aprobado,corregido_at').eq('discord_id', id).eq('tipo', 'carnet').not('corregido_at', 'is', null)
           .order('created_at', { ascending: false }).limit(1).then(requireResult),
       ]);
       res.json({
@@ -618,7 +656,7 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
     try {
       const id = req.citizenId;
       if (!UUID.test(req.params.id)) throw appError(400, 'Examen no válido.');
-      const ex = requireResult(await db.from('aire_examenes').select('*').eq('id', req.params.id).eq('discord_id', id).limit(1))?.[0];
+      const ex = requireResult(await db.from('aire_examenes').select('*').eq('id', req.params.id).eq('discord_id', id).eq('tipo', 'carnet').limit(1))?.[0];
       if (!ex) throw appError(404, 'Ese examen no existe.');
       if (ex.corregido_at) throw appError(409, 'Este examen ya está corregido. Empieza otro.');
       if (Date.now() - new Date(ex.created_at).getTime() > 30 * 60_000) throw appError(410, 'El examen ha caducado (30 min). Empieza otro.');
@@ -650,8 +688,8 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
   // ── Fotos de perfil y de documentos ──────────────────────────────────────
   router.get('/aire/fotos', async (req, res, next) => {
     try {
-      const f = requireResult(await db.from('aire_fotos').select('perfil_url,documentos_url,updated_at').eq('discord_id', req.citizenId).limit(1))?.[0];
-      res.json({ perfil: f?.perfil_url || null, documentos: f?.documentos_url || null, fecha: f?.updated_at || null });
+      const f = requireResult(await db.from('aire_fotos').select('perfil_url,documentos_url,firma_url,firma_at,updated_at').eq('discord_id', req.citizenId).limit(1))?.[0];
+      res.json({ perfil: f?.perfil_url || null, documentos: f?.documentos_url || null, firma: f?.firma_url || null, firmaFecha: f?.firma_at || null, fecha: f?.updated_at || null });
     } catch (e) { next(e); }
   });
   router.post('/aire/fotos', raw({ type: ['image/png', 'image/jpeg', 'image/webp'], limit: '2mb' }), async (req, res, next) => {
@@ -687,6 +725,35 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
       next(e);
     }
   });
+  // Firma del DPI: PNG transparente dibujado con el dedo en la app (máx. 300 KB).
+  router.post('/aire/firma', raw({ type: 'image/png', limit: '300kb' }), async (req, res, next) => {
+    let ruta = null;
+    try {
+      const id = req.citizenId;
+      const buf = req.body;
+      const png = Buffer.isBuffer(buf) && buf.length > 100 && buf.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      if (!png) throw appError(400, 'La firma no se ha podido leer. Vuelve a dibujarla.');
+      const ancho = buf.readUInt32BE(16), alto = buf.readUInt32BE(20);
+      if (ancho < 100 || alto < 40 || ancho > 2000 || alto > 1000) throw appError(400, 'La firma tiene un tamaño raro. Vuelve a dibujarla.');
+      const desde = new Date(Date.now() - 86_400_000).toISOString();
+      const hoy = requireResult(await db.from('aire_fotos_registro').select('id').eq('discord_id', id)
+        .eq('accion', 'firma').gte('created_at', desde)) || [];
+      if (hoy.length >= 5) throw appError(429, 'Has cambiado la firma muchas veces hoy. Prueba mañana.');
+      ruta = `${id}/firma-${randomUUID()}.png`;
+      const { error: subida } = await db.storage.from(FOTO_BUCKET).upload(ruta, buf, { contentType: 'image/png', upsert: false, cacheControl: '31536000' });
+      if (subida) throw subida;
+      const url = db.storage.from(FOTO_BUCKET).getPublicUrl(ruta).data?.publicUrl;
+      if (!url?.startsWith('https://')) throw appError(500, 'No se pudo guardar la firma.');
+      const ahora = new Date().toISOString();
+      requireResult(await db.from('aire_fotos').upsert({ discord_id: id, firma_url: url, firma_at: ahora }, { onConflict: 'discord_id' }).select('discord_id'));
+      requireResult(await db.from('aire_fotos_registro').insert({ discord_id: id, destino: 'firma', accion: 'firma', url, por: id }));
+      res.status(201).json({ firma: url, firmaFecha: ahora });
+    } catch (e) {
+      if (ruta) await db.storage.from(FOTO_BUCKET).remove([ruta]).catch(() => {});
+      next(e);
+    }
+  });
+
   // Volver a la foto de Discord.
   router.delete('/aire/fotos', async (req, res, next) => {
     try {

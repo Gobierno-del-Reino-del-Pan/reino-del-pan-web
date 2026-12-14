@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { QrCode, RefreshCw, ShieldCheck, UserRound, IdCard, Cake, WifiOff, Camera } from "lucide-react";
+import { QrCode, RefreshCw, ShieldCheck, UserRound, IdCard, Cake, WifiOff, Camera, PenLine } from "lucide-react";
 import { type Yo, type DPI, api, aFecha, fecha, vigente, sinPrefijo } from "../datos";
 import { useFotos, avatarDe } from "../fase3";
 import { EditarFoto } from "../fase3ui";
 import { Renovar } from "../fase4ui";
+import { HojaFirma } from "../fase5ui";
 import { Hoja, Pantalla, Qr, Fila, usePantallaEncendida } from "../componentes";
 
 type Modo = "edad" | "simple" | "completo";
@@ -46,6 +47,7 @@ export default function Dpi({ yo, recargar }: { yo: Yo; recargar?: () => void })
   const [ahora, setAhora] = useState(Date.now());
   const fotos = useFotos();
   const [editarFoto, setEditarFoto] = useState(false);
+  const [firmar, setFirmar] = useState(false);
   const foto = avatarDe(yo, fotos.datos, "documentos", 512);
   const [fotoMal, setFotoMal] = useState(false);
   useEffect(() => setFotoMal(false), [foto]);
@@ -107,7 +109,9 @@ export default function Dpi({ yo, recargar }: { yo: Yo; recargar?: () => void })
             <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 8 }}>
               <div className="ap-mono" style={{ fontSize: "5cqw", fontWeight: 750, color: "#5b2a86", lineHeight: 1 }}>{sinPrefijo(dpi.dpi_number)}</div>
               <div style={{ textAlign: "right", lineHeight: 1 }}>
-                <div style={{ fontFamily: "'Brush Script MT','Segoe Script',cursive", fontSize: "4.6cqw", color: "#3c2252", opacity: .85 }}>{dpi.nombre.split(" ")[0]} {dpi.apellidos.split(" ")[0]}</div>
+                {fotos.datos?.firma
+                  ? <img src={fotos.datos.firma} alt="Firma" style={{ height: "7cqw", maxWidth: "34cqw", objectFit: "contain", display: "block", marginLeft: "auto" }} />
+                  : <div style={{ fontSize: "3cqw", fontWeight: 700, color: "#b42318" }}>Sin firmar</div>}
                 <div style={{ fontSize: "2cqw", opacity: .5, textTransform: "uppercase", letterSpacing: ".05em", marginTop: 2 }}>Firma del titular</div>
               </div>
             </div>
@@ -149,8 +153,11 @@ export default function Dpi({ yo, recargar }: { yo: Yo; recargar?: () => void })
       </div>
       <Renovar que="dpi" caduca={dpi.valid_until} hecho={() => recargar?.()} />
       <div className="g ap-lista" style={{ marginTop: 12 }}>
+        <Fila icono={<PenLine size={18} />} color={fotos.datos?.firma ? undefined : "var(--aviso)"} titulo={fotos.datos?.firma ? "Cambiar la firma" : "Firmar el DPI"}
+          sub={fotos.datos?.firma ? "Dibujada en Aiяǝ" : "Obligatorio: tu DPI aún no tiene firma"} onClick={() => setFirmar(true)} />
         <Fila icono={<Camera size={18} />} titulo="Cambiar la foto" sub={fotos.datos?.documentos ? "Usas una foto subida en Aiяǝ" : "Usas tu foto de Discord"} onClick={() => setEditarFoto(true)} />
       </div>
+      <HojaFirma abierta={firmar} cerrar={() => setFirmar(false)} />
       <EditarFoto abierta={editarFoto} cerrar={() => setEditarFoto(false)} fotos={fotos.datos} cambiada={fotos.recargar} />
 
       {/* Elegir qué enseñar */}

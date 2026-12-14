@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { motion } from "framer-motion";
-import { ChevronRight, TrainFront, Sun, CreditCard, Car, Copy, ScanLine, QrCode } from "lucide-react";
+import { ChevronRight, TrainFront, Sun, CreditCard, Car, Copy, ScanLine, QrCode, KeyRound } from "lucide-react";
 import { type Yo, useTarjeta, useAjustes, fecha, vigente, sinPrefijo } from "../datos";
 import { Hoja, Pantalla, Qr, Fila, avisar, muelle, usePantallaEncendida } from "../componentes";
 import { useBanco, useCarnet, useFotos, avatarDe, formatoTarjeta, formatoIban, caducidadTarjeta, pielDe } from "../fase3";
 import { TarjetaCarnet } from "./Carnet";
+import { TarjetaSanitaria } from "./Sanitaria";
+import { TarjetaEntrenador } from "./Entrenador";
+import { useSanitaria, useEntrenador } from "../fase5";
 
-/** Tarjetas apiladas como en una cartera: DPI, transporte, débito y carnet de conducir. */
+/** Tarjetas apiladas como en una cartera: DPI, transporte, débito, carnet, sanitaria, Entrenador y certificado. */
 export default function Cartera({ yo }: { yo: Yo }) {
   const [, ir] = useLocation();
   const tarjeta = useTarjeta();
@@ -19,6 +22,8 @@ export default function Cartera({ yo }: { yo: Yo }) {
   const piel = pielDe(useAjustes()[0].estiloBanco);
   const cuenta = banco?.cuenta;
   const carnet = useCarnet();
+  const sanitaria = useSanitaria();
+  const entrenador = useEntrenador();
   const fotos = useFotos().datos;
   usePantallaEncendida(pase);
   const dpi = yo.dpi;
@@ -85,6 +90,20 @@ export default function Cartera({ yo }: { yo: Yo }) {
         </motion.div> : <button onClick={() => ir("/carnet")} className="g ap-tarjeta" style={{ display: "flex", alignItems: "center", gap: 12, textAlign: "left" }}>
           <Car size={26} style={{ color: "var(--acento-txt)" }} /><span style={{ flex: 1 }}><strong>Carnet de conducir B</strong><small style={{ display: "block", color: "var(--tinta-2)" }}>Examen de 5 preguntas, gratis</small></span><ChevronRight size={18} />
         </button>}
+
+        {sanitaria.datos?.tarjeta && <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ ...muelle, delay: .22 }}>
+          <TarjetaSanitaria t={sanitaria.datos.tarjeta} foto={avatarDe(yo, fotos, "documentos", 512)} onClick={() => ir("/sanitaria")} />
+        </motion.div>}
+
+        {entrenador.datos?.tarjeta ? <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ ...muelle, delay: .26 }}>
+          <TarjetaEntrenador yo={yo} tarjeta={entrenador.datos.tarjeta} foto={avatarDe(yo, fotos, "documentos", 512)} onClick={() => ir("/entrenador")} />
+        </motion.div> : <button onClick={() => ir("/entrenador")} className="g ap-tarjeta" style={{ display: "flex", alignItems: "center", gap: 12, textAlign: "left" }}>
+          <img src="/app/entrenador.png" alt="" width={28} height={28} /><span style={{ flex: 1 }}><strong>Entrenador Pokémon</strong><small style={{ display: "block", color: "var(--tinta-2)" }}>Examen de 5 preguntas, gratis</small></span><ChevronRight size={18} />
+        </button>}
+
+        <button onClick={() => ir("/certificado")} className="g ap-tarjeta" style={{ display: "flex", alignItems: "center", gap: 12, textAlign: "left" }}>
+          <KeyRound size={26} style={{ color: "var(--acento-txt)" }} /><span style={{ flex: 1 }}><strong>Certificado digital</strong><small style={{ display: "block", color: "var(--tinta-2)" }}>Identifícate y firma documentos</small></span><ChevronRight size={18} />
+        </button>
       </div>
 
       <Hoja abierta={debito} cerrar={() => { setDebito(false); setVer(false); }} titulo="Tarjeta de débito">

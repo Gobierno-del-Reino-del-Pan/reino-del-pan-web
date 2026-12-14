@@ -17,8 +17,9 @@ type Partidos = { partidos: Partido[]; mio: { siglas: string; lider: boolean } |
 export function LogoPartido({ p, tam = 44 }: { p: Pick<Partido, "siglas" | "color" | "logo">; tam?: number }) {
   const [fallo, setFallo] = useState(false);
   const caja = { width: tam, height: tam, borderRadius: tam * .26, flexShrink: 0, overflow: "hidden" as const, display: "grid", placeItems: "center" };
-  if (p.logo && !fallo) return <span style={{ ...caja, background: "#fff", boxShadow: "0 0 0 .5px var(--linea)" }}>
-    <img src={p.logo} alt="" loading="lazy" onError={() => setFallo(true)} style={{ width: "88%", height: "88%", objectFit: "contain" }} /></span>;
+  // Como en Electa: fondo del color del partido y el logo entero y centrado, sea o no cuadrado.
+  if (p.logo && !fallo) return <span style={{ ...caja, background: p.color, boxShadow: "0 0 0 .5px var(--linea)" }}>
+    <img src={p.logo} alt="" loading="lazy" onError={() => setFallo(true)} style={{ width: "72%", height: "72%", objectFit: "contain", objectPosition: "center", display: "block" }} /></span>;
   return <span style={{ ...caja, background: p.color, color: tinta(p.color), fontWeight: 800, fontSize: Math.max(10, tam * (p.siglas.length > 4 ? .22 : .3)), letterSpacing: "-.02em" }}>{p.siglas}</span>;
 }
 
