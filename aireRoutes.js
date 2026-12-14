@@ -119,8 +119,8 @@ const ERRORES_SQL = {
   LIMITE_MES: [409, `Superarías el límite mensual de ${LIMITES.mes.toLocaleString('es-ES')} Ᵽ.`],
   SALDO_INSUFICIENTE: [409, 'No tienes saldo suficiente en el banco.'],
   MISMO_USUARIO: [400, 'No puedes enviarte dinero a ti mismo.'],
-  DESTINO_NO_EXISTE: [404, 'El destinatario no tiene cuenta en la economía del Reino.'],
-  SIN_CUENTA: [409, 'Aún no tienes cuenta en la economía del Reino. Usa el bot primero.'],
+  DESTINO_NO_EXISTE: [404, 'El destinatario no tiene cuenta en la economía del Estado.'],
+  SIN_CUENTA: [409, 'Aún no tienes cuenta en la economía del Estado. Usa el bot primero.'],
   SOLICITUD: [409, 'Esa solicitud ya no está pendiente.'],
 };
 
@@ -282,7 +282,7 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
       if (!pinValido(req.body?.pin)) throw appError(400, 'Elige un PIN de 4 a 6 cifras que no sea 1234, 0000 ni parecido.');
       if (await cuentaDe(id)) throw appError(409, 'Ya tienes cuenta.');
       const eco = requireResult(await db.from('users_economy').select('id').eq('id', id).limit(1));
-      if (!eco?.length) throw appError(409, 'Aún no tienes cartera en la economía del Reino. Usa el bot primero.');
+      if (!eco?.length) throw appError(409, 'Aún no tienes cartera en la economía del Estado. Usa el bot primero.');
       const pin_hash = await hashPin(req.body.pin);
       const caduca = new Date(); caduca.setUTCFullYear(caduca.getUTCFullYear() + 4, caduca.getUTCMonth() + 1, 0);
       for (let i = 0; i < 5; i++) {

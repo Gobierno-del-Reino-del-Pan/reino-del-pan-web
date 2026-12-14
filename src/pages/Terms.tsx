@@ -390,7 +390,7 @@ export default function Terms() {
 
                 <div className="my-6 p-4 rounded-xl border border-destructive/20 bg-rose-600/5 text-sm">
 
-                  Transcurrido ese período sin haberse completado la verificación mediante el bot oficial, el DPI <strong className="text-rose-700 font-bold uppercase tracking-wide">perderá toda validez legal</strong> y será automáticamente eliminado de la base de datos del Reino. El número de DPI quedará liberado y no podrá ser recuperado.
+                  Transcurrido ese período sin haberse completado la verificación mediante el bot oficial, el DPI <strong className="text-rose-700 font-bold uppercase tracking-wide">perderá toda validez legal</strong> y será automáticamente eliminado de la base de datos del Estado Paniense. El número de DPI quedará liberado y no podrá ser recuperado.
 
                 </div>
 

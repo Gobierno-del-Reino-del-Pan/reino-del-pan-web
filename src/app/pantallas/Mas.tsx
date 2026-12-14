@@ -33,7 +33,7 @@ export default function Mas({ yo }: { yo: Yo }) {
       <div className="g ap-lista">
         <Fila icono={<Settings size={18} />} color="#8e8e93" titulo="Ajustes" href="/ajustes" />
         <Fila icono={<Globe size={18} />} color="#007aff" titulo="Abrir la web completa" href="/" externo />
-        <Fila icono={<HelpCircle size={18} />} color="#30b0c7" titulo="Ayuda" sub="Pregunta en el Discord del Reino" href="/acceso" externo />
+        <Fila icono={<HelpCircle size={18} />} color="#30b0c7" titulo="Ayuda" sub="Pregunta en el Discord del Estado" href="/acceso" externo />
       </div>
     </Pantalla>
   );

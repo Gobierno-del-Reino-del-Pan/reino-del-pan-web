@@ -120,13 +120,13 @@ const PLAY_CONTENT: { hero: { title: string; category: string; description: stri
 
 const LOCAL_NEWS_FALLBACK = {
 
-  breaking: "Urgente: El temporal obliga a activar la alerta naranja en todo el litoral del Reino del Pan",
+  breaking: "Urgente: El temporal obliga a activar la alerta naranja en todo el litoral del Estado Paniense",
 
   main: {
 
     category: "POLÍTICA",
 
-    title: "Histórico acuerdo de infraestructuras para la conexión ferroviaria en el Reino del Pan",
+    title: "Histórico acuerdo de infraestructuras para la conexión ferroviaria en el Estado Paniense",
 
     summary: "El Gobierno y las administraciones regionales sellan un plan de inversión de más de 3.000 millones de euros para acelerar la transición del transporte nacional paniense.",
 
@@ -146,7 +146,7 @@ const LOCAL_NEWS_FALLBACK = {
 
   trending: [
 
-    { id: "t1", number: "01", title: "Los trucos del nuevo borrador fiscal para autónomos del Reino" },
+    { id: "t1", number: "01", title: "Los trucos del nuevo borrador fiscal para autónomos del Estado Paniense" },
 
     { id: "t2", number: "02", title: "Las 5 series más vistas de TVP Play este mes" },
 

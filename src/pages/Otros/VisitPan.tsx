@@ -284,7 +284,7 @@ export default function VisitPan() {
                                         La unión de los dos mundos: mar y montaña en un solo viaje
                                     </h4>
                                     <p className="text-xs md:text-sm text-zinc-600 leading-loose font-normal mt-1">
-                                        ¿Por qué elegir si puedes tener ambos? Te presentamos los itinerarios geográficos únicos donde los senderos montañosos mueren directamente en la arena del mar mediterráneo del Reino.
+                                        ¿Por qué elegir si puedes tener ambos? Te presentamos los itinerarios geográficos únicos donde los senderos montañosos mueren directamente en la arena del mar mediterráneo del Estado Paniense.
                                     </p>
                                 </div>
                                 <span className="text-[10px] md:text-[11px] font-semibold text-zinc-400 mt-6 md:mt-8 block border-t border-zinc-100 pt-3 md:pt-4">Ruta Completa</span>

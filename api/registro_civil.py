@@ -1,4 +1,4 @@
-"""Emisor de certificados del Registro Civil del Estado Panisense.
+"""Emisor de certificados del Registro Civil del Estado Paniense.
 
 .
 Requiere reportlab; acepta logos locales en ./src.
@@ -158,7 +158,7 @@ def crear_pdf(tipo: str, datos: dict, *, muestra: bool = False) -> bytes:
     buf = BytesIO()
     c = canvas.Canvas(buf, pagesize=A4, pageCompression=1)
     c.setTitle(f'Registro Civil - {tipo}')
-    c.setAuthor('Registro Civil del Estado Panisense')
+    c.setAuthor('Registro Civil del Estado Paniense')
     margin = 53
     c.setStrokeColor(TEAL)
     c.setLineWidth(2)

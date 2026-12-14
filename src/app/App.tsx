@@ -73,7 +73,7 @@ function Entrar({ sinRed }: { sinRed: boolean }) {
         className="g" style={{ width: "100%", maxWidth: 400, padding: "34px 24px 24px", textAlign: "center" }}>
         <img src="/logo.png" className="ap-escudo-tema" alt="Estado Paniense" width={78} height={78} style={{ margin: "0 auto 10px" }} />
         <h1 style={{ margin: 0 }}><span className="ap-sr">Aiяǝ</span><span className="ap-marca" aria-hidden="true" style={{ height: 52 }} /></h1>
-        <p className="ap-sub" style={{ margin: "8px 0 22px", lineHeight: 1.5 }}>Tu DPI, tu tarjeta de transporte, tus votaciones y tu dinero del Reino del Pan, en una sola app.</p>
+        <p className="ap-sub" style={{ margin: "8px 0 22px", lineHeight: 1.5 }}>Tu DPI, tu tarjeta de transporte, tus votaciones y tu dinero del Estado Paniense, en una sola app.</p>
         {sinRed
           ? <p className="ap-aviso" style={{ justifyContent: "center" }}><WifiOff size={16} />Sin conexión. Conéctate para entrar por primera vez.</p>
           : <a className="ap-btn" href="/auth/discord?next=/app/"><LogIn size={19} />Entrar con Discord</a>}
@@ -111,7 +111,7 @@ function Contenido() {
             <Switch location={ruta}>
               <Route path="/"><Inicio yo={yo.datos} abrirBuscar={() => setBuscar(true)} /></Route>
               <Route path="/cartera"><Cartera yo={yo.datos} /></Route>
-              <Route path="/dpi"><Dpi yo={yo.datos} /></Route>
+              <Route path="/dpi"><Dpi yo={yo.datos} recargar={yo.recargar} /></Route>
               <Route path="/banco"><Banco yo={yo.datos} /></Route>
               <Route path="/banco/pagar"><Banco yo={yo.datos} /></Route>
               <Route path="/carnet"><Carnet yo={yo.datos} /></Route>

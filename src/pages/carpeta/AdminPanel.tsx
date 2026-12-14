@@ -308,7 +308,7 @@ function Elecciones({ bot, cargando, lanzar, version }: {
         <div className="gst-field" style={{ gridColumn: "1 / -1" }}>
           <label htmlFor="gst-el-titulo" className="gst-label">{tipo === "referendum" ? "Pregunta del referéndum" : "Nombre de las elecciones"}<span aria-hidden="true"> *</span></label>
           <input id="gst-el-titulo" className="cp-input" value={titulo} maxLength={200} onChange={e => setTitulo(e.target.value)}
-            placeholder={tipo === "referendum" ? "¿Debe el Reino del Pan…?" : `Elecciones ${tipo} ${new Date().getFullYear()}`} />
+            placeholder={tipo === "referendum" ? "¿Debe el Estado Paniense…?" : `Elecciones ${tipo} ${new Date().getFullYear()}`} />
         </div>
         {tipo === "referendum" && <div className="gst-field" style={{ gridColumn: "1 / -1" }}>
           <label htmlFor="gst-el-desc" className="gst-label">Descripción<small>Opcional: contexto que verán los votantes.</small></label>

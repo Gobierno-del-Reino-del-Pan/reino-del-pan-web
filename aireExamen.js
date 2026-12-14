@@ -6,7 +6,7 @@ export const PREGUNTAS_CARNET = [
   { texto: 'Ante un paso de peatones con gente cruzando…', opciones: ['Pito para que se den prisa', 'Paso rápido antes que ellos', 'Me detengo y les dejo pasar'], c: 2 },
   { texto: '¿Se puede conducir después de beber mucho alcohol?', opciones: ['No', 'Sí, si voy despacio', 'Solo de noche'], c: 0 },
   { texto: '¿Qué indica una señal de STOP?', opciones: ['Que puedo seguir sin mirar', 'Detención obligatoria', 'Aparcamiento'], c: 1 },
-  { texto: '¿Por qué lado se circula en el Reino del Pan?', opciones: ['Por la derecha', 'Por el centro', 'Por donde quiera'], c: 0 },
+  { texto: '¿Por qué lado se circula en el Estado Paniense?', opciones: ['Por la derecha', 'Por el centro', 'Por donde quiera'], c: 0 },
   { texto: '¿Se puede usar el móvil en la mano mientras conduces?', opciones: ['Sí, para mensajes cortos', 'Solo en atascos', 'No'], c: 2 },
   { texto: 'El semáforo está en ámbar (amarillo) y puedes parar con seguridad…', opciones: ['Acelero', 'Me detengo', 'Doy marcha atrás'], c: 1 },
   { texto: '¿Qué hay que hacer antes de girar?', opciones: ['Poner el intermitente', 'Encender la luz interior', 'Apagar el motor'], c: 0 },

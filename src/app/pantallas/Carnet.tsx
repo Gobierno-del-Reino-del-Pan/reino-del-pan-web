@@ -4,6 +4,7 @@ import { Car, Check, X, RotateCcw, ShieldCheck, GraduationCap, Loader2, PartyPop
 import { type Yo, api, fecha } from "../datos";
 import { Pantalla, Fila, avisar, muelle } from "../componentes";
 import { type Carnet as TCarnet, useCarnet, useFotos, avatarDe } from "../fase3";
+import { Renovar } from "../fase4ui";
 
 type Examen = { id: string; aprobar: number; preguntas: { texto: string; opciones: string[] }[] };
 type Nota = { aciertos: number; total: number; aprobado: boolean; correctas: number[]; carnet: TCarnet | null };
@@ -37,7 +38,7 @@ export function TarjetaCarnet({ yo, carnet, foto, onClick }: { yo: Yo; carnet: T
             <div key={k} style={{ display: "flex", gap: 6, whiteSpace: "nowrap", overflow: "hidden" }}><span style={{ opacity: .55, width: 22, flexShrink: 0 }}>{k}</span><b style={{ fontSize: 12.5, overflow: "hidden", textOverflow: "ellipsis" }}>{v}</b></div>)}
         </div>
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5, fontWeight: 650, opacity: .8 }}><span>9. B · Turismos</span><span>Válido en el Reino del Pan</span></div>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5, fontWeight: 650, opacity: .8 }}><span>9. B · Turismos</span><span>Válido en el Estado Paniense</span></div>
     </motion.div>
   );
 }
@@ -131,7 +132,7 @@ export default function Carnet({ yo }: { yo: Yo }) {
         <Fila titulo="Expedición" derecha={fecha(c.expedido)} flecha={false} />
         <Fila titulo="Caducidad" derecha={fecha(c.caduca)} flecha={false} />
       </div>
-      {!enVigor && <button className="ap-btn" style={{ width: "100%", marginTop: 18 }} onClick={() => void empezar()} disabled={ocupado}><RotateCcw size={18} />Renovar con un examen</button>}
+      <Renovar que="carnet" caduca={c.caduca} hecho={estado.recargar} />
     </Pantalla>
   );
 
