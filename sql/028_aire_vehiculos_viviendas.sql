@@ -5,8 +5,8 @@
 --   · Los recibos se cargan en la cuenta del banco («bank»), nunca en el
 --     efectivo, y nunca dejan el saldo en negativo: si no hay saldo, el recibo
 --     queda pendiente y se reintenta cada día (o lo pagas tú desde la app).
---   · Lo cobrado sale de la circulación y queda como recaudación de Hacienda
---     (suma de aire_recibos pagados), por región y municipio.
+--   · Lo cobrado se ingresa en la cuenta del Gobierno (tabla gobierno): ver
+--     sql/028b, que sustituye aire_recibo_cobrar.
 --
 -- Importes (en Ᵽ)
 --   · IVTM: 1,5 % del valor del vehículo al año (mín. 30 Ᵽ, máx. 5.000 Ᵽ).
