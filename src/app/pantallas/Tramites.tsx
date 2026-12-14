@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useRoute, useSearch } from "wouter";
 import { motion } from "framer-motion";
-import { ShieldCheck, Users, ScrollText, IdCard, MapPin, FilePlus2, FileText, Download, Copy, Paperclip, Send, Undo2, ChevronRight, Inbox } from "lucide-react";
+import { ShieldCheck, Users, ScrollText, IdCard, MapPin, FilePlus2, FileText, Copy, Paperclip, Send, Undo2, ChevronRight, Inbox } from "lucide-react";
 import { api, useDatos, useYo, fecha, fechaCorta } from "../datos";
 import { Renovar, Adjuntos, abrirDocumento } from "../fase4ui";
+import { HojaPartidos, HojaCivil } from "./RegistroCivil";
 import { Pantalla, Hoja, Fila, avisar, muelle } from "../componentes";
 
 type Campo = { tipo: "texto" | "select" | "url"; clave: string; etiqueta: string; opciones?: string[]; obligatorio?: boolean; ayuda?: string };
@@ -15,11 +16,9 @@ type Documento = { id: string; nombre: string; mime: string; bytes: number };
 type Detalle = Omit<Expediente, "procedimiento_nombre" | "emoji"> & { expone: string; solicita: string | null; datos: Record<string, string>; respuesta: string | null; justificante_csv: string | null;
   actuaciones: { id: number; tipo: string; texto: string | null; autor_tipo: string; created_at: string; notificacion: { csv: string; titulo: string; abierta_at: string | null; plazo_hasta: string | null } | null; documentos: Documento[] }[] };
 type Antecedentes = { sanciones: unknown[]; certificados: { codigo: string; resultado: string; emitido: string; caduca: string | null }[] };
-type Registro = { matrimonio: { conyuge_username: string; fecha_boda: string | null } | null; hijos: { hijo_username: string; tipo: string }[]; actas: { numero: string; tipo: string; created_at: string; fecha: string | null }[] };
 
 const ABIERTOS = ["recibido", "en_revision", "requerido"];
 const COLOR_ESTADO: Record<string, string> = { recibido: "#007aff", en_revision: "#af52de", requerido: "#ff9500", resuelto: "#34c759", rechazado: "#ff3b30", cancelado: "#8e8e93", archivado: "#8e8e93" };
-const ACTA: Record<string, string> = { nacimiento: "Nacimiento", adopcion: "Adopción", matrimonio: "Matrimonio", divorcio: "Divorcio" };
 const ACTUACION: Record<string, string> = { presentacion: "Presentación", aportacion: "Aportación", requerimiento: "Requerimiento", resolucion: "Resolución", cambio_estado: "Cambio de estado", comunicacion: "Comunicación", nota: "Nota" };
 
 export const Estado = ({ e, t }: { e: string; t: string }) =>
@@ -29,13 +28,14 @@ export const Estado = ({ e, t }: { e: string; t: string }) =>
 function Inicio() {
   const [, ir] = useLocation();
   const exps = useDatos<Expediente[]>("/api/registro/expedientes", { transformar: j => (j as { expedientes: Expediente[] }).expedientes || [] });
-  const [hoja, setHoja] = useState<null | "antecedentes" | "partido" | "civil" | "dpi">(null);
+  const busqueda = new URLSearchParams(useSearch());
+  const [hoja, setHoja] = useState<null | "antecedentes" | "partido" | "civil" | "dpi">(busqueda.get("civil") ? "civil" : busqueda.get("partidos") ? "partido" : null);
   const abiertos = (exps.datos ?? []).filter(e => ABIERTOS.includes(e.estado));
   const cerrados = (exps.datos ?? []).filter(e => !ABIERTOS.includes(e.estado));
   const ATAJOS = [
     { t: "Certificado de antecedentes", d: "Al momento, con código de verificación", I: ShieldCheck, c: "#34c759", f: () => setHoja("antecedentes") },
-    { t: "Afiliarse a un partido", d: "Alta o baja en un partido", I: Users, c: "#af52de", f: () => setHoja("partido") },
-    { t: "Registro Civil", d: "Tus actas y certificados", I: ScrollText, c: "#ff2d55", f: () => setHoja("civil") },
+    { t: "Partidos políticos", d: "Afíliate al momento", I: Users, c: "#af52de", f: () => setHoja("partido") },
+    { t: "Registro Civil", d: "Bodas, adopciones y actas", I: ScrollText, c: "#ff2d55", f: () => setHoja("civil") },
     { t: "Renovar el DPI", d: "Al momento: 10 años más", I: IdCard, c: "#007aff", f: () => setHoja("dpi") },
     { t: "Cambio de región", d: "Traslada tu residencia", I: MapPin, c: "#ff9500", f: () => ir("/tramites/nuevo?proc=CAREG") },
     { t: "Otro trámite", d: "Todos los procedimientos", I: FilePlus2, c: "#5856d6", f: () => ir("/tramites/nuevo") },
@@ -61,7 +61,7 @@ function Inicio() {
       </>}
 
       <Hoja abierta={hoja === "antecedentes"} cerrar={() => setHoja(null)} titulo="Certificado de antecedentes"><HojaAntecedentes /></Hoja>
-      <Hoja abierta={hoja === "partido"} cerrar={() => setHoja(null)} titulo="Partidos políticos"><HojaPartido cerrar={() => setHoja(null)} alPresentar={id => { setHoja(null); exps.recargar(); ir(`/tramites/${id}`); }} /></Hoja>
+      <Hoja abierta={hoja === "partido"} cerrar={() => setHoja(null)} titulo="Partidos políticos"><HojaPartidos /></Hoja>
       <Hoja abierta={hoja === "dpi"} cerrar={() => setHoja(null)} titulo="Renovar el DPI"><HojaDpi /></Hoja>
       <Hoja abierta={hoja === "civil"} cerrar={() => setHoja(null)} titulo="Registro Civil"><HojaCivil ir={r => { setHoja(null); ir(r); }} /></Hoja>
     </Pantalla>
@@ -117,76 +117,6 @@ function HojaAntecedentes() {
       <div className="g ap-lista">{datos.datos.certificados.map(c => <Fila key={c.codigo} titulo={<span className="ap-mono">{c.codigo}</span>}
         sub={`${c.resultado === "sin_antecedentes" ? "Sin antecedentes" : "Con anotaciones"} · ${fechaCorta(c.emitido)}`} icono={<FileText size={17} />} color="#34c759" href={pdf(c.codigo)} externo />)}</div>
     </>}
-  </>;
-}
-
-function HojaPartido({ alPresentar }: { cerrar: () => void; alPresentar: (id: number) => void }) {
-  const partidos = useDatos<{ siglas: string; nombre: string; color: string | null }[]>("/api/citizen/partidos", { transformar: j => (j as { partidos: { siglas: string; nombre: string; color: string | null }[] }).partidos || [] });
-  const [solicitud, setSolicitud] = useState<"Afiliación" | "Baja">("Afiliación");
-  const [elegido, setElegido] = useState<string | null>(null);
-  const [motivo, setMotivo] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [enviando, setEnviando] = useState(false);
-  const p = partidos.datos?.find(x => x.siglas === elegido);
-  async function presentar() {
-    if (!p) return;
-    setEnviando(true); setError(null);
-    const nombre = `${p.nombre} (${p.siglas})`;
-    try {
-      const r = await api<{ expediente: { id: number } }>("/api/registro/expedientes", { method: "POST", body: JSON.stringify({
-        procedimiento: "PARTI", asunto: `${solicitud} en ${p.siglas}`.slice(0, 120),
-        expone: `Solicito la ${solicitud === "Afiliación" ? "afiliación al" : "baja del"} partido ${nombre}.${motivo.trim() ? `\n\n${motivo.trim()}` : ""}`,
-        solicita: solicitud === "Afiliación" ? `Que se me dé de alta como afiliado de ${nombre}.` : `Que se me dé de baja de ${nombre}.`,
-        campos: { solicitud, partido: nombre },
-      }) });
-      avisar("Solicitud presentada"); alPresentar(r.expediente.id);
-    } catch (e) { setError((e as Error).message); } finally { setEnviando(false); }
-  }
-  return <>
-    <div className="ap-seg" style={{ marginBottom: 14 }}>
-      {(["Afiliación", "Baja"] as const).map(v => <button key={v} onClick={() => setSolicitud(v)} aria-pressed={solicitud === v}
-        style={solicitud === v ? { background: "var(--vidrio-fuerte)", boxShadow: "0 2px 8px rgba(0,0,0,.12)" } : undefined}>{v === "Afiliación" ? "Afiliarme" : "Darme de baja"}</button>)}
-    </div>
-    {partidos.datos?.length === 0 && <div className="ap-vacio">No hay partidos activos.</div>}
-    <div className="g ap-lista" role="radiogroup" style={{ marginBottom: 14 }}>
-      {(partidos.datos ?? []).map(x => (
-        <button key={x.siglas} role="radio" aria-checked={elegido === x.siglas} className="ap-fila" onClick={() => setElegido(x.siglas)}>
-          <span className="ap-fila-ico" style={{ background: x.color || "var(--acento)", fontSize: 10, fontWeight: 800 }}>{x.siglas.slice(0, 4)}</span>
-          <span className="ap-fila-txt"><strong>{x.nombre}</strong><small>{x.siglas}</small></span>
-          <span style={{ width: 22, height: 22, borderRadius: 11, border: `2px solid ${elegido === x.siglas ? "var(--acento)" : "var(--tinta-3)"}`, display: "grid", placeItems: "center" }}>
-            {elegido === x.siglas && <span style={{ width: 11, height: 11, borderRadius: 6, background: "var(--acento)" }} />}</span>
-        </button>
-      ))}
-    </div>
-    <label className="ap-campo"><span>Comentario (opcional)</span>
-      <textarea className="ap-input" value={motivo} maxLength={1500} onChange={e => setMotivo(e.target.value)} placeholder="Algo que quieras añadir" style={{ minHeight: 80 }} /></label>
-    {error && <p className="ap-aviso" style={{ color: "var(--mal)" }}>{error}</p>}
-    <button className="ap-btn" disabled={!p || enviando} onClick={() => void presentar()}><Send size={18} />{enviando ? "Presentando…" : "Presentar solicitud"}</button>
-    <p style={{ fontSize: 12, color: "var(--tinta-3)", marginTop: 10, lineHeight: 1.5 }}>Se presenta en el Registro General y la resuelve la administración. Te avisaremos en Notificaciones.</p>
-  </>;
-}
-
-function HojaCivil({ ir }: { ir: (r: string) => void }) {
-  const reg = useDatos<Registro>("/api/citizen/registry");
-  const r = reg.datos;
-  return <>
-    <div className="ap-seccion" style={{ marginTop: 0 }}>Certificados de tus actas</div>
-    {!r ? <div className="ap-vacio">{reg.cargando ? "Cargando…" : reg.error || "Sin datos."}</div> : r.actas.length === 0
-      ? <div className="g ap-vacio">No figuras en ninguna acta del Registro Civil.</div>
-      : <div className="g ap-lista">{r.actas.map(a => <Fila key={a.numero} icono={<Download size={17} />} color="#ff2d55" titulo={`Acta de ${ACTA[a.tipo] || a.tipo}`}
-        sub={`${a.numero} · ${a.fecha || fechaCorta(a.created_at)}`} href={`/api/citizen/certificates/${encodeURIComponent(a.numero)}`} externo />)}</div>}
-    {r && (r.matrimonio || r.hijos.length > 0) && <>
-      <div className="ap-seccion">Tu familia</div>
-      <div className="g ap-lista">
-        {r.matrimonio && <Fila titulo={`Matrimonio con ${r.matrimonio.conyuge_username}`} sub={r.matrimonio.fecha_boda ? fechaCorta(r.matrimonio.fecha_boda) : undefined} />}
-        {r.hijos.map(h => <Fila key={h.hijo_username} titulo={h.hijo_username} sub={h.tipo === "creado" ? "Hijo/a" : "Adopción"} />)}
-      </div>
-    </>}
-    <div className="ap-seccion">Solicitar</div>
-    <div className="g ap-lista">
-      <Fila titulo="Matrimonio" onClick={() => ir("/tramites/nuevo?proc=MATRI")} />
-      <Fila titulo="Adopción" onClick={() => ir("/tramites/nuevo?proc=ADOPC")} />
-    </div>
   </>;
 }
 

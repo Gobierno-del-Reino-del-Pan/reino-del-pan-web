@@ -13,6 +13,7 @@ import path from 'node:path';
 import { montarEstado } from './estadoRoutes.js';
 import { montarAire } from './aireRoutes.js';
 import { montarAireTramites } from './aireTramites.js';
+import { montarAireCivil } from './aireCivil.js';
 
 const BRIDGE_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'registro_civil_bridge.py');
 const DISCORD_ID = /^\d{15,22}$/;
@@ -402,6 +403,7 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
   montarEstado(router, { supabaseAdmin, guildId, appError, requireResult });
   montarAire(router, { supabaseAdmin, appError, requireResult });
   montarAireTramites(router, { supabaseAdmin, appError, requireResult });
+  montarAireCivil(router, { supabaseAdmin, guildId, appError, requireResult });
 
   router.use((error, req, res, next) => {
     const err = asError(error);
