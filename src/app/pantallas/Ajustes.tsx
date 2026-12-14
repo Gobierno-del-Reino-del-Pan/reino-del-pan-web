@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Moon, EyeOff, Accessibility, Bell, Download, Trash2, LogOut, Info } from "lucide-react";
+import { Moon, EyeOff, Accessibility, Bell, Trash2, LogOut, Info } from "lucide-react";
 import { type Yo, useAjustes, borrarDatosLocales } from "../datos";
-import { Pantalla, Fila, Interruptor, Segmentado, avisar } from "../componentes";
+import { Pantalla, Fila, Interruptor, Segmentado, Instalar, avisar } from "../componentes";
 import { useInstalacion, estadoPush, activarPush, desactivarPush, borrarDatosSinConexion, type EstadoPush } from "../../pwa";
 
 const TEXTO_PUSH: Record<EstadoPush, string> = {
@@ -11,7 +11,7 @@ const TEXTO_PUSH: Record<EstadoPush, string> = {
 
 export default function Ajustes({ yo }: { yo: Yo }) {
   const [a, cambiar] = useAjustes();
-  const { estado, instalar } = useInstalacion();
+  const { estado } = useInstalacion();
   const [push, setPush] = useState<EstadoPush | null>(null);
   useEffect(() => { void estadoPush().then(setPush).catch(() => setPush("no-soportado")); }, []);
 
@@ -52,9 +52,8 @@ export default function Ajustes({ yo }: { yo: Yo }) {
       {estado !== "instalada" && <>
         <div className="ap-seccion">Instalar</div>
         <div className="g ap-tarjeta" style={{ fontSize: 14.5, lineHeight: 1.5 }}>
-          {estado === "disponible" ? <button className="ap-btn" onClick={() => void instalar()}><Download size={18} />Instalar Aiяǝ</button>
-            : estado === "ios" ? <p style={{ margin: 0 }}>En Safari, toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>. La app se abrirá a pantalla completa y funcionará sin conexión.</p>
-              : <p style={{ margin: 0 }}>Abre esta página en el navegador del móvil y añádela a la pantalla de inicio.</p>}
+          <Instalar margen={0} />
+          <p style={{ margin: "8px 0 0", fontSize: 13, color: "var(--tinta-3)" }}>Instalada, se abre a pantalla completa y funciona sin conexión.</p>
         </div>
       </>}
 

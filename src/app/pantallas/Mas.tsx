@@ -11,8 +11,8 @@ export default function Mas({ yo }: { yo: Yo }) {
 
       <div className="ap-seccion">Carpeta Ciudadana</div>
       <div className="g ap-lista">
-        <Fila icono={<FileText size={18} />} color="#5856d6" titulo="Trámites" sub="Afiliaciones, certificados y Hacienda" href="/carpeta?tab=tramites" externo />
-        <Fila icono={<Inbox size={18} />} color="#ff9500" titulo="Bandeja" href="/carpeta?tab=bandeja" externo />
+        <Fila icono={<FileText size={18} />} color="#5856d6" titulo="Trámites" sub="Afiliaciones, certificados y Hacienda" href="/tramites" />
+        <Fila icono={<Inbox size={18} />} color="#ff9500" titulo="Notificaciones" sub="Avisos y notificaciones oficiales" href="/notificaciones" />
         <Fila icono={<Users size={18} />} color="#ff2d55" titulo="Familia" sub="Registro Civil" href="/carpeta?tab=familia" externo />
         <Fila icono={<Sparkles size={18} />} color="#af52de" titulo="Rotomi" href="/carpeta?tab=rotomi" externo />
         <Fila icono={<Award size={18} />} color="#34c759" titulo="Roles" href="/carpeta?tab=roles" externo />

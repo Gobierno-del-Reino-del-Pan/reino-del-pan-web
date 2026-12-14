@@ -71,6 +71,12 @@ const DISCORD_TOKEN = process.env.DISCORD_TOKEN;
 const GUILD_ID = process.env.GUILD_ID;
 const PUBLIC_URL = process.env.PUBLIC_URL || "http://localhost:5174";
 const DISCORD_REDIRECT_URI = `${PUBLIC_URL}/auth/discord/callback`;
+// Dominio propio de la app Aiяǝ (opcional). Si se entra por él, el login de Discord vuelve a él
+// y la sesión queda en ese dominio. Su /auth/discord/callback debe estar en los Redirects de Discord.
+const AIRE_URL = (process.env.AIRE_URL || "").replace(/\/+$/, "");
+const AIRE_HOST = (() => { try { return AIRE_URL ? new URL(AIRE_URL).host : null; } catch { return null; } })();
+const esDominioAire = req => !!AIRE_HOST && String(req.get("x-forwarded-host") || req.get("host") || "").split(",")[0].trim().toLowerCase() === AIRE_HOST.toLowerCase();
+const redirectUriDe = req => (esDominioAire(req) ? `${AIRE_URL}/auth/discord/callback` : DISCORD_REDIRECT_URI);
 const DISCORD_API = "https://discord.com/api/v10";
 
 // ── JWT config ─────────────────────────────────────────────────────────────────
@@ -220,7 +226,7 @@ app.get("/auth/discord", (req, res) => {
   if (destino) res.cookie("auth_next", destino, { httpOnly: true, secure: IS_PROD, sameSite: "lax", maxAge: 10 * 60 * 1000 });
   const params = new URLSearchParams({
     client_id: DISCORD_CLIENT_ID,
-    redirect_uri: DISCORD_REDIRECT_URI,
+    redirect_uri: redirectUriDe(req),
     response_type: "code",
     scope: "identify guilds.members.read",
   });
@@ -240,7 +246,7 @@ app.get("/auth/discord/callback", async (req, res) => {
         client_secret: DISCORD_CLIENT_SECRET,
         grant_type: "authorization_code",
         code,
-        redirect_uri: DISCORD_REDIRECT_URI,
+        redirect_uri: redirectUriDe(req),
       }),
     });
     const tokenData = await tokenRes.json();
@@ -312,7 +318,7 @@ app.get("/auth/discord/callback", async (req, res) => {
     };
 
     setSessionCookie(res, userPayload);
-    const destino = destinoTrasLogin(req.cookies?.auth_next) || "/carpeta";
+    const destino = destinoTrasLogin(req.cookies?.auth_next) || (esDominioAire(req) ? "/app/" : "/carpeta");
     res.clearCookie("auth_next");
     res.redirect(destino);
 

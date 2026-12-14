@@ -26,7 +26,7 @@ export default function Banco({ yo }: { yo: Yo }) {
         </div>
       </motion.section>
 
-      <div className="ap-seccion" style={{ display: "flex", alignItems: "center", gap: 8 }}><img src="/app/buckme.png" alt="" width={20} height={20} style={{ borderRadius: 5 }} />BuckMe</div>
+      <div className="ap-seccion" style={{ display: "flex", alignItems: "center", gap: 8 }}><img src="/app/buckme.png" alt="" height={18} style={{ width: "auto" }} />BuckMe</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 10 }}>
         {[{ t: "Enviar", I: Send }, { t: "Pedir", I: HandCoins }, { t: "Cobrar con QR", I: QrCode }].map(({ t, I }) => (
           <div key={t} className="g" style={{ padding: "14px 6px", textAlign: "center", borderRadius: 18, opacity: .6 }}>

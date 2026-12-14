@@ -1,3 +1,4 @@
+import { urlAire } from "../aire";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, CSSProperties } from "react";
 import { Link } from "wouter";
@@ -147,7 +148,7 @@ const METRICS: Metrica[] = [
   { number: "2025", label: "Año de fundación", detail: "El proyecto comenzó el 23 de julio de 2025", icon: Landmark },
   { number: "500+", label: "Solicitudes de DPI", detail: "Cifra de referencia publicada por el proyecto", icon: ShieldCheck },
   { number: "100%", label: "Compromiso", detail: "Libertad, convivencia y renovación", icon: Sparkles },
-  { number: "Aiяǝ", label: "La app del Estado", detail: "Tu DPI, tu cartera y tus votaciones en el móvil. Descárgala aquí", icon: Smartphone, href: "/app/", logo: "/app/aire-marca.svg" },
+  { number: "Aiяǝ", label: "La app del Estado", detail: "Tu DPI, tu cartera y tus votaciones en el móvil. Descárgala aquí", icon: Smartphone, href: urlAire(), logo: "/app/aire-marca.svg" },
 ];
 const REGIONS: RegionWeather[] = [
   { id: "baguette", region: "Baguette 🥖", ciudad: "Pantopía", lat: 37.3828, lon: -5.9732, tagline: "Observatorio de Pantopía", phrase: "El cielo de nuestra capital" },

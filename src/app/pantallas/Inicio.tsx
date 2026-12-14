@@ -4,7 +4,6 @@ import { motion } from "framer-motion";
 import { Bell, Eye, EyeOff, Copy, Vote, ShieldCheck, ShieldAlert, Gavel, ChevronRight, Sparkles, Trophy, Coins, CreditCard, QrCode, FileText, Send } from "lucide-react";
 import { type Yo, useResumen, useProgreso, useEconomia, usePerfil, useAjustes, num, pb, ocultarDpi, sinPrefijo, saludo, vigente, fecha } from "../datos";
 import { Avatar, Pokemon, Pantalla, avisar, muelle } from "../componentes";
-import Notificaciones from "./Notificaciones";
 
 const entrar = (i: number) => ({ initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { ...muelle, delay: .03 * i } });
 
@@ -16,7 +15,6 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
   const perfil = usePerfil();
   const [{ ocultarSaldos }, cambiar] = useAjustes();
   const [verDpi, setVerDpi] = useState(false);
-  const [bandeja, setBandeja] = useState(false);
 
   const r = resumen.datos;
   const p = progreso.datos;
@@ -28,7 +26,7 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
   const destacados = yo.roles.filter(x => x.categoria === "equipos" || x.categoria === "especiales").slice(0, 6);
 
   const campana = (
-    <button className="ap-boton-redondo g" style={{ position: "relative" }} onClick={() => setBandeja(true)} aria-label={`Notificaciones${r?.noLeidas ? `, ${r.noLeidas} sin leer` : ""}`}>
+    <button className="ap-boton-redondo g" style={{ position: "relative" }} onClick={() => ir("/notificaciones")} aria-label={`Notificaciones${r?.noLeidas ? `, ${r.noLeidas} sin leer` : ""}`}>
       <Bell size={20} />
       {!!r?.noLeidas && <span className="ap-insignia">{r.noLeidas > 99 ? "99+" : r.noLeidas}</span>}
     </button>
@@ -64,9 +62,9 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
             style={{ borderRadius: 22, padding: 18, color: "#fff", cursor: "pointer", position: "relative", overflow: "hidden",
               background: "linear-gradient(135deg,#5b2a86 0%,#8e4fb3 50%,#c45f97 100%)", boxShadow: "0 14px 34px rgba(91,42,134,.35), inset 0 1px 0 rgba(255,255,255,.35)" }}
             whileTap={{ scale: .98 }}>
-            <img src="/logo.png" alt="" style={{ position: "absolute", right: -26, bottom: -36, width: 150, opacity: .13 }} />
+            <img src="/logo.png" alt="" className="ap-escudo-blanco" style={{ position: "absolute", right: -26, bottom: -36, width: 150, opacity: .13 }} />
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12.5, fontWeight: 600, opacity: .9 }}>
-              <span style={{ display: "flex", gap: 7, alignItems: "center" }}><img src="/logo.png" alt="" width={22} height={22} />Documento Paniense de Identidad</span>
+              <span style={{ display: "flex", gap: 7, alignItems: "center" }}><img src="/logo.png" alt="" className="ap-escudo-blanco" width={22} height={22} />Documento Paniense de Identidad</span>
               <ChevronRight size={18} />
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 18 }}>
@@ -139,11 +137,12 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
             {[
               { t: "Mostrar DPI", I: QrCode, f: () => ir("/dpi") },
               { t: "Transporte", I: CreditCard, f: () => ir("/cartera") },
-              { t: "Trámites", I: FileText, f: () => { location.href = "/carpeta?tab=tramites"; } },
-              { t: "BuckMe", I: Send, f: () => ir("/banco") },
+              { t: "Trámites", I: FileText, f: () => ir("/tramites") },
+              { t: "BuckMe", I: null, f: () => ir("/banco") },
             ].map(({ t, I, f }) => (
               <motion.button key={t} whileTap={{ scale: .9 }} onClick={f} style={{ display: "grid", justifyItems: "center", gap: 6, fontSize: 12, fontWeight: 600 }}>
-                <span className="g" style={{ width: 58, height: 58, borderRadius: 18, display: "grid", placeItems: "center", color: "var(--acento-txt)" }}><I size={24} strokeWidth={1.8} /></span>{t}
+                {I ? <span className="g" style={{ width: 58, height: 58, borderRadius: 18, display: "grid", placeItems: "center", color: "var(--acento-txt)" }}><I size={24} strokeWidth={1.8} /></span>
+                  : <span style={{ width: 58, height: 58, display: "grid", placeItems: "center" }}><img src="/app/buckme.png" alt="" height={34} style={{ width: "auto" }} /></span>}{t}
               </motion.button>
             ))}
           </div>
@@ -151,7 +150,6 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
 
         <button className="ap-btn ap-btn-2" style={{ marginTop: 8 }} onClick={abrirBuscar}>Buscar en Aiяǝ</button>
       </div>
-      <Notificaciones abierta={bandeja} cerrar={() => setBandeja(false)} alLeer={resumen.recargar} />
     </Pantalla>
   );
 }

@@ -2,10 +2,9 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Router, Route, Switch, useLocation } from "wouter";
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
-import { Home, Wallet, Landmark, Vote, LayoutGrid, Search, WifiOff, LogIn, Download, Share } from "lucide-react";
-import { useInstalacion } from "../pwa";
+import { Home, Wallet, Landmark, Vote, LayoutGrid, Search, WifiOff, LogIn } from "lucide-react";
 import { useAjustes, useYo, hace } from "./datos";
-import { Avisos, muelle } from "./componentes";
+import { Avisos, Instalar, muelle } from "./componentes";
 import Inicio from "./pantallas/Inicio";
 import Buscar from "./pantallas/Buscar";
 
@@ -15,6 +14,8 @@ const Banco = lazy(() => import("./pantallas/Banco"));
 const Electa = lazy(() => import("./pantallas/Electa"));
 const Mas = lazy(() => import("./pantallas/Mas"));
 const Ajustes = lazy(() => import("./pantallas/Ajustes"));
+const Tramites = lazy(() => import("./pantallas/Tramites"));
+const Notificaciones = lazy(() => import("./pantallas/Notificaciones"));
 
 const PESTANAS = [
   { ruta: "/", nombre: "Inicio", Icono: Home },
@@ -44,7 +45,7 @@ function useTema() {
 function BarraPestanas({ abrirBuscar }: { abrirBuscar: () => void }) {
   const [ruta, ir] = useLocation();
   const activa = PESTANAS.find(p => p.ruta !== "/" && (ruta === p.ruta || ruta.startsWith(p.ruta + "/")))?.ruta
-    ?? (ruta === "/dpi" ? "/cartera" : ruta === "/ajustes" ? "/mas" : "/");
+    ?? (ruta === "/dpi" ? "/cartera" : ruta === "/ajustes" || ruta.startsWith("/tramites") ? "/mas" : "/");
   return (
     <nav className="ap-tabbar" aria-label="Secciones">
       <div className="ap-tabs g">
@@ -62,21 +63,12 @@ function BarraPestanas({ abrirBuscar }: { abrirBuscar: () => void }) {
   );
 }
 
-/** Instalar Aiяǝ como app propia (independiente de la web y de la Carpeta). */
-function Instalar() {
-  const { estado, instalar } = useInstalacion();
-  if (estado === "disponible") return <button className="ap-btn ap-btn-2" style={{ marginTop: 10 }} onClick={() => void instalar()}><Download size={18} />Instalar Aiяǝ</button>;
-  if (estado === "ios") return <p style={{ fontSize: 13, color: "var(--tinta-2)", lineHeight: 1.5, margin: "14px 0 0" }}>
-    Para instalarla en el iPhone: toca <Share size={14} style={{ display: "inline", verticalAlign: "-2px" }} /> <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>.</p>;
-  return null;
-}
-
 function Entrar({ sinRed }: { sinRed: boolean }) {
   return (
-    <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", padding: "24px 22px calc(env(safe-area-inset-bottom) + 24px)", position: "relative", zIndex: 1 }}>
+    <div style={{ minHeight: "100svh", display: "grid", placeItems: "center", padding: "24px 22px calc(env(safe-area-inset-bottom) + 24px)", position: "relative", zIndex: 1 }}>
       <motion.div initial={{ opacity: 0, y: 30, scale: .96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={muelle}
         className="g" style={{ width: "100%", maxWidth: 400, padding: "34px 24px 24px", textAlign: "center" }}>
-        <img src="/logo.png" alt="Estado Paniense" width={78} height={78} style={{ margin: "0 auto 10px" }} />
+        <img src="/logo.png" className="ap-escudo-tema" alt="Estado Paniense" width={78} height={78} style={{ margin: "0 auto 10px" }} />
         <h1 style={{ margin: 0 }}><span className="ap-sr">Aiяǝ</span><span className="ap-marca" aria-hidden="true" style={{ height: 52 }} /></h1>
         <p className="ap-sub" style={{ margin: "8px 0 22px", lineHeight: 1.5 }}>Tu DPI, tu tarjeta de transporte, tus votaciones y tu dinero del Reino del Pan, en una sola app.</p>
         {sinRed
@@ -90,7 +82,7 @@ function Entrar({ sinRed }: { sinRed: boolean }) {
 }
 
 function Cargando() {
-  return <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", position: "relative", zIndex: 1 }}>
+  return <div style={{ minHeight: "100svh", display: "grid", placeItems: "center", position: "relative", zIndex: 1 }}>
     <motion.img src="/app/icon-192.png" alt="" width={72} height={72} style={{ borderRadius: 18 }}
       animate={{ scale: [1, 1.06, 1] }} transition={{ repeat: Infinity, duration: 1.4 }} />
   </div>;
@@ -112,14 +104,18 @@ function Contenido() {
       <AnimatePresence mode="wait" initial={false}>
         <motion.main key={ruta} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
           transition={{ duration: .22, ease: [.22, 1, .36, 1] }} onAnimationStart={() => window.scrollTo(0, 0)}>
-          <Suspense fallback={<div style={{ minHeight: "100dvh" }} />}>
+          <Suspense fallback={<div style={{ minHeight: "100svh" }} />}>
             <Switch location={ruta}>
               <Route path="/"><Inicio yo={yo.datos} abrirBuscar={() => setBuscar(true)} /></Route>
               <Route path="/cartera"><Cartera yo={yo.datos} /></Route>
               <Route path="/dpi"><Dpi yo={yo.datos} /></Route>
               <Route path="/banco"><Banco yo={yo.datos} /></Route>
               <Route path="/electa"><Electa /></Route>
+              <Route path="/electa/:id"><Electa /></Route>
               <Route path="/mas"><Mas yo={yo.datos} /></Route>
+              <Route path="/tramites"><Tramites /></Route>
+              <Route path="/tramites/*"><Tramites /></Route>
+              <Route path="/notificaciones"><Notificaciones /></Route>
               <Route path="/ajustes"><Ajustes yo={yo.datos} /></Route>
               <Route><Inicio yo={yo.datos} abrirBuscar={() => setBuscar(true)} /></Route>
             </Switch>
