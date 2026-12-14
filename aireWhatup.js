@@ -17,6 +17,9 @@
  *   POST   /aire/whatup/bloqueos                Bloquear o desbloquear a alguien.
  *   POST   /aire/whatup/denuncias               Denunciar un mensaje o a una persona.
  *
+ * Dinero: /aire/banco/enviar y /aire/banco/pedir aceptan `chat` y, después de
+ * mover el dinero, llaman a apuntarDinero() para dejar el mensaje en el chat.
+ *
  * Tablas y bandeja en sql/029_whatup.sql. Los mensajes NO van cifrados de
  * extremo a extremo; las fotos están en un bucket privado con URL firmada.
  * No hay conexión abierta (Vercel no la mantiene): la app pregunta cada pocos
@@ -58,7 +61,29 @@ export function resumen(m) {
   if (!m) return null;
   if (m.borrado) return 'Mensaje eliminado';
   if (m.tipo === 'foto') return m.texto ? `📷 ${m.texto}` : '📷 Foto';
+  if (m.tipo === 'pago') return `💸 ${m.texto || 'Pago'}`;
+  if (m.tipo === 'solicitud') return `🧾 ${m.texto || 'Solicitud de dinero'}`;
   return m.texto || '';
+}
+
+const pd = n => `${Number(n || 0).toLocaleString('es-ES')} Ᵽ`;
+
+/**
+ * Deja en un chat directo el rastro de un envío o una solicitud de dinero ya
+ * hecha. Solo si `chat` es el chat directo entre autor y otro; si no, nada.
+ * No manda push: el Banco ya avisa con notificar().
+ */
+export async function apuntarDinero(db, { chat, autor, otro, tipo, importe, concepto, movimiento = null, solicitud = null }) {
+  if (!UUID.test(String(chat || '')) || !['pago', 'solicitud'].includes(tipo)) return null;
+  const { data: c } = await db.from('whatup_chats').select('id,clave').eq('id', chat).limit(1);
+  if (!c?.[0] || c[0].clave !== claveDirecto(autor, otro)) return null;
+  const datos = { importe: Number(importe), concepto: concepto || null, ...(movimiento ? { movimiento: String(movimiento) } : {}), ...(solicitud ? { solicitud: String(solicitud) } : {}) };
+  const texto = `${tipo === 'pago' ? 'Pago' : 'Solicitud'} de ${pd(importe)}${concepto ? ` · ${concepto}` : ''}`.slice(0, 300);
+  const { data, error } = await db.from('whatup_mensajes').insert({ chat, autor, tipo, texto, datos }).select('id');
+  if (error) throw error;
+  await db.from('whatup_miembros').update({ salido_at: null }).eq('chat', chat).not('salido_at', 'is', null);
+  await db.from('whatup_miembros').update({ leido_hasta: data[0].id }).eq('chat', chat).eq('discord_id', autor);
+  return data[0].id;
 }
 
 export function montarAireWhatup(router, { supabaseAdmin: db, appError, requireResult }) {
@@ -144,7 +169,9 @@ export function montarAireWhatup(router, { supabaseAdmin: db, appError, requireR
   function mensajeVista(x, gente, urls, citados) {
     const borrado = !!x.borrado_at;
     const r = x.responde_a ? citados.get(x.responde_a) : null;
+    const d = x.datos || {};
     return {
+      dinero: x.tipo === 'pago' || x.tipo === 'solicitud' ? { importe: Number(d.importe) || 0, concepto: d.concepto || null, solicitud: d.solicitud || null } : null,
       id: x.id, autor: String(x.autor), tipo: x.tipo, fecha: x.created_at, borrado,
       texto: borrado ? null : x.texto, foto: borrado || !x.foto ? null : urls.get(x.foto) || null,
       respondeA: r ? { id: r.id, autor: persona(gente, r.autor), tipo: r.tipo, texto: r.borrado_at ? 'Mensaje eliminado' : resumen(r) } : null,
@@ -295,7 +322,7 @@ export function montarAireWhatup(router, { supabaseAdmin: db, appError, requireR
       const yo = req.citizenId;
       const { c, m } = await miChat(req.params.id, yo);
       const despues = Number(req.query.despues) || 0, antes = Number(req.query.antes) || 0;
-      let q = db.from('whatup_mensajes').select('id,autor,tipo,texto,foto,responde_a,created_at,borrado_at').eq('chat', c.id);
+      let q = db.from('whatup_mensajes').select('id,autor,tipo,texto,foto,datos,responde_a,created_at,borrado_at').eq('chat', c.id);
       if (despues) q = q.gt('id', despues).order('id', { ascending: true }).limit(200);
       else { if (antes) q = q.lt('id', antes); q = q.order('id', { ascending: false }).limit(POR_PAGINA + 1); }
       const [filasM, miembros] = await Promise.all([
@@ -313,6 +340,11 @@ export function montarAireWhatup(router, { supabaseAdmin: db, appError, requireR
       const activos = (miembros || []).filter(x => !x.salido_at);
       const gente = await personas([...(miembros || []).map(x => x.discord_id), ...filas.map(f => f.autor), ...[...citados.values()].map(x => x.autor)]);
       const urls = await firmar([...filas.map(f => f.foto), c.foto]);
+      // Estado de las solicitudes de dinero del chat (cambia sin mensaje nuevo).
+      const solMsgs = requireResult(await db.from('whatup_mensajes').select('datos').eq('chat', c.id).eq('tipo', 'solicitud')
+        .order('id', { ascending: false }).limit(100)) || [];
+      const solIds = solMsgs.map(x => x.datos?.solicitud).filter(v => UUID.test(String(v || '')));
+      const estados = solIds.length ? Object.fromEntries((requireResult(await db.from('aire_solicitudes').select('id,estado').in('id', solIds)) || []).map(x => [x.id, x.estado])) : {};
 
       // Leído hasta el último mensaje y «tengo el chat abierto».
       const ultimo = filas.length ? filas[filas.length - 1].id : 0;
@@ -337,7 +369,7 @@ export function montarAireWhatup(router, { supabaseAdmin: db, appError, requireR
           leidoOtros: otros.length ? Math.min(...otros.map(x => Number(x.leido_hasta) || 0)) : 0,
         },
         mensajes: filas.map(f => mensajeVista(f, gente, urls, citados)),
-        borrados, hayMas,
+        borrados, hayMas, estados,
         escribiendo: otros.filter(x => x.escribiendo_at && x.escribiendo_at > limite).map(x => persona(gente, x.discord_id)),
       });
     } catch (e) { next(e); }
@@ -389,6 +421,7 @@ export function montarAireWhatup(router, { supabaseAdmin: db, appError, requireR
       const { c } = await miChat(req.params.id, yo, { soloActivo: false });
       const m = requireResult(await db.from('whatup_mensajes').select('id,autor,tipo,foto,borrado_at').eq('id', Number(req.params.m)).eq('chat', c.id).limit(1))?.[0];
       if (!m || m.tipo === 'sistema') throw appError(404, 'Ese mensaje no existe.');
+      if (m.tipo === 'pago' || m.tipo === 'solicitud') throw appError(400, 'Los pagos y las solicitudes de dinero no se pueden borrar.');
       if (String(m.autor) !== yo) throw appError(403, 'Solo puedes eliminar tus propios mensajes.');
       if (!m.borrado_at) {
         requireResult(await db.from('whatup_mensajes').update({ borrado_at: new Date().toISOString(), texto: m.tipo === 'foto' ? null : '' }).eq('id', m.id).select('id'));

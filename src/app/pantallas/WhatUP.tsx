@@ -6,10 +6,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useLocation, useRoute } from "wouter";
 import {
   AlertCircle, ArrowUp, BellOff, Bell, Camera, Check, CheckCheck, ChevronLeft, Clock, Copy, Flag, HandCoins, ImagePlus, Loader2,
-  LogOut, Pencil, Reply, Search, Send, ShieldBan, ShieldCheck, SquarePen, Trash2, UserMinus, UserPlus, Users, X, Lock, Crown,
+  LogOut, Pencil, Ban, Reply, Search, Send, ShieldBan, ShieldCheck, SquarePen, Trash2, UserMinus, UserPlus, Users, X, Lock, Crown,
 } from "lucide-react";
-import { type Yo, api, useDatos, refrescar } from "../datos";
-import { type Persona } from "../fase3";
+import { type Yo, api, useDatos, refrescar, pd } from "../datos";
+import { type Persona, type Firma, useBanco, leerImporte } from "../fase3";
+import { Autorizar } from "../fase3ui";
 import { Pantalla, Fila, Hoja, Segmentado, Avatar, Interruptor, avisar, muelle } from "../componentes";
 
 const URL_LISTA = "/api/citizen/aire/whatup";
@@ -25,8 +26,10 @@ type ChatLista = {
   ultimo: { autor: P; mio: boolean; tipo: string; texto: string } | null;
 };
 type Lista = { chats: ChatLista[]; bloqueados: string[] };
+type Dinero = { importe: number; concepto: string | null; solicitud: string | null };
 type Mensaje = {
-  id: number; autor: string; tipo: "texto" | "foto" | "sistema"; texto: string | null; foto: string | null; fecha: string; borrado: boolean;
+  dinero?: Dinero | null;
+  id: number; autor: string; tipo: "texto" | "foto" | "sistema" | "pago" | "solicitud"; texto: string | null; foto: string | null; fecha: string; borrado: boolean;
   respondeA: { id: number; autor: P; tipo: string; texto: string } | null;
   local?: { estado: "enviando" | "error"; reintentar: () => void; url?: string };
 };
@@ -36,7 +39,8 @@ type ChatInfo = {
   con: P | null; miembros: Miembro[]; yo: { rol: "admin" | "miembro"; silenciado: boolean };
   bloqueado: boolean; meBloquea: boolean; leidoOtros: number;
 };
-type Respuesta = { chat: ChatInfo; mensajes: Mensaje[]; borrados: number[]; hayMas: boolean; escribiendo: P[] };
+type Respuesta = { chat: ChatInfo; mensajes: Mensaje[]; borrados: number[]; hayMas: boolean; escribiendo: P[]; estados?: Record<string, string> };
+const URL_BANCO = "/api/citizen/aire/banco";
 
 export const llamar = (p?: P | null) => p?.nombre || (p?.usuario ? `@${p.usuario}` : "Ciudadano");
 const corto = (p?: P | null) => p?.nombre?.split(" ")[0] || (p?.usuario ? `@${p.usuario}` : "Alguien");
@@ -258,6 +262,10 @@ function Conversacion({ id, yo }: { id: string; yo: Yo }) {
   const [fotoNueva, setFotoNueva] = useState<{ blob: Blob; url: string } | null>(null);
   const [info, setInfo] = useState(false);
   const [denunciar, setDenunciar] = useState<{ mensaje?: number; denunciado: string } | null>(null);
+  const [dinero, setDinero] = useState<"enviar" | "pedir" | null>(null);
+  const [estados, setEstados] = useState<Record<string, string>>({});
+  const [pagando, setPagando] = useState<Mensaje | null>(null);
+  const banco = useBanco();
   const ultimoId = useRef(0);
   const pidiendo = useRef(false);
   const alto = useRef<{ antes: number; y: number } | null>(null);
@@ -269,6 +277,7 @@ function Conversacion({ id, yo }: { id: string; yo: Yo }) {
 
   const aplicar = useCallback((r: Respuesta, modo: "todo" | "nuevos" | "antiguos") => {
     setChat(r.chat); setEscribiendo(r.escribiendo);
+    if (r.estados) setEstados(e => ({ ...e, ...r.estados }));
     setMensajes(prev => {
       let lista = modo === "todo" ? r.mensajes : modo === "antiguos" ? [...r.mensajes, ...prev] : [...prev, ...r.mensajes.filter(m => !prev.some(p => p.id === m.id))];
       if (r.borrados.length) lista = lista.map(m => r.borrados.includes(m.id) ? { ...m, borrado: true, texto: null, foto: null } : m);
@@ -385,6 +394,23 @@ function Conversacion({ id, yo }: { id: string; yo: Yo }) {
   const miembros = useMemo(() => new Map((chat?.miembros ?? []).map(m => [m.id, m])), [chat]);
   const autorDe = (id: string): P => miembros.get(id) || (chat?.con?.id === id ? chat.con : null) || { id, usuario: null, avatar: null };
 
+  async function resolverSolicitud(m: Mensaje, accion: "rechazar" | "cancelar") {
+    try {
+      await api(`${URL_BANCO}/solicitudes/${m.dinero!.solicitud}/${accion}`, { method: "POST", body: "{}" });
+      setEstados(e => ({ ...e, [m.dinero!.solicitud!]: accion === "rechazar" ? "rechazada" : "cancelada" }));
+      avisar(accion === "rechazar" ? "Solicitud rechazada" : "Solicitud cancelada");
+      refrescar(URL_BANCO);
+    } catch (e) { avisar((e as Error).message); }
+  }
+  async function pagarSolicitud(f: Firma) {
+    const m = pagando!;
+    await api(`${URL_BANCO}/enviar`, { method: "POST", body: JSON.stringify({ solicitud: m.dinero!.solicitud, chat: id, ...f }) });
+    setPagando(null); navigator.vibrate?.([20, 40, 20]);
+    setEstados(e => ({ ...e, [m.dinero!.solicitud!]: "pagada" }));
+    avisar(`Pagado: ${pd(m.dinero!.importe)}`);
+    abajo.current = true; void nuevos(); refrescar(URL_BANCO); refrescar(URL_LISTA);
+  }
+
   if (error && !chat) return (
     <Pantalla titulo="WhatUP" volver="/whatup">
       <div className="g ap-vacio" style={{ display: "grid", gap: 10, justifyItems: "center" }}><AlertCircle size={22} />{error}
@@ -412,7 +438,7 @@ function Conversacion({ id, yo }: { id: string; yo: Yo }) {
           </span>
         </button>
         {chat?.tipo === "directo" && chat.con && !noPuede && <button className="ap-boton-redondo" aria-label="Enviar Panedas con BuckMe"
-          onClick={() => ir(`/banco?accion=enviar&a=${chat.con!.id}&u=${encodeURIComponent(chat.con!.usuario || "")}&n=${encodeURIComponent(chat.con!.nombre || "")}`)}><img src="/app/buckme.png" alt="" height={20} style={{ width: "auto" }} /></button>}
+          onClick={() => setDinero("enviar")}><img src="/app/buckme.png" alt="" height={20} style={{ width: "auto" }} /></button>}
       </header>
 
       <div style={{ padding: "8px 10px 0", maxWidth: 720, margin: "0 auto" }}>
@@ -429,6 +455,8 @@ function Conversacion({ id, yo }: { id: string; yo: Yo }) {
               {dia && <div style={{ textAlign: "center", margin: "12px 0 8px" }}><span className="g" style={{ display: "inline-block", padding: "4px 11px", borderRadius: 99, fontSize: 12, fontWeight: 600, color: "var(--tinta-2)", textTransform: "capitalize" }}>{separadorDia(m.fecha)}</span></div>}
               <Burbuja m={m} mio={m.autor === yoId} grupo={chat.tipo === "grupo"} seguido={!!seguido} autor={autorDe(m.autor)} leido={m.id > 0 && m.id <= chat.leidoOtros}
                 abrirMenu={() => !m.local && !m.borrado && m.tipo !== "sistema" && setMenu(m)} verFoto={setVerFoto} alCargar={alCargarFoto}
+                estado={m.dinero?.solicitud ? estados[m.dinero.solicitud] : undefined} pagar={() => setPagando(m)}
+                rechazar={() => void resolverSolicitud(m, m.autor === yoId ? "cancelar" : "rechazar")}
                 responder={() => { if (!m.local && !m.borrado && m.tipo !== "sistema" && !noPuede) { setRespondiendo(m); caja.current?.focus(); } }} />
             </div>;
           })}
@@ -458,6 +486,7 @@ function Conversacion({ id, yo }: { id: string; yo: Yo }) {
             </motion.div>}</AnimatePresence>
             <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
               <button className="ap-boton-redondo g" style={{ width: 42, height: 42, flexShrink: 0 }} onClick={() => archivo.current?.click()} aria-label="Enviar una foto" disabled={!chat}><Camera size={20} /></button>
+              {chat?.tipo === "directo" && <button className="ap-boton-redondo g" style={{ width: 42, height: 42, flexShrink: 0, fontWeight: 800, fontSize: 19, color: TURQ }} onClick={() => setDinero("enviar")} aria-label="Enviar o pedir Panedas">Ᵽ</button>}
               <input ref={archivo} type="file" accept="image/*" hidden onChange={e => { void elegirFoto(e.target.files?.[0]); e.target.value = ""; }} />
               <textarea ref={caja} rows={1} value={texto} onChange={e => alEscribir(e.target.value)} placeholder="Mensaje" aria-label="Mensaje" maxLength={2000} disabled={!chat}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !("ontouchstart" in window)) { e.preventDefault(); enviarTexto(); } }}
@@ -481,19 +510,26 @@ function Conversacion({ id, yo }: { id: string; yo: Yo }) {
       <HojaFoto foto={fotoNueva} cerrar={() => { if (fotoNueva) URL.revokeObjectURL(fotoNueva.url); setFotoNueva(null); }} enviar={enviarFoto} />
       <VisorFoto url={verFoto} cerrar={() => setVerFoto(null)} />
       {chat && <HojaInfo abierta={info} cerrar={() => setInfo(false)} chat={chat} yoId={yoId} recargar={cargar}
-        denunciar={d => { setInfo(false); setDenunciar(d); }} />}
+        denunciar={d => { setInfo(false); setDenunciar(d); }} dinero={m => { setInfo(false); setDinero(m); }} />}
       {chat && <HojaDenuncia d={denunciar} chat={chat.id} cerrar={() => setDenunciar(null)} />}
+      {chat?.con && <HojaDinero modo={dinero} cambiarModo={setDinero} cerrar={() => setDinero(null)} chat={chat.id} con={chat.con} banco={banco.datos}
+        hecho={() => { abajo.current = true; void nuevos(); refrescar(URL_BANCO); refrescar(URL_LISTA); }} />}
+      <Autorizar abierta={!!pagando} cerrar={() => setPagando(null)} conPasskey={!!banco.datos?.cuenta?.passkeys.length}
+        resumen={pagando?.dinero && <ResumenDinero persona={autorDe(pagando.autor)} importe={pagando.dinero.importe} concepto={pagando.dinero.concepto} />}
+        firmar={pagarSolicitud} />
     </div>
   );
 }
 
-function Burbuja({ m, mio, grupo, seguido, autor, leido, abrirMenu, verFoto, responder, alCargar }: {
+function Burbuja({ m, mio, grupo, seguido, autor, leido, abrirMenu, verFoto, responder, alCargar, estado, pagar, rechazar }: {
   m: Mensaje; mio: boolean; grupo: boolean; seguido: boolean; autor: P; leido: boolean;
   abrirMenu: () => void; verFoto: (u: string) => void; responder: () => void; alCargar: () => void;
+  estado?: string; pagar: () => void; rechazar: () => void;
 }) {
   const pulsado = useRef<number | null>(null);
   if (m.tipo === "sistema") return <div style={{ textAlign: "center", margin: "8px 20px" }}>
     <span style={{ display: "inline-block", fontSize: 12.5, color: "var(--tinta-2)", padding: "4px 10px", borderRadius: 10, background: "color-mix(in srgb, var(--tinta-3) 12%, transparent)" }}>{m.texto}</span></div>;
+  if (m.dinero) return <TarjetaDinero m={m} mio={mio} autor={autor} estado={estado} pagar={pagar} rechazar={rechazar} abrirMenu={abrirMenu} />;
   const color = colorAutor(m.autor);
   const empezarPulsar = () => { pulsado.current = window.setTimeout(() => { pulsado.current = null; navigator.vibrate?.(12); abrirMenu(); }, 450); };
   const soltar = () => { if (pulsado.current) { window.clearTimeout(pulsado.current); pulsado.current = null; } };
@@ -545,8 +581,8 @@ function MenuMensaje({ m, mio, cerrar, responder, borrar, denunciar, puedeRespon
           {m.tipo === "foto" ? `📷 ${m.texto || "Foto"}` : m.texto} · {new Date(m.fecha).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}</p>
         <div className="g ap-lista">
           {puedeResponder && <Fila icono={<Reply size={17} />} color={TURQ} titulo="Responder" onClick={responder} />}
-          {m.texto && <Fila icono={<Copy size={17} />} color="#8e8e93" titulo="Copiar texto" onClick={() => { void navigator.clipboard?.writeText(m.texto!); avisar("Copiado"); cerrar(); }} />}
-          {mio ? <Fila icono={<Trash2 size={17} />} color="var(--mal)" titulo="Eliminar para todos" onClick={borrar} />
+          {m.texto && !m.dinero && <Fila icono={<Copy size={17} />} color="#8e8e93" titulo="Copiar texto" onClick={() => { void navigator.clipboard?.writeText(m.texto!); avisar("Copiado"); cerrar(); }} />}
+          {mio ? (m.tipo === "pago" || m.tipo === "solicitud" ? null : <Fila icono={<Trash2 size={17} />} color="var(--mal)" titulo="Eliminar para todos" onClick={borrar} />)
             : <Fila icono={<Flag size={17} />} color="var(--mal)" titulo="Denunciar mensaje" sub="Lo revisará la administración" onClick={denunciar} />}
         </div>
       </>}
@@ -589,9 +625,9 @@ function VisorFoto({ url, cerrar }: { url: string | null; cerrar: () => void }) 
   );
 }
 
-function HojaInfo({ abierta, cerrar, chat, yoId, recargar, denunciar }: {
+function HojaInfo({ abierta, cerrar, chat, yoId, recargar, denunciar, dinero }: {
   abierta: boolean; cerrar: () => void; chat: ChatInfo; yoId: string; recargar: () => Promise<void>;
-  denunciar: (d: { denunciado: string }) => void;
+  denunciar: (d: { denunciado: string }) => void; dinero: (m: "enviar" | "pedir") => void;
 }) {
   const [, ir] = useLocation();
   const [ocupado, setOcupado] = useState(false);
@@ -635,10 +671,10 @@ function HojaInfo({ abierta, cerrar, chat, yoId, recargar, denunciar }: {
       {chat.tipo === "directo" && chat.con && <>
         {!chat.bloqueado && !chat.meBloquea && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14 }}>
           <button className="g" style={{ padding: "12px 8px", borderRadius: 16, display: "grid", justifyItems: "center", gap: 5, fontSize: 13, fontWeight: 600 }}
-            onClick={() => ir(`/banco?accion=enviar&a=${chat.con!.id}&u=${encodeURIComponent(chat.con!.usuario || "")}&n=${encodeURIComponent(chat.con!.nombre || "")}`)}>
+            onClick={() => dinero("enviar")}>
             <Send size={20} color={TURQ} />Enviar Ᵽ</button>
           <button className="g" style={{ padding: "12px 8px", borderRadius: 16, display: "grid", justifyItems: "center", gap: 5, fontSize: 13, fontWeight: 600 }}
-            onClick={() => ir(`/banco?accion=pedir&a=${chat.con!.id}&u=${encodeURIComponent(chat.con!.usuario || "")}&n=${encodeURIComponent(chat.con!.nombre || "")}`)}>
+            onClick={() => dinero("pedir")}>
             <HandCoins size={20} color={TURQ} />Pedir Ᵽ</button>
         </div>}
       </>}
@@ -723,4 +759,124 @@ function HojaDenuncia({ d, chat, cerrar }: { d: { mensaje?: number; denunciado: 
 export default function WhatUP({ yo }: { yo: Yo }) {
   const [, p] = useRoute("/whatup/:id");
   return p?.id ? <Conversacion key={p.id} id={p.id} yo={yo} /> : <Bandeja yo={yo} />;
+}
+
+// ── Dinero en el chat ───────────────────────────────────────────────────────
+const ESTADOS: Record<string, { t: string; c: string }> = {
+  pendiente: { t: "Pendiente", c: "#b26a00" }, pagada: { t: "Pagada", c: "#1f8a4c" },
+  rechazada: { t: "Rechazada", c: "#c2283e" }, cancelada: { t: "Cancelada", c: "#8e8e93" },
+};
+
+function ResumenDinero({ persona, importe, concepto, pedir }: { persona: P | null; importe: number; concepto?: string | null; pedir?: boolean }) {
+  return <div style={{ display: "grid", justifyItems: "center", gap: 4 }}>
+    {persona && <Avatar id={persona.id} avatar={persona.avatar} tam={46} />}
+    <div style={{ fontSize: 30, fontWeight: 760 }}>{pd(importe)}</div>
+    <div style={{ color: "var(--tinta-2)", fontSize: 14 }}>{pedir ? "a" : "para"} {llamar(persona)}</div>
+    {concepto && <div style={{ fontSize: 13, color: "var(--tinta-3)" }}>«{concepto}»</div>}
+  </div>;
+}
+
+function TarjetaDinero({ m, mio, autor, estado, pagar, rechazar, abrirMenu }: {
+  m: Mensaje; mio: boolean; autor: P; estado?: string; pagar: () => void; rechazar: () => void; abrirMenu: () => void;
+}) {
+  const d = m.dinero!;
+  const pago = m.tipo === "pago";
+  const e = !pago ? ESTADOS[estado || "pendiente"] ?? ESTADOS.pendiente : null;
+  const pendiente = !pago && (estado || "pendiente") === "pendiente";
+  const titulo = pago ? (mio ? "Has enviado" : `${corto(autor)} te ha enviado`) : (mio ? "Has pedido" : `${corto(autor)} te pide`);
+  return (
+    <motion.div initial={false} animate={{ opacity: 1 }} style={{ display: "flex", justifyContent: mio ? "flex-end" : "flex-start", marginTop: 8 }}>
+      <div onContextMenu={ev => { ev.preventDefault(); abrirMenu(); }}
+        style={{ width: "min(272px, 78%)", borderRadius: 20, overflow: "hidden", boxShadow: "var(--sombra)", border: "1px solid var(--vidrio-borde)", background: "var(--vidrio-fuerte)" }}>
+        <div style={{ padding: "12px 14px 10px", color: "#fff", background: pago ? "linear-gradient(135deg,#2bb673,#1f8a4c)" : BURBUJA, position: "relative" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 650, opacity: .92 }}>
+            <img src="/app/buckme.png" alt="" height={14} style={{ width: "auto", filter: "brightness(0) invert(1)" }} />{pago ? "BuckMe · Pago" : "BuckMe · Solicitud"}</div>
+          <div style={{ fontSize: 13.5, marginTop: 8, opacity: .95 }}>{titulo}</div>
+          <div style={{ fontSize: 30, fontWeight: 780, letterSpacing: "-.02em", lineHeight: 1.1 }}>{pd(d.importe)}</div>
+          {d.concepto && <div style={{ fontSize: 13.5, marginTop: 3, opacity: .92, wordBreak: "break-word" }}>«{d.concepto}»</div>}
+        </div>
+        <div style={{ padding: "8px 12px 10px", display: "grid", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12.5, color: "var(--tinta-2)" }}>
+            {pago ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#1f8a4c", fontWeight: 650 }}><Check size={14} />{mio ? "Enviado" : "Recibido en tu cuenta"}</span>
+              : <span style={{ fontWeight: 650, color: e!.c }}>{e!.t}</span>}
+            <span>{hora(m.fecha)}</span>
+          </div>
+          {pendiente && (mio
+            ? <button className="ap-btn-2" style={{ padding: "8px 10px", fontSize: 14 }} onClick={rechazar}><Ban size={15} />Cancelar solicitud</button>
+            : <div style={{ display: "flex", gap: 8 }}>
+              <button className="ap-btn-2" style={{ padding: "8px 10px", fontSize: 14 }} onClick={rechazar}>Rechazar</button>
+              <button className="ap-btn" style={{ padding: "8px 10px", fontSize: 14, background: BURBUJA }} onClick={pagar}>Pagar</button>
+            </div>)}
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+type BancoDatos = ReturnType<typeof useBanco>["datos"];
+
+/** Enviar o pedir Panedas sin salir del chat. Enviar pide el PIN o Face ID. */
+function HojaDinero({ modo, cambiarModo, cerrar, chat, con, banco, hecho }: {
+  modo: "enviar" | "pedir" | null; cambiarModo: (m: "enviar" | "pedir") => void; cerrar: () => void;
+  chat: string; con: P; banco: BancoDatos; hecho: () => void;
+}) {
+  const [, ir] = useLocation();
+  const [importe, setImporte] = useState("");
+  const [concepto, setConcepto] = useState("");
+  const [firmar, setFirmar] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  useEffect(() => { if (modo) { setImporte(""); setConcepto(""); setFirmar(false); } }, [modo]);
+  const valor = leerImporte(importe);
+  const b = banco;
+  const usado = b?.usado ?? { dia: 0, mes: 0 };
+  const queda = b ? Math.min(b.limites.envio, b.limites.dia - usado.dia, b.limites.mes - usado.mes) : 0;
+  const fallo = !importe || !b ? null : !(valor >= 1) ? "Escribe una cantidad"
+    : valor > b.limites.envio ? `Máximo ${pd(b.limites.envio)} por envío`
+    : modo === "enviar" && valor > queda ? `Hoy puedes enviar ${pd(Math.max(0, queda))} como mucho`
+    : modo === "enviar" && valor > (b.saldo ?? 0) ? "No tienes saldo suficiente" : null;
+  const listo = !!importe && valor >= 1 && !fallo;
+  const cuerpo = { destino: con.id, importe: valor, concepto: concepto.trim() || null, chat };
+
+  async function pedir() {
+    setOcupado(true);
+    try {
+      await api(`${URL_BANCO}/pedir`, { method: "POST", body: JSON.stringify(cuerpo) });
+      avisar(`Has pedido ${pd(valor)} a ${corto(con)}`); cerrar(); hecho();
+    } catch (e) { avisar((e as Error).message); } finally { setOcupado(false); }
+  }
+  async function enviar(f: Firma) {
+    await api(`${URL_BANCO}/enviar`, { method: "POST", body: JSON.stringify({ ...cuerpo, ...f }) });
+    navigator.vibrate?.([20, 40, 20]);
+    avisar(`Enviado: ${pd(valor)} a ${corto(con)}`); setFirmar(false); cerrar(); hecho();
+  }
+
+  return <>
+    <Hoja abierta={!!modo && !firmar} cerrar={cerrar} titulo={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><img src="/app/buckme.png" alt="" height={20} style={{ width: "auto" }} />BuckMe</span>}>
+      {!b ? <div className="ap-vacio"><Loader2 className="ap-gira" size={20} /></div>
+        : !b.cuenta ? <div className="ap-vacio" style={{ display: "grid", gap: 10, justifyItems: "center" }}>
+          <Lock size={22} />Para enviar o pedir Panedas necesitas abrir tu cuenta en el Banco.
+          <button className="ap-btn" style={{ width: "auto" }} onClick={() => ir("/banco")}>Ir al Banco</button></div>
+        : <>
+          <div style={{ marginBottom: 14 }}><Segmentado id="wu-dinero" valor={modo ?? "enviar"} cambiar={cambiarModo} opciones={[{ v: "enviar", t: "Enviar" }, { v: "pedir", t: "Pedir" }]} /></div>
+          <div style={{ display: "grid", justifyItems: "center", gap: 4, marginBottom: 6 }}>
+            <Avatar id={con.id} avatar={con.avatar} tam={44} />
+            <span style={{ fontSize: 14, color: "var(--tinta-2)" }}>{modo === "pedir" ? "Pedir a" : "Enviar a"} <b style={{ color: "var(--tinta)" }}>{llamar(con)}</b></span>
+          </div>
+          <label style={{ display: "flex", justifyContent: "center", alignItems: "baseline", gap: 6, margin: "6px 0 2px" }}>
+            <input value={importe} onChange={ev => setImporte(ev.target.value.replace(/[^\d.]/g, "").slice(0, 9))} inputMode="numeric" placeholder="0" aria-label="Cantidad" autoFocus
+              style={{ width: `${Math.max(1, importe.replace(/\D/g, "").length) + .4}ch`, minWidth: "1.4ch", fontSize: 44, fontWeight: 780, textAlign: "right", background: "none", border: 0, outline: "none", color: "var(--tinta)", padding: 0 }} />
+            <span style={{ fontSize: 34, fontWeight: 760, color: "var(--tinta-2)" }}>Ᵽ</span>
+          </label>
+          <p style={{ textAlign: "center", fontSize: 13, margin: "0 0 12px", color: fallo ? "var(--mal)" : "var(--tinta-3)" }}>
+            {fallo || (modo === "enviar" ? `Saldo ${pd(b.saldo ?? 0)}` : "Le saldrá en el chat para pagarte")}</p>
+          <label className="ap-campo"><span>Concepto (opcional)</span>
+            <input className="ap-input" value={concepto} maxLength={80} onChange={ev => setConcepto(ev.target.value)} placeholder="Cena, regalo, alquiler…" /></label>
+          <button className="ap-btn" style={{ background: BURBUJA }} disabled={!listo || ocupado} onClick={() => modo === "pedir" ? void pedir() : setFirmar(true)}>
+            {ocupado ? <Loader2 size={18} className="ap-gira" /> : modo === "pedir" ? <HandCoins size={18} /> : <Send size={18} />}
+            {modo === "pedir" ? `Pedir ${listo ? pd(valor) : ""}` : `Enviar ${listo ? pd(valor) : ""}`}</button>
+        </>}
+    </Hoja>
+    <Autorizar abierta={firmar} cerrar={() => setFirmar(false)} conPasskey={!!b?.cuenta?.passkeys.length}
+      resumen={<ResumenDinero persona={con} importe={valor} concepto={concepto.trim() || null} />} firmar={enviar} />
+  </>;
 }

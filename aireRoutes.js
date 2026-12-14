@@ -20,6 +20,7 @@ import {
 } from '@simplewebauthn/server';
 import { notificar } from './push.js';
 import { buscarPersonas } from './buscarPersonas.js';
+import { apuntarDinero } from './aireWhatup.js';
 import {
   ACIERTOS_PARA_APROBAR, AÑOS_VALIDEZ_CARNET, PREGUNTAS_CARNET, PREGUNTAS_POR_EXAMEN,
 } from './aireExamen.js';
@@ -495,11 +496,14 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
         if (clave) throw appError(...ERRORES_SQL[clave]);
         throw error;
       }
+      // Desde un chat de WhatUP: el pago queda también en la conversación.
+      const enChat = b.chat ? await apuntarDinero(db, { chat: b.chat, autor: id, otro: String(destino), tipo: 'pago', importe, concepto: texto, movimiento: data, solicitud })
+        .catch(e => { console.error('[whatup dinero]', e?.message || e); return null; }) : null;
       const yo = (await personas([id])).get(id);
-      notificar(db, {
+      await notificar(db, {
         discordId: destino, tipo: 'buckme', titulo: `Has recibido ${importe.toLocaleString('es-ES')} Ᵽ`,
         cuerpo: `${yo?.usuario ? '@' + yo.usuario : 'Un ciudadano'} te ha enviado dinero por BuckMe${texto ? ` · «${texto}»` : ''}.`,
-        enlace: '/app/banco',
+        enlace: enChat ? `/app/whatup/${b.chat}` : '/app/banco',
       }).catch(() => {});
       res.status(201).json({ ok: true, movimiento: data, importe, destino: (await personas([destino])).get(String(destino)) || null });
     } catch (e) { next(e); }
@@ -518,10 +522,13 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
         .eq('solicitante', id).eq('estado', 'pendiente')) || [];
       if (abiertas.length >= 10) throw appError(429, 'Tienes 10 solicitudes pendientes. Cancela alguna antes de pedir más.');
       const fila = requireResult(await db.from('aire_solicitudes').insert({ solicitante: id, pagador: destino, importe, concepto: texto }).select('id'));
+      const enChat = req.body?.chat ? await apuntarDinero(db, { chat: req.body.chat, autor: id, otro: destino, tipo: 'solicitud', importe, concepto: texto, solicitud: fila?.[0]?.id })
+        .catch(e => { console.error('[whatup dinero]', e?.message || e); return null; }) : null;
       const yo = (await personas([id])).get(id);
-      notificar(db, {
+      await notificar(db, {
         discordId: destino, tipo: 'buckme', titulo: `${yo?.usuario ? '@' + yo.usuario : 'Alguien'} te pide ${importe.toLocaleString('es-ES')} Ᵽ`,
-        cuerpo: texto ? `«${texto}». Ábrelo en Aiяǝ para pagar o rechazar.` : 'Ábrelo en Aiяǝ para pagar o rechazar.', enlace: '/app/banco',
+        cuerpo: texto ? `«${texto}». Ábrelo en Aiяǝ para pagar o rechazar.` : 'Ábrelo en Aiяǝ para pagar o rechazar.',
+        enlace: enChat ? `/app/whatup/${req.body.chat}` : '/app/banco',
       }).catch(() => {});
       res.status(201).json({ ok: true, id: fila?.[0]?.id });
     } catch (e) { next(e); }
