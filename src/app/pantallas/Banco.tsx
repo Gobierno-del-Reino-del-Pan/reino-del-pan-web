@@ -60,6 +60,11 @@ export default function Banco({ yo }: { yo: Yo }) {
     if (qr) void abrirQr(qr);
     if (accion === "pagar") setEscanear(true);
     if (accion === "cobrar") setCobrar(true);
+    // Desde WhatUP: /banco?accion=enviar|pedir&a=<id>&u=<usuario>&n=<nombre>
+    const a = q.get("a");
+    if ((accion === "enviar" || accion === "pedir") && a && /^\d{15,22}$/.test(a)) {
+      setPaso({ tipo: accion, persona: { id: a, usuario: q.get("u") || null, nombre: q.get("n") || null, avatar: null } });
+    }
     ir("/banco", { replace: true });
   }, [busqueda, b?.cuenta, abrirQr, ir]);
   const alLeer = useCallback((texto: string) => {
@@ -248,14 +253,14 @@ function Resumen({ persona, importe, concepto, iban }: { persona?: Persona | nul
 }
 
 function HojaEnviar({ paso, cerrar, b, continuar }: {
-  paso: { tipo: "enviar" | "pedir" }; cerrar: () => void; b: TBanco;
+  paso: { tipo: "enviar" | "pedir"; persona?: Persona }; cerrar: () => void; b: TBanco;
   continuar: (d: { persona?: Persona; iban?: string }, importe: number, concepto: string | null) => Promise<void>;
 }) {
   const [modo, setModo] = useState<"usuario" | "iban">("usuario");
   const [q, setQ] = useState("");
   const [lista, setLista] = useState<Persona[]>([]);
   const [buscando, setBuscando] = useState(false);
-  const [destino, setDestino] = useState<{ persona?: Persona; iban?: string } | null>(null);
+  const [destino, setDestino] = useState<{ persona?: Persona; iban?: string } | null>(() => paso.persona ? { persona: paso.persona } : null);
   const [importe, setImporte] = useState("");
   const [concepto, setConcepto] = useState("");
   const [ocupado, setOcupado] = useState(false);

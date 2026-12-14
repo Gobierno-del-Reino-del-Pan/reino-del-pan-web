@@ -1,14 +1,21 @@
 import { FileText, Inbox, Users, Sparkles, Award, Settings, Globe, BookOpen, TrainFront, Trophy, PenLine, HelpCircle, Car, Landmark } from "lucide-react";
-import { type Yo } from "../datos";
+import { type Yo, useDatos } from "../datos";
 import { Pantalla, Fila, Avatar } from "../componentes";
 import { useFotos, avatarDe } from "../fase3";
 
 export default function Mas({ yo }: { yo: Yo }) {
   const miFoto = avatarDe(yo, useFotos().datos, "perfil", 256);
+  const wu = useDatos<{ chats: { sinLeer: number; silenciado: boolean }[] }>("/api/citizen/aire/whatup");
+  const sinLeer = (wu.datos?.chats ?? []).reduce((s, c) => s + (c.silenciado ? 0 : c.sinLeer), 0);
   return (
     <Pantalla titulo="Más">
       <div className="g ap-lista">
         <Fila icono={<Avatar id={yo.id} avatar={miFoto} tam={32} />} color="transparent" titulo={yo.dpi ? `${yo.dpi.nombre} ${yo.dpi.apellidos}` : yo.username} sub={`@${yo.username} · Ajustes y sesión`} href="/ajustes" />
+      </div>
+
+      <div className="g ap-lista" style={{ marginTop: 12 }}>
+        <Fila icono={<img src="/app/whatup.png" alt="" width={32} height={32} style={{ borderRadius: "50%" }} />} color="transparent" titulo="WhatUP" sub="Chats y grupos con otros ciudadanos" href="/whatup"
+          derecha={sinLeer ? <span style={{ minWidth: 22, height: 22, padding: "0 7px", borderRadius: 99, fontSize: 12.5, fontWeight: 700, display: "grid", placeItems: "center", color: "#fff", background: "#22aed6" }}>{sinLeer > 99 ? "99+" : sinLeer}</span> : undefined} />
       </div>
 
       <div className="ap-seccion">Carpeta Ciudadana</div>

@@ -29,6 +29,7 @@ const Nivel = lazy(() => import("./pantallas/Secciones").then(m => ({ default: m
 const Borp = lazy(() => import("./pantallas/Secciones").then(m => ({ default: m.Borp })));
 const Consorcio = lazy(() => import("./pantallas/Secciones").then(m => ({ default: m.Consorcio })));
 const Certificado = lazy(() => import("./pantallas/Certificado"));
+const WhatUP = lazy(() => import("./pantallas/WhatUP"));
 
 const PESTANAS = [
   { ruta: "/", nombre: "Inicio", Icono: Home },
@@ -59,7 +60,7 @@ function useTema() {
 function BarraPestanas({ abrirBuscar }: { abrirBuscar: () => void }) {
   const [ruta, ir] = useLocation();
   const activa = PESTANAS.find(p => p.ruta !== "/" && (ruta === p.ruta || ruta.startsWith(p.ruta + "/")))?.ruta
-    ?? (ruta === "/dpi" || ruta === "/carnet" ? "/cartera" : ruta === "/ajustes" || ruta.startsWith("/tramites") ? "/mas" : "/");
+    ?? (ruta === "/dpi" || ruta === "/carnet" ? "/cartera" : ruta === "/ajustes" || ruta.startsWith("/tramites") || ruta === "/whatup" ? "/mas" : "/");
   return (
     <nav className="ap-tabbar" aria-label="Secciones">
       <div className="ap-tabs g">
@@ -130,6 +131,8 @@ function Contenido() {
               <Route path="/sanitaria"><Sanitaria yo={yo.datos} /></Route>
               <Route path="/bienes"><Bienes yo={yo.datos} /></Route>
               <Route path="/rotomi"><Rotomi /></Route>
+              <Route path="/whatup"><WhatUP yo={yo.datos} /></Route>
+              <Route path="/whatup/:id"><WhatUP yo={yo.datos} /></Route>
               <Route path="/roles"><Roles yo={yo.datos} /></Route>
               <Route path="/familia"><Familia /></Route>
               <Route path="/nivel"><Nivel yo={yo.datos} /></Route>
@@ -149,7 +152,7 @@ function Contenido() {
           </Suspense>
         </motion.main>
       </AnimatePresence>
-      <BarraPestanas abrirBuscar={() => setBuscar(true)} />
+      {!ruta.startsWith("/whatup/") && <BarraPestanas abrirBuscar={() => setBuscar(true)} />}
       <Buscar abierta={buscar} cerrar={() => setBuscar(false)} />
       <AvisoFirma yo={yo.datos} />
     </>
