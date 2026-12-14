@@ -22,7 +22,7 @@ export type Banco = {
     enviadas: { id: string; importe: number; concepto: string | null; estado: string; fecha: string; a: Persona | null }[];
   };
 };
-export type Carnet = { numero: string; clase: "B"; expedido: string; caduca: string };
+export type Carnet = { numero: string; clase: "B"; expedido: string; caduca: string; puntos?: number; sinPuntos?: boolean };
 export type EstadoCarnet = { carnet: Carnet | null; ultimoExamen: { aciertos: number; aprobado: boolean } | null; examen: { preguntas: number; aprobar: number; banco: number } };
 export type Fotos = { perfil: string | null; documentos: string | null; firma?: string | null; firmaFecha?: string | null };
 

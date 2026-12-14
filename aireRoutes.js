@@ -22,6 +22,7 @@ import { notificar } from './push.js';
 import { buscarPersonas } from './buscarPersonas.js';
 import { apuntarDinero } from './aireWhatup.js';
 import { montarBancoPlus } from './aireBancoPlus.js';
+import { montarMultas } from './aireMultas.js';
 import {
   ACIERTOS_PARA_APROBAR, AÑOS_VALIDEZ_CARNET, PREGUNTAS_CARNET, PREGUNTAS_POR_EXAMEN,
 } from './aireExamen.js';
@@ -355,6 +356,8 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
 
   // ── Banco+: huchas, programadas, alertas y extracto (aireBancoPlus.js) ──
   montarBancoPlus(router, { db, appError, requireResult, exigirCuenta, autorizar, personas, titular, ERRORES_SQL, LIMITES });
+  // ── Multas, puntos del carnet y panel de staff (aireMultas.js) ──────────
+  montarMultas(router, { db, appError, requireResult, exigirCuenta, autorizar, personas });
 
   // ── Movimientos del EFECTIVO (lo que el bot guarda fuera del banco) ──────
   // BetPan y Pokémon llevan libro propio; el resto sale de efectivo_movimientos
@@ -651,12 +654,13 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
     try {
       const id = req.citizenId;
       const [carnet, ultimo] = await Promise.all([
-        db.from('aire_carnets').select('numero,clase,expedido,caduca').eq('discord_id', id).limit(1).then(requireResult),
+        db.from('aire_carnets').select('numero,clase,expedido,caduca,puntos,sin_puntos_at').eq('discord_id', id).limit(1).then(requireResult),
         db.from('aire_examenes').select('aciertos,aprobado,corregido_at').eq('discord_id', id).eq('tipo', 'carnet').not('corregido_at', 'is', null)
           .order('created_at', { ascending: false }).limit(1).then(requireResult),
       ]);
       res.json({
-        carnet: carnet?.[0] || null, ultimoExamen: ultimo?.[0] || null,
+        carnet: carnet?.[0] ? (({ sin_puntos_at, puntos, ...c }) => ({ ...c, puntos: puntos ?? 12, sinPuntos: !!sin_puntos_at }))(carnet[0]) : null,
+        ultimoExamen: ultimo?.[0] || null,
         examen: { preguntas: PREGUNTAS_POR_EXAMEN, aprobar: ACIERTOS_PARA_APROBAR, banco: PREGUNTAS_CARNET.length },
       });
     } catch (e) { next(e); }
@@ -664,8 +668,9 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
   router.post('/aire/carnet/examen', async (req, res, next) => {
     try {
       const id = req.citizenId;
-      const vigente = requireResult(await db.from('aire_carnets').select('caduca').eq('discord_id', id).limit(1))?.[0];
-      if (vigente && new Date(vigente.caduca) > new Date()) throw appError(409, 'Ya tienes el carnet B en vigor.');
+      const vigente = requireResult(await db.from('aire_carnets').select('caduca,sin_puntos_at').eq('discord_id', id).limit(1))?.[0];
+      // Con el carnet sin puntos se puede volver a examinar para recuperarlo.
+      if (vigente && new Date(vigente.caduca) > new Date() && !vigente.sin_puntos_at) throw appError(409, 'Ya tienes el carnet B en vigor.');
       const indices = [...PREGUNTAS_CARNET.keys()];
       for (let i = indices.length - 1; i > 0; i--) { const j = randomInt(i + 1); [indices[i], indices[j]] = [indices[j], indices[i]]; }
       const elegidas = indices.slice(0, PREGUNTAS_POR_EXAMEN);
@@ -702,8 +707,9 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
         const numero = quien?.dpi_number ? String(quien.dpi_number) : `B${String(randomInt(1e9)).padStart(9, '0')}`;
         carnet = requireResult(await db.from('aire_carnets').upsert({
           discord_id: id, numero, clase: 'B', expedido: hoy.toISOString().slice(0, 10),
-          caduca: caduca.toISOString().slice(0, 10), examen: ex.id,
-        }, { onConflict: 'discord_id' }).select('numero,clase,expedido,caduca'))?.[0] || null;
+          caduca: caduca.toISOString().slice(0, 10), examen: ex.id, puntos: 12, sin_puntos_at: null,
+        }, { onConflict: 'discord_id' }).select('numero,clase,expedido,caduca,puntos'))?.[0] || null;
+        if (carnet) carnet.sinPuntos = false;
       }
       res.json({ aciertos, total: ex.preguntas.length, aprobado, correctas, carnet });
     } catch (e) { next(e); }

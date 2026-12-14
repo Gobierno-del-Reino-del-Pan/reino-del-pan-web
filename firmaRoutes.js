@@ -554,6 +554,22 @@ export async function vistaPreviaNotificacion(db, { emisorId, body }) {
 }
 
 /**
+ * Firma con PIN un contenido cualquiera (p. ej. una multa) con la firma
+ * electrónica de `id`. Devuelve lo necesario para comprobarla después.
+ */
+export async function firmarContenido(db, id, { firmaId, pin, contenido }) {
+  const p = validarPin(pin);
+  const f = await elegirFirma(db, id, firmaId);
+  if (!f) throw appError(409, 'Primero crea tu firma electrónica en la Sede de Tramitación.');
+  if (f.pin_temporal) throw appError(409, 'Esta firma tiene un PIN temporal. Cámbialo en el Portafirmas antes de firmar.');
+  const clave = await abrirConPin(db, f, p);
+  const texto = canonico(contenido);
+  return { firma_id: f.id, nombre: f.nombre, cargo: f.cargo, huella: f.huella, texto, firma: firmar(clave, texto) };
+}
+/** Firmas activas de `id` (sin claves). */
+export async function firmasDe(db, id) { return (await misFirmas(db, id)).map(firmaPublica); }
+
+/**
  * Firma y emite una notificación / requerimiento / resolución.
  * Devuelve la fila creada. Si va dentro de un expediente, deja la actuación,
  * cambia su estado y lo publica en su canal de Discord.

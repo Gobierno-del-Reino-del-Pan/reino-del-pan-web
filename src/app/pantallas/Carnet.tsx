@@ -121,7 +121,7 @@ export default function Carnet({ yo }: { yo: Yo }) {
   // ── Con carnet ──
   if (c) return (
     <Pantalla titulo="Carnet de conducir" volver="/cartera"
-      sub={enVigor ? <span style={{ color: "var(--ok)", display: "inline-flex", gap: 5, alignItems: "center", fontWeight: 600 }}><ShieldCheck size={15} />Permiso B en vigor</span> : <span style={{ color: "var(--mal)", fontWeight: 600 }}>Caducado</span>}>
+      sub={c.sinPuntos ? <span style={{ color: "var(--mal)", fontWeight: 600 }}>Sin puntos · no puedes conducir</span> : enVigor ? <span style={{ color: "var(--ok)", display: "inline-flex", gap: 5, alignItems: "center", fontWeight: 600 }}><ShieldCheck size={15} />Permiso B en vigor</span> : <span style={{ color: "var(--mal)", fontWeight: 600 }}>Caducado</span>}>
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={muelle}>
         <TarjetaCarnet yo={yo} carnet={c} foto={avatarDe(yo, fotos, "documentos", 512)} />
       </motion.div>
@@ -132,7 +132,26 @@ export default function Carnet({ yo }: { yo: Yo }) {
         <Fila titulo="Expedición" derecha={fecha(c.expedido)} flecha={false} />
         <Fila titulo="Caducidad" derecha={fecha(c.caduca)} flecha={false} />
       </div>
-      <Renovar que="carnet" caduca={c.caduca} hecho={estado.recargar} />
+      <div className="ap-seccion">Puntos</div>
+      <div className="g" style={{ padding: 16, borderRadius: 20 }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+          <b style={{ fontSize: 30, color: (c.puntos ?? 12) <= 4 ? "var(--mal)" : "var(--tinta)" }}>{c.puntos ?? 12}</b><span className="ap-sub" style={{ margin: 0 }}>de 12 puntos</span></div>
+        <div role="meter" aria-valuenow={c.puntos ?? 12} aria-valuemin={0} aria-valuemax={12} aria-label="Puntos del carnet" style={{ display: "flex", gap: 4, marginTop: 10 }}>
+          {Array.from({ length: 12 }, (_, k) => <span key={k} style={{ flex: 1, height: 8, borderRadius: 4,
+            background: k < (c.puntos ?? 12) ? ((c.puntos ?? 12) <= 4 ? "var(--mal)" : "var(--ok)") : "rgba(127,127,127,.2)" }} />)}
+        </div>
+        <p className="ap-sub" style={{ fontSize: 13, margin: "10px 0 0" }}>Las multas de tráfico firmadas restan puntos. Con 0 puntos el carnet pierde su validez hasta que vuelvas a aprobar el examen.</p>
+      </div>
+      <div className="g ap-lista" style={{ marginTop: 10 }}>
+        <Fila icono={<ShieldCheck size={18} />} color="#ff3b30" titulo="Multas y puntos" sub="Historial y pago de multas" href="/multas" />
+      </div>
+      {c.sinPuntos && <div className="g ap-tarjeta" style={{ textAlign: "center", padding: "20px 18px", marginTop: 14 }}>
+        <h3 style={{ margin: "0 0 6px" }}>Recupera tu carnet</h3>
+        <p className="ap-sub" style={{ margin: 0, fontSize: 14 }}>Aprueba otra vez el examen teórico y tendrás de nuevo 12 puntos.</p>
+        <button className="ap-btn" style={{ width: "100%", marginTop: 14 }} onClick={() => void empezar()} disabled={ocupado}>
+          {ocupado ? <Loader2 size={18} className="ap-gira" /> : <GraduationCap size={19} />}Volver a examinarme</button>
+      </div>}
+      {!c.sinPuntos && <Renovar que="carnet" caduca={c.caduca} hecho={estado.recargar} />}
     </Pantalla>
   );
 
