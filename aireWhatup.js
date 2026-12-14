@@ -304,7 +304,10 @@ export function montarAireWhatup(router, { supabaseAdmin: db, appError, requireR
       const entran = pedidos.filter(id => ok.has(id) && !meBloquean.has(id));
       if (!entran.length) throw appError(409, 'Ninguna de esas personas puede entrar en el grupo.');
       const c = requireResult(await db.from('whatup_chats').insert({ tipo: 'grupo', nombre, descripcion: linea(req.body?.descripcion, 300) || null, creado_por: yo }).select('id,tipo,nombre'))[0];
-      requireResult(await db.from('whatup_miembros').insert([{ chat: c.id, discord_id: yo, rol: 'admin' }, ...entran.map(id => ({ chat: c.id, discord_id: id }))]).select('discord_id'));
+      // Todas las filas con las mismas columnas: en un insert múltiple, la que falta llega como NULL.
+      const alta = await db.from('whatup_miembros')
+        .insert([{ chat: c.id, discord_id: yo, rol: 'admin' }, ...entran.map(id => ({ chat: c.id, discord_id: id, rol: 'miembro' }))]).select('discord_id');
+      if (alta.error) { await db.from('whatup_chats').delete().eq('id', c.id); throw alta.error; }
       const yoP = persona(await personas([yo]), yo);
       await sistema(c.id, yo, `${llamar(yoP)} ha creado el grupo «${nombre}»`);
       await avisar(c, yo, `${llamar(yoP)} te ha añadido al grupo`).catch(() => {});
