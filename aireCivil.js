@@ -18,6 +18,7 @@
 import { randomBytes } from 'node:crypto';
 import { notificar } from './push.js';
 import { buscarPersonas } from './buscarPersonas.js';
+import { fotosDe } from './fotos.js';
 
 const DISCORD_ID = /^\d{15,22}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -98,9 +99,12 @@ export function montarAireCivil(router, { supabaseAdmin: db, guildId, appError, 
       db.from('usuarios').select('discord_id,username,avatar_url').in('discord_id', lista).then(requireResult),
       db.from('verificados').select('discord_id,discord_username').in('discord_id', lista).then(requireResult),
     ]);
+    const fotos = await fotosDe(db, lista);
     const m = new Map();
     for (const v of ver || []) m.set(String(v.discord_id), { id: String(v.discord_id), usuario: v.discord_username, avatar: null });
     for (const u of usuarios || []) m.set(String(u.discord_id), { id: String(u.discord_id), usuario: u.username || m.get(String(u.discord_id))?.usuario, avatar: u.avatar_url || null });
+    // La foto elegida en Aiяǝ manda sobre la de Discord.
+    for (const [id, url] of fotos) if (m.has(id)) m.get(id).avatar = url;
     return m;
   }
   const persona = (m, id) => m.get(String(id)) || { id: String(id), usuario: null, avatar: null };
@@ -174,8 +178,9 @@ export function montarAireCivil(router, { supabaseAdmin: db, guildId, appError, 
 
   router.get('/aire/civil/personas', async (req, res, next) => {
     try {
-      const lista = await buscarPersonas(db, String(req.query.q || ''), { soloVerificados: true });
-      res.json({ personas: lista.filter(p => p.id !== req.citizenId).map(p => ({ id: p.id, usuario: p.usuario, nombre: p.nombre })) });
+      const lista = (await buscarPersonas(db, String(req.query.q || ''), { soloVerificados: true })).filter(p => p.id !== req.citizenId);
+      const caras = await nombresDe(lista.map(p => p.id));
+      res.json({ personas: lista.map(p => ({ id: p.id, usuario: p.usuario, nombre: p.nombre, avatar: caras.get(p.id)?.avatar || null })) });
     } catch (e) { next(e); }
   });
 

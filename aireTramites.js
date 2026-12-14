@@ -57,6 +57,7 @@ export function montarAireTramites(router, { supabaseAdmin: db, appError, requir
       const url = `${origenPublico(req)}/verificar/${codigo}`;
       const emitido = c.emitido_at || new Date().toISOString();
       const pdf = await pdfOficial({
+        selloAire: true,
         encabezado: 'CERTIFICADO DE ANTECEDENTES',
         organo: 'Ministerio del Interior · Registro Central de Antecedentes',
         meta: { titulo: `Certificado de antecedentes ${codigo}`, asunto: 'Certificado de antecedentes', palabras: ['antecedentes', codigo] },

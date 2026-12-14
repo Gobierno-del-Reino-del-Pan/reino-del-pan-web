@@ -5,6 +5,7 @@ import { Bell, Eye, EyeOff, Copy, Vote, ShieldCheck, ShieldAlert, Gavel, Chevron
 import { type Yo, useResumen, useProgreso, useEconomia, usePerfil, useAjustes, num, pb, ocultarDpi, sinPrefijo, saludo, vigente, fecha } from "../datos";
 import { Avatar, Pokemon, Pantalla, avisar, muelle } from "../componentes";
 import { useFotos, avatarDe } from "../fase3";
+import { TarjetaFirma, HojaFirma } from "../fase5ui";
 
 const entrar = (i: number) => ({ initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { ...muelle, delay: .03 * i } });
 
@@ -17,6 +18,7 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
   const perfil = usePerfil();
   const [{ ocultarSaldos }, cambiar] = useAjustes();
   const [verDpi, setVerDpi] = useState(false);
+  const [firmar, setFirmar] = useState(false);
 
   const r = resumen.datos;
   const p = progreso.datos;
@@ -57,6 +59,9 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
               {x.imagen ? <img src={x.imagen} alt="" width={16} height={16} /> : x.emoji ? <span>{x.emoji}</span> : null}{x.nombre}</span>)}
           </div>}
         </motion.section>
+
+        <TarjetaFirma yo={yo} abrir={() => setFirmar(true)} />
+        <HojaFirma abierta={firmar} cerrar={() => setFirmar(false)} />
 
         {/* DPI mini */}
         {dpi ? (

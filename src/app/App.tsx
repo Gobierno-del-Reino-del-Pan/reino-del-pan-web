@@ -6,6 +6,7 @@ import { Home, Wallet, Landmark, Vote, LayoutGrid, Search, WifiOff, LogIn } from
 import { useAjustes, useYo, hace } from "./datos";
 import { Avisos, Instalar, muelle } from "./componentes";
 import { aplicarColor } from "./fase3";
+import { AvisoFirma } from "./fase5ui";
 import Inicio from "./pantallas/Inicio";
 import Buscar from "./pantallas/Buscar";
 
@@ -129,6 +130,7 @@ function Contenido() {
       </AnimatePresence>
       <BarraPestanas abrirBuscar={() => setBuscar(true)} />
       <Buscar abierta={buscar} cerrar={() => setBuscar(false)} />
+      <AvisoFirma yo={yo.datos} />
     </>
   );
 }

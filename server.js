@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { fotosDe } from './fotos.js';
 import { createCitizenRouter } from "./citizenRoutes.js";
 import { createAdminRouter } from "./adminRoutes.js";
 import { createRegistroRouter, createTramitacionRouter } from "./registroRoutes.js";
@@ -1587,9 +1588,10 @@ app.get("/api/electoral/candidaturas", async (req, res) => {
 
     const partidos = new Map((partidosRes.data || []).map(p => [String(p.id), p]));
     const usuarios = new Map((usuariosRes.data || []).map(u => [String(u.discord_id), u]));
+    const fotos = await fotosDe(supabase, userIds);
     const persona = (id) => {
       const u = id ? usuarios.get(String(id)) : null;
-      return u ? { username: u.username, avatar_url: u.avatar_url } : null;
+      return u ? { username: u.username, avatar_url: fotos.get(String(id)) || u.avatar_url } : null;
     };
 
     return res.json(lista.map(c => {

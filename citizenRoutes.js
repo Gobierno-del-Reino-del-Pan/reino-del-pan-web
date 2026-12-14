@@ -4,6 +4,7 @@
  * NUNCA importar aquí un cliente Supabase con clave pública para las transferencias.
  * @see ../INSTRUCCIONES.md
  */
+import { fotosDe } from './fotos.js';
 import { progresoNivel, temporadaActual } from "./nivelesCurva.js";
 import { Router, json, raw } from 'express';
 import { randomUUID } from 'node:crypto';
@@ -203,9 +204,10 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
         .select('dpi_number').in('dpi_number', dpiNumbers));
       const dpiSet = new Set((dpIs || []).map(row => row.dpi_number));
       const allowed = new Set((verified || []).filter(row => dpiSet.has(row.dpi)).map(row => String(row.discord_id)));
-      res.json({ users: (people || []).filter(p => allowed.has(String(p.discord_id)))
-        .slice(0, 12).map(p => ({ id: String(p.discord_id), username: p.username,
-          avatar: p.avatar_url || DEFAULT_AVATAR })) });
+      const elegidos = (people || []).filter(p => allowed.has(String(p.discord_id))).slice(0, 12);
+      const fotos = await fotosDe(supabaseAdmin, elegidos.map(p => p.discord_id));
+      res.json({ users: elegidos.map(p => ({ id: String(p.discord_id), username: p.username,
+          avatar: fotos.get(String(p.discord_id)) || p.avatar_url || DEFAULT_AVATAR })) });
     } catch (error) { next(error); }
   });
 
@@ -225,9 +227,10 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
       if (!rows?.length) throw appError(404, 'No se ha encontrado la carpeta.');
       const levels = await supabaseAdmin.from('user_levels').select('level').eq('user_id', id).limit(1);
       const u = rows[0];
+      const foto = (await fotosDe(supabaseAdmin, [id])).get(id);
       res.setHeader('Cache-Control', 'private, no-store');
       res.json({ profile: {
-        username: u.username, avatar: u.avatar_url || DEFAULT_AVATAR,
+        username: u.username, avatar: foto || u.avatar_url || DEFAULT_AVATAR,
         cantante_favorito: u.cantante_favorito || null,
         cantante_imagen: u.cantante_imagen || null,
         animal_favorito: u.animal_favorito || null,
@@ -277,6 +280,8 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
       const people = relatedIds.length ? requireResult(await supabaseAdmin.from('usuarios')
         .select('discord_id,username,avatar_url').in('discord_id', [...new Set(relatedIds)])) : [];
       const peopleById = new Map((people || []).map(p => [String(p.discord_id), p]));
+      const fotos = await fotosDe(supabaseAdmin, relatedIds);
+      for (const [pid, url] of fotos) if (peopleById.has(pid)) peopleById.get(pid).avatar_url = url;
       res.json({
         matrimonio: partnerId ? {
           conyuge_id: partnerId,
@@ -375,8 +380,9 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
       const people = requireResult(await supabaseAdmin.from('usuarios')
         .select('username,avatar_url').eq('discord_id', recipientId).limit(1));
       if (!people?.length) throw appError(404, 'El destinatario aún no tiene perfil en el Estado Paniense.');
+      const foto = (await fotosDe(supabaseAdmin, [recipientId])).get(recipientId);
       res.json({ recipient: { id: recipientId, username: people[0].username,
-        avatar: people[0].avatar_url || DEFAULT_AVATAR } });
+        avatar: foto || people[0].avatar_url || DEFAULT_AVATAR } });
     } catch (error) { next(error); }
   });
 

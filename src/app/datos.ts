@@ -91,12 +91,17 @@ export function useDatos<T>(url: string | null, { transformar }: { transformar?:
 
   useEffect(() => {
     const alVolver = () => recargar();
+    const alRefrescar = (e: Event) => { if ((e as CustomEvent<string>).detail === url) recargar(); };
     window.addEventListener("online", alVolver);
-    return () => window.removeEventListener("online", alVolver);
-  }, [recargar]);
+    window.addEventListener("aire-refrescar", alRefrescar);
+    return () => { window.removeEventListener("online", alVolver); window.removeEventListener("aire-refrescar", alRefrescar); };
+  }, [recargar, url]);
 
   return { ...estado, recargar };
 }
+
+/** Vuelve a pedir una URL en todas las pantallas que la estén usando. */
+export const refrescar = (url: string) => window.dispatchEvent(new CustomEvent("aire-refrescar", { detail: url }));
 
 export const useYo = () => useDatos<Yo>("/api/me", { transformar: j => (j as { user: Yo }).user });
 export const useResumen = () => useDatos<Resumen>("/api/citizen/resumen");
