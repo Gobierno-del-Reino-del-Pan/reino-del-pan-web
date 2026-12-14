@@ -1,18 +1,21 @@
-import { FileText, Inbox, Users, Sparkles, Award, Settings, Globe, BookOpen, TrainFront, Trophy, PenLine, HelpCircle } from "lucide-react";
+import { FileText, Inbox, Users, Sparkles, Award, Settings, Globe, BookOpen, TrainFront, Trophy, PenLine, HelpCircle, Car } from "lucide-react";
 import { type Yo } from "../datos";
 import { Pantalla, Fila, Avatar } from "../componentes";
+import { useFotos, avatarDe } from "../fase3";
 
 export default function Mas({ yo }: { yo: Yo }) {
+  const miFoto = avatarDe(yo, useFotos().datos, "perfil", 256);
   return (
     <Pantalla titulo="Más">
       <div className="g ap-lista">
-        <Fila icono={<Avatar id={yo.id} avatar={yo.avatar} tam={32} />} color="transparent" titulo={yo.dpi ? `${yo.dpi.nombre} ${yo.dpi.apellidos}` : yo.username} sub={`@${yo.username} · Ajustes y sesión`} href="/ajustes" />
+        <Fila icono={<Avatar id={yo.id} avatar={miFoto} tam={32} />} color="transparent" titulo={yo.dpi ? `${yo.dpi.nombre} ${yo.dpi.apellidos}` : yo.username} sub={`@${yo.username} · Ajustes y sesión`} href="/ajustes" />
       </div>
 
       <div className="ap-seccion">Carpeta Ciudadana</div>
       <div className="g ap-lista">
         <Fila icono={<FileText size={18} />} color="#5856d6" titulo="Trámites" sub="Afiliaciones, certificados y Hacienda" href="/tramites" />
         <Fila icono={<Inbox size={18} />} color="#ff9500" titulo="Notificaciones" sub="Avisos y notificaciones oficiales" href="/notificaciones" />
+        <Fila icono={<Car size={18} />} color="#0a84ff" titulo="Carnet de conducir" sub="Permiso B: examen y carnet" href="/carnet" />
         <Fila icono={<Users size={18} />} color="#ff2d55" titulo="Familia" sub="Registro Civil" href="/carpeta?tab=familia" externo />
         <Fila icono={<Sparkles size={18} />} color="#af52de" titulo="Rotomi" href="/carpeta?tab=rotomi" externo />
         <Fila icono={<Award size={18} />} color="#34c759" titulo="Roles" href="/carpeta?tab=roles" externo />

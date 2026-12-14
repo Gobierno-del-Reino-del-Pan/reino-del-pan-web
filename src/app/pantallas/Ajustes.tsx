@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { Moon, EyeOff, Accessibility, Bell, Trash2, LogOut, Info } from "lucide-react";
+import { Moon, EyeOff, Accessibility, Bell, Trash2, LogOut, Info, Palette, Camera, Landmark, Check } from "lucide-react";
 import { type Yo, useAjustes, borrarDatosLocales } from "../datos";
-import { Pantalla, Fila, Interruptor, Segmentado, Instalar, avisar } from "../componentes";
+import { Pantalla, Fila, Interruptor, Segmentado, Instalar, Avatar, avisar } from "../componentes";
+import { PALETAS, ESTILOS_BANCO, type Color, useFotos, avatarDe } from "../fase3";
+import { EditarFoto } from "../fase3ui";
 import { useInstalacion, estadoPush, activarPush, desactivarPush, borrarDatosSinConexion, type EstadoPush } from "../../pwa";
 
 const TEXTO_PUSH: Record<EstadoPush, string> = {
@@ -13,6 +15,8 @@ export default function Ajustes({ yo }: { yo: Yo }) {
   const [a, cambiar] = useAjustes();
   const { estado } = useInstalacion();
   const [push, setPush] = useState<EstadoPush | null>(null);
+  const fotos = useFotos();
+  const [foto, setFoto] = useState(false);
   useEffect(() => { void estadoPush().then(setPush).catch(() => setPush("no-soportado")); }, []);
 
   async function alternarPush() {
@@ -35,7 +39,24 @@ export default function Ajustes({ yo }: { yo: Yo }) {
       <div className="g ap-tarjeta" style={{ display: "grid", gap: 10 }}>
         <span style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 550 }}><Moon size={18} />Tema</span>
         <Segmentado id="tema" valor={a.tema} cambiar={tema => cambiar({ tema })} opciones={[{ v: "sistema", t: "Automático" }, { v: "claro", t: "Claro" }, { v: "oscuro", t: "Oscuro" }]} />
+        <span style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 550, marginTop: 6 }}><Palette size={18} />Color · {PALETAS[a.color]?.nombre}</span>
+        <div role="radiogroup" aria-label="Color de la app" style={{ display: "flex", justifyContent: "space-between", gap: 6, padding: "2px 2px 4px" }}>
+          {(Object.keys(PALETAS) as Color[]).map(c => <button key={c} role="radio" aria-checked={a.color === c} aria-label={PALETAS[c].nombre} className="ap-muestra"
+            onClick={() => cambiar({ color: c })} style={{ background: `linear-gradient(135deg,${PALETAS[c].claro["--acento"]},${PALETAS[c].claro["--acento-2"]})` }} />)}
+        </div>
       </div>
+      <div className="g ap-lista" style={{ marginTop: 12 }}>
+        <Fila icono={<Camera size={18} />} color="#ff9500" titulo="Foto" sub={fotos.datos?.perfil ? "Usas una foto subida en Aiяǝ" : "Usas tu foto de Discord"} onClick={() => setFoto(true)}
+          derecha={<Avatar id={yo.id} avatar={avatarDe(yo, fotos.datos, "perfil", 128)} tam={30} />} />
+      </div>
+
+      <div className="ap-seccion">Aspecto del banco</div>
+      <div className="g ap-lista">
+        {ESTILOS_BANCO.map(e => <Fila key={e.v} icono={<Landmark size={18} />} color={e.listo ? "#b3127f" : "#8e8e93"} titulo={e.t}
+          sub={e.listo ? undefined : "Muy pronto"} onClick={e.listo ? () => cambiar({ estiloBanco: e.v }) : undefined}
+          derecha={a.estiloBanco === e.v ? <Check size={18} style={{ color: "var(--acento-txt)" }} /> : undefined} flecha={false} />)}
+      </div>
+      <EditarFoto abierta={foto} cerrar={() => setFoto(false)} fotos={fotos.datos} cambiada={fotos.recargar} />
 
       <div className="ap-seccion">Privacidad y accesibilidad</div>
       <div className="g ap-lista">
@@ -65,7 +86,7 @@ export default function Ajustes({ yo }: { yo: Yo }) {
       </div>
 
       <div style={{ textAlign: "center", color: "var(--tinta-3)", fontSize: 12.5, lineHeight: 1.6, marginTop: 26 }}>
-        <Info size={15} style={{ verticalAlign: "-3px" }} /> Aiяǝ 1.0<br />
+        <Info size={15} style={{ verticalAlign: "-3px" }} /> Aiяǝ 1.1<br />
         Estado Paniense · comunidad de Discord.<br />Los documentos de esta app no tienen validez fuera de ella.
       </div>
     </Pantalla>

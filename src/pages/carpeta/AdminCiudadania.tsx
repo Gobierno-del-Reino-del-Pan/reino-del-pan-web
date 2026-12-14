@@ -2,7 +2,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { EditorNotificacion } from "./AdminFirma";
 import BuscadorPersona from "../../components/BuscadorPersona";
-import { Bell, FileSignature, CircleCheck, CircleX, Clock, FileText, Megaphone, RefreshCw, Send } from "lucide-react";
+import { Bell, Camera, FileSignature, CircleCheck, CircleX, Clock, FileText, Megaphone, RefreshCw, Send } from "lucide-react";
 
 type Tramite = {
   id: number; numero: string; discord_id: string; tipo: string; asunto: string; detalle: string; datos: Record<string, string>;
@@ -152,3 +152,33 @@ export const CSS_ADMIN_CIUDADANIA = `
 .gst-dl dd{margin:0;overflow-wrap:anywhere}
 @media(max-width:620px){.gst-dl{grid-template-columns:1fr}.gst-dl dt{margin-top:6px}}
 `;
+
+type CambioFoto = { id: number; discord_id: string; usuario: string | null; destino: string; accion: string; url: string | null; por: string; created_at: string; vigente: boolean };
+/** Fotos subidas en Aiяǝ (perfil y documentos): se aplican al momento y aquí se pueden retirar. */
+export function FotosAireAdmin() {
+  const [datos, setDatos] = useState<CambioFoto[] | null>(null);
+  const [vuelta, setVuelta] = useState(0);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    api<{ cambios: CambioFoto[] }>("/api/admin/aire/fotos").then(d => { if (vivo) setDatos(d.cambios); }).catch(e => { if (vivo) setMsg((e as Error).message); });
+    return () => { vivo = false; };
+  }, [vuelta]);
+  async function retirar(c: CambioFoto) {
+    if (!confirm(`¿Retirar la foto de @${c.usuario || c.discord_id}? Volverá a usar la de Discord y recibirá un aviso.`)) return;
+    try { await api(`/api/admin/aire/fotos/${c.discord_id}/retirar`, { destino: "ambos" }); setVuelta(v => v + 1); }
+    catch (e) { setMsg((e as Error).message); }
+  }
+  return <section className="gst-block">
+    <div className="gst-res-top"><div className="gst-h" role="heading" aria-level={3}><Camera size={16} /> Fotos de Aiяǝ</div>
+      <button type="button" className="gst-copy" onClick={() => setVuelta(v => v + 1)}><RefreshCw size={13} />Actualizar</button></div>
+    <p className="gst-sub">Cada ciudadano puede cambiar su foto de perfil y la de sus documentos (DPI y carnet). Se aplica al momento; si alguna no cumple las normas, retírala aquí.</p>
+    {msg && <p className="gst-aviso gst-error" role="alert">{msg}</p>}
+    {!datos ? <p className="gst-sub">Cargando…</p> : !datos.length ? <p className="gst-sub">Nadie ha cambiado su foto todavía.</p> :
+      <ul className="gst-log">{datos.map(c => <li key={c.id} className="gst-log-row" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        {c.url ? <img src={c.url} alt="" width={44} height={44} style={{ borderRadius: 10, objectFit: "cover", opacity: c.vigente ? 1 : .4 }} /> : <span style={{ width: 44 }} />}
+        <span className="gst-sub" style={{ flex: 1 }}><b>@{c.usuario || c.discord_id}</b> · {c.accion === "retirada" ? `retirada (${c.por === c.discord_id ? "por el titular" : "por admin"})` : c.destino === "ambos" ? "perfil y documentos" : "solo perfil"} · {fecha(c.created_at)}</span>
+        {c.accion === "cambio" && c.vigente && <button type="button" className="cp-btn cp-btn-light gst-peligro" onClick={() => void retirar(c)}><CircleX size={14} /> Retirar</button>}
+      </li>)}</ul>}
+  </section>;
+}

@@ -5,6 +5,7 @@ import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { Home, Wallet, Landmark, Vote, LayoutGrid, Search, WifiOff, LogIn } from "lucide-react";
 import { useAjustes, useYo, hace } from "./datos";
 import { Avisos, Instalar, muelle } from "./componentes";
+import { aplicarColor } from "./fase3";
 import Inicio from "./pantallas/Inicio";
 import Buscar from "./pantallas/Buscar";
 
@@ -16,6 +17,7 @@ const Mas = lazy(() => import("./pantallas/Mas"));
 const Ajustes = lazy(() => import("./pantallas/Ajustes"));
 const Tramites = lazy(() => import("./pantallas/Tramites"));
 const Notificaciones = lazy(() => import("./pantallas/Notificaciones"));
+const Carnet = lazy(() => import("./pantallas/Carnet"));
 
 const PESTANAS = [
   { ruta: "/", nombre: "Inicio", Icono: Home },
@@ -26,18 +28,19 @@ const PESTANAS = [
 ] as const;
 
 function useTema() {
-  const [{ tema, menosMovimiento }] = useAjustes();
+  const [{ tema, menosMovimiento, color }] = useAjustes();
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const aplicar = () => {
       const oscuro = tema === "oscuro" || (tema === "sistema" && mq.matches);
       document.documentElement.dataset.tema = oscuro ? "oscuro" : "claro";
-      document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", oscuro ? "#0d0a10" : "#f2eef6"));
+      const fondo = aplicarColor(color, oscuro);
+      document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", fondo));
     };
     aplicar();
     mq.addEventListener("change", aplicar);
     return () => mq.removeEventListener("change", aplicar);
-  }, [tema]);
+  }, [tema, color]);
   useEffect(() => { document.documentElement.dataset.movimiento = menosMovimiento ? "reducido" : "normal"; }, [menosMovimiento]);
   return menosMovimiento;
 }
@@ -45,7 +48,7 @@ function useTema() {
 function BarraPestanas({ abrirBuscar }: { abrirBuscar: () => void }) {
   const [ruta, ir] = useLocation();
   const activa = PESTANAS.find(p => p.ruta !== "/" && (ruta === p.ruta || ruta.startsWith(p.ruta + "/")))?.ruta
-    ?? (ruta === "/dpi" ? "/cartera" : ruta === "/ajustes" || ruta.startsWith("/tramites") ? "/mas" : "/");
+    ?? (ruta === "/dpi" || ruta === "/carnet" ? "/cartera" : ruta === "/ajustes" || ruta.startsWith("/tramites") ? "/mas" : "/");
   return (
     <nav className="ap-tabbar" aria-label="Secciones">
       <div className="ap-tabs g">
@@ -110,6 +113,8 @@ function Contenido() {
               <Route path="/cartera"><Cartera yo={yo.datos} /></Route>
               <Route path="/dpi"><Dpi yo={yo.datos} /></Route>
               <Route path="/banco"><Banco yo={yo.datos} /></Route>
+              <Route path="/banco/pagar"><Banco yo={yo.datos} /></Route>
+              <Route path="/carnet"><Carnet yo={yo.datos} /></Route>
               <Route path="/electa"><Electa /></Route>
               <Route path="/electa/:id"><Electa /></Route>
               <Route path="/mas"><Mas yo={yo.datos} /></Route>
