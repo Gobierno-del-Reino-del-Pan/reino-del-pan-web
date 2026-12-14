@@ -108,6 +108,7 @@ begin
   return v_id;
 end $$;
 revoke all on function public.aire_transferir(text,text,bigint,text,text,uuid) from public, anon, authenticated;
+grant execute on function public.aire_transferir(text,text,bigint,text,text,uuid) to service_role;
 
 -- ── Carnet de conducir B ────────────────────────────────────────────────────
 create table if not exists public.aire_examenes (
