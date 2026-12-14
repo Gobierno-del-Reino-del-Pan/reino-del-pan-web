@@ -149,7 +149,7 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
           </div>
         </motion.div>
 
-        <button className="ap-btn ap-btn-2" style={{ marginTop: 8 }} onClick={abrirBuscar}>Buscar en la Carpeta</button>
+        <button className="ap-btn ap-btn-2" style={{ marginTop: 8 }} onClick={abrirBuscar}>Buscar en Aiяǝ</button>
       </div>
       <Notificaciones abierta={bandeja} cerrar={() => setBandeja(false)} alLeer={resumen.recargar} />
     </Pantalla>

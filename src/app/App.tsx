@@ -1,4 +1,4 @@
-// Carpeta Paniense: app independiente (PWA) dentro de la web, en /app.
+// Aiяǝ (antes «Carpeta Paniense»): app independiente (PWA) dentro de la web, en /app.
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Router, Route, Switch, useLocation } from "wouter";
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
@@ -66,8 +66,8 @@ function Entrar({ sinRed }: { sinRed: boolean }) {
     <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", padding: "24px 22px calc(env(safe-area-inset-bottom) + 24px)", position: "relative", zIndex: 1 }}>
       <motion.div initial={{ opacity: 0, y: 30, scale: .96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={muelle}
         className="g" style={{ width: "100%", maxWidth: 400, padding: "34px 24px 24px", textAlign: "center" }}>
-        <img src="/app/icon-192.png" alt="" width={84} height={84} style={{ margin: "0 auto 16px", borderRadius: 22, boxShadow: "0 10px 30px rgba(80,30,110,.3)" }} />
-        <h1 className="ap-titulo" style={{ fontSize: 28 }}>Carpeta Paniense</h1>
+        <img src="/logo.png" alt="Estado Paniense" width={78} height={78} style={{ margin: "0 auto 10px" }} />
+        <h1 style={{ margin: 0 }}><span className="ap-sr">Aiяǝ</span><span className="ap-marca" aria-hidden="true" style={{ height: 52 }} /></h1>
         <p className="ap-sub" style={{ margin: "8px 0 22px", lineHeight: 1.5 }}>Tu DPI, tu tarjeta de transporte, tus votaciones y tu dinero del Reino del Pan, en una sola app.</p>
         {sinRed
           ? <p className="ap-aviso" style={{ justifyContent: "center" }}><WifiOff size={16} />Sin conexión. Conéctate para entrar por primera vez.</p>
@@ -121,6 +121,24 @@ function Contenido() {
   );
 }
 
+/** Pantalla de arranque con el logo «Estado Paniense · Aiяǝ» (una vez por sesión de la app). */
+function Arranque() {
+  const [ver, setVer] = useState(() => { try { return !sessionStorage.getItem("aire-arranque"); } catch { return true; } });
+  useEffect(() => {
+    if (!ver) return;
+    try { sessionStorage.setItem("aire-arranque", "1"); } catch { /* nada */ }
+    const t = window.setTimeout(() => setVer(false), 1400);
+    return () => window.clearTimeout(t);
+  }, [ver]);
+  return (
+    <AnimatePresence>
+      {ver && <motion.div className="ap-arranque" aria-hidden="true" exit={{ opacity: 0, scale: 1.04 }} transition={{ duration: .45, ease: [.22, 1, .36, 1] }} onClick={() => setVer(false)}>
+        <motion.img src="/app/aire-estado.svg" alt="" initial={{ opacity: 0, scale: .92 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 24 }} />
+      </motion.div>}
+    </AnimatePresence>
+  );
+}
+
 export default function App() {
   const menosMovimiento = useTema();
   const fondo = useMemo(() => <div className="ap-fondo" aria-hidden="true"><i /><i /><i /></div>, []);
@@ -133,6 +151,7 @@ export default function App() {
         </Router>
       </div>
       <Avisos />
+      <Arranque />
     </MotionConfig>
   );
 }

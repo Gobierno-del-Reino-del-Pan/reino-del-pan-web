@@ -52,7 +52,7 @@ export default function Ajustes({ yo }: { yo: Yo }) {
       {estado !== "instalada" && <>
         <div className="ap-seccion">Instalar</div>
         <div className="g ap-tarjeta" style={{ fontSize: 14.5, lineHeight: 1.5 }}>
-          {estado === "disponible" ? <button className="ap-btn" onClick={() => void instalar()}><Download size={18} />Instalar Carpeta Paniense</button>
+          {estado === "disponible" ? <button className="ap-btn" onClick={() => void instalar()}><Download size={18} />Instalar Aiяǝ</button>
             : estado === "ios" ? <p style={{ margin: 0 }}>En Safari, toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>. La app se abrirá a pantalla completa y funcionará sin conexión.</p>
               : <p style={{ margin: 0 }}>Abre esta página en el navegador del móvil y añádela a la pantalla de inicio.</p>}
         </div>
@@ -66,7 +66,7 @@ export default function Ajustes({ yo }: { yo: Yo }) {
       </div>
 
       <div style={{ textAlign: "center", color: "var(--tinta-3)", fontSize: 12.5, lineHeight: 1.6, marginTop: 26 }}>
-        <Info size={15} style={{ verticalAlign: "-3px" }} /> Carpeta Paniense 1.0<br />
+        <Info size={15} style={{ verticalAlign: "-3px" }} /> Aiяǝ 1.0<br />
         Estado Paniense · comunidad de Discord.<br />Los documentos de esta app no tienen validez fuera de ella.
       </div>
     </Pantalla>

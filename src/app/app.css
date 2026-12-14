@@ -127,3 +127,10 @@ img{display:block;max-width:100%}
 :root[data-movimiento="reducido"] *{transition-duration:.01ms!important;animation-duration:.01ms!important}
 @media (min-width:700px){.ap-pantalla{max-width:560px;margin:0 auto}.ap-tabbar{max-width:560px;margin:0 auto}}
 :root[data-tema="oscuro"] .ap-seg-sel{background:rgba(255,255,255,.16)}
+
+/* Marca «Aiяǝ»: el SVG es blanco; se usa como máscara para pintarlo del color del tema */
+.ap-marca{display:block;aspect-ratio:674/270;margin:0 auto;background:var(--acento-txt);
+  -webkit-mask:url(/app/aire-marca.svg) center/contain no-repeat;mask:url(/app/aire-marca.svg) center/contain no-repeat}
+/* Arranque: el logo del Estado se muestra con sus colores originales sobre blanco */
+.ap-arranque{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#fff;padding:0 12vw}
+.ap-arranque img{width:min(76vw,420px);height:auto}

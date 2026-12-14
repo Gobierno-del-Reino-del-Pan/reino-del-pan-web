@@ -11,7 +11,7 @@ const DATOS = `estado-datos-${VERSION}`;
 const APP_CONCHA = '/__carpeta-app';
 const esRutaApp = p => p === '/app' || p.startsWith('/app/');
 const PRECARGA = ['/offline.html', '/pwa/icon-192.png', '/pwa/badge-96.png', '/logo.png', '/manifest.webmanifest',
-  '/CONSORCIO/consorcio-128.png', '/app/icon-192.png', '/app/apple-touch-icon.png', '/app.webmanifest'];
+  '/CONSORCIO/consorcio-128.png', '/app/icon-192.png', '/app/aire-marca.svg', '/app/aire-estado.svg', '/app/apple-touch-icon.png', '/app.webmanifest'];
 const API_OFFLINE = [
   '/api/me', '/api/citizen/resumen', '/api/citizen/bandeja', '/api/citizen/profile',
   '/api/citizen/progress', '/api/citizen/tramites', '/api/citizen/historial', '/api/citizen/theme',
