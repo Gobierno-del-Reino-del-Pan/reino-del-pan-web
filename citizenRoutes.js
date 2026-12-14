@@ -6,6 +6,7 @@
  */
 import { fotosDe } from './fotos.js';
 import { montarAireDocumentos } from './aireDocumentos.js';
+import { montarAireBienes } from './aireBienes.js';
 import { progresoNivel, temporadaActual } from "./nivelesCurva.js";
 import { Router, json, raw } from 'express';
 import { randomUUID } from 'node:crypto';
@@ -412,6 +413,7 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
   montarAireTramites(router, { supabaseAdmin, appError, requireResult });
   montarAireCivil(router, { supabaseAdmin, guildId, appError, requireResult });
   montarAireDocumentos(router, { supabaseAdmin, appError, requireResult });
+  montarAireBienes(router, { supabaseAdmin, appError, requireResult });
 
   router.use((error, req, res, next) => {
     const err = asError(error);
