@@ -4,6 +4,7 @@ import { Link, useLocation } from "wouter";
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import { motion, AnimatePresence } from "framer-motion";
+import { ESCAÑOS_POR_REGION, TOTAL_ESCAÑOS, mayoria, COLORES_RESERVA, posicionesHemiciclo } from "../../lib/electa";
 
 // ── INTERFACES ──
 interface DPIData {
@@ -69,19 +70,6 @@ const REGIONES_NOMBRES: Record<string, string> = {
     PANPLANO: "Pan Plano/Arepa 🫓",
 };
 
-// Debe coincidir con ESCANOS_POR_REGION del bot Electoral (50 escaños).
-const ESCAÑOS_POR_REGION: Record<string, number> = {
-    BAGUETTE: 9,
-    PIMBO: 8,
-    PRETZEL: 8,
-    CROISSANT: 9,
-    SINGLUTEN: 8,
-    PANPLANO: 8,
-};
-
-const TOTAL_ESCAÑOS = Object.values(ESCAÑOS_POR_REGION).reduce((a, b) => a + b, 0);
-const mayoria = (total: number) => Math.floor(total / 2) + 1;
-
 interface Censo {
     enServidor: boolean;
     dpi: boolean;
@@ -101,9 +89,6 @@ interface ProcesoFinalizado extends ProcesoElectoral {
         resultado?: string;
     } | null;
 }
-
-// Colores de reserva para partidos sin color_hex registrado.
-const COLORES_RESERVA = ["#630B57", "#C2410C", "#0F766E", "#1D4ED8", "#B45309", "#6D28D9", "#BE123C", "#15803D"];
 
 const TIPO_INFO: Record<ProcesoElectoral["tipo"], { etiqueta: string; icono: string; clase: string }> = {
     generales: { etiqueta: "Generales", icono: "🏛️", clase: "bg-[#630B57]/10 text-[#630B57]" },
@@ -125,27 +110,6 @@ function colorPartido(c: Candidatura, idx: number) {
 function formatearFecha(fecha: string) {
     const d = new Date(fecha);
     return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString("es-ES", { day: "numeric", month: "long" });
-}
-
-// Posiciones de los escaños en un hemiciclo, ordenadas de izquierda a derecha.
-function posicionesHemiciclo(total: number) {
-    const filas = total <= 12 ? 2 : total <= 30 ? 3 : total <= 60 ? 4 : 6;
-    const interior = 0.42;
-    const radios = Array.from({ length: filas }, (_, i) => interior + ((1 - interior) * i) / Math.max(filas - 1, 1));
-    const sumaRadios = radios.reduce((a, b) => a + b, 0);
-    const porFila = radios.map((r) => Math.max(1, Math.round((total * r) / sumaRadios)));
-    porFila[filas - 1] += total - porFila.reduce((a, b) => a + b, 0);
-
-    const puntos: { x: number; y: number; angulo: number; r: number }[] = [];
-    radios.forEach((r, i) => {
-        const n = porFila[i];
-        for (let j = 0; j < n; j++) {
-            const angulo = n === 1 ? Math.PI / 2 : Math.PI - (Math.PI * j) / (n - 1);
-            puntos.push({ x: Math.cos(angulo) * r, y: -Math.sin(angulo) * r, angulo, r });
-        }
-    });
-    puntos.sort((a, b) => b.angulo - a.angulo || a.r - b.r);
-    return { puntos, radioEscaño: ((1 - interior) / filas) * 0.36 };
 }
 
 // ── PIEZAS VISUALES ──

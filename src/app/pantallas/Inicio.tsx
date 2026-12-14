@@ -105,7 +105,7 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
 
         {/* Mosaico */}
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 12 }}>
-          <motion.a {...entrar(3)} href="/level" className="g ap-tarjeta" style={{ gridColumn: "1 / -1" }}>
+          <motion.a {...entrar(3)} href="/app/nivel" onClick={e => { e.preventDefault(); ir("/nivel"); }} className="g ap-tarjeta" style={{ gridColumn: "1 / -1" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
               <span style={{ color: "var(--tinta-2)", fontSize: 13, fontWeight: 600, display: "flex", gap: 6, alignItems: "center" }}><Trophy size={15} />Nivel</span>
               <span style={{ fontSize: 12.5, color: "var(--tinta-2)" }}>{p ? `${num(p.remaining)} XP para el ${p.level + 1}` : ""}</span>

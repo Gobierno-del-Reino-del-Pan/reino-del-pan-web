@@ -17,17 +17,17 @@ export default function Mas({ yo }: { yo: Yo }) {
         <Fila icono={<Inbox size={18} />} color="#ff9500" titulo="Notificaciones" sub="Avisos y notificaciones oficiales" href="/notificaciones" />
         <Fila icono={<Car size={18} />} color="#0a84ff" titulo="Carnet de conducir" sub="Permiso B: examen y carnet" href="/carnet" />
         <Fila icono={<Landmark size={18} />} color="#7c3aed" titulo="Vehículos y vivienda" sub="Matrícula, IVTM e IBI" href="/bienes" />
-        <Fila icono={<Users size={18} />} color="#ff2d55" titulo="Familia" sub="Registro Civil: bodas y adopciones" href="/tramites?civil=1" />
-        <Fila icono={<Sparkles size={18} />} color="#af52de" titulo="Rotomi" href="/carpeta?tab=rotomi" externo />
-        <Fila icono={<Award size={18} />} color="#34c759" titulo="Roles" href="/carpeta?tab=roles" externo />
-        <Fila icono={<PenLine size={18} />} color="#007aff" titulo="Registro General" sub="Presentar escritos" href="/registro" externo />
+        <Fila icono={<Users size={18} />} color="#ff2d55" titulo="Familia" sub="Registro Civil: bodas y adopciones" href="/familia" />
+        <Fila icono={<Sparkles size={18} />} color="#af52de" titulo="Rotomi" sub="Tu PC Pokémon" href="/rotomi" />
+        <Fila icono={<Award size={18} />} color="#34c759" titulo="Roles" sub="Tus distintivos" href="/roles" />
+        <Fila icono={<PenLine size={18} />} color="#007aff" titulo="Registro General" sub="Presentar escritos" href="/tramites/nuevo" />
       </div>
 
       <div className="ap-seccion">Servicios</div>
       <div className="g ap-lista">
-        <Fila icono={<Trophy size={18} />} color="#ffcc00" titulo="Nivel y clasificación" href="/level" externo />
-        <Fila icono={<TrainFront size={18} />} color="#118a7e" titulo="Consorcio de Transportes" href="/consorcio" externo />
-        <Fila icono={<BookOpen size={18} />} color="#8e8e93" titulo="BORP" sub="Boletín Oficial" href="/borp" externo />
+        <Fila icono={<Trophy size={18} />} color="#ffcc00" titulo="Nivel y clasificación" href="/nivel" />
+        <Fila icono={<TrainFront size={18} />} color="#118a7e" titulo="Consorcio de Transportes" sub="Tarjeta, pase y renovación" href="/consorcio" />
+        <Fila icono={<BookOpen size={18} />} color="#8e8e93" titulo="BORP" sub="Boletín Oficial" href="/borp" />
       </div>
 
       <div className="ap-seccion">App</div>
