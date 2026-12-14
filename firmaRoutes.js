@@ -96,13 +96,13 @@ export function comprobarFirma(clavePublicaB64, texto, firmaB64) {
 // ── PDF ─────────────────────────────────────────────────────────────────────
 // Las fuentes estándar del PDF solo cubren WinAnsi: se sustituyen los caracteres que no caben.
 const EXTRA_WINANSI = new Set('€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ');
-function winansi(t) {
+export function winansi(t) {
   return String(t ?? '').replace(/\r\n?/g, '\n').replace(/\t/g, '    ')
     .replace(/[​-‍️]/g, '')
     .replace(/[\u{10000}-\u{10FFFF}]/gu, '')  // emojis y otros símbolos fuera del PDF estándar
     .split('').map(c => (c === '\n' || (c >= ' ' && c.charCodeAt(0) <= 0xff && !(c.charCodeAt(0) >= 0x7f && c.charCodeAt(0) < 0xa0)) || EXTRA_WINANSI.has(c)) ? c : '?').join('');
 }
-function partirLineas(texto, fuente, tam, ancho) {
+export function partirLineas(texto, fuente, tam, ancho) {
   const lineas = [];
   for (const parrafo of winansi(texto).split('\n')) {
     if (!parrafo.trim()) { lineas.push(''); continue; }

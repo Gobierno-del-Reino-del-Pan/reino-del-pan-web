@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Eye, EyeOff, Send, QrCode, HandCoins, ScanLine, Copy, ShieldCheck, KeyRound, CreditCard, Trash2, Plus,
   ArrowDownLeft, ArrowUpRight, Search, Banknote, Lock, Check, X, Clock, Dices, ShoppingBag, Smartphone, Bot, Sparkles, Briefcase, VenetianMask, Landmark,
+  PiggyBank, CalendarClock, BellRing, FileDown,
 } from "lucide-react";
 import { type Yo, api, useAjustes, useEconomia, useDatos, pd, num, hace } from "../datos";
 import { Pantalla, Fila, Hoja, Qr, Segmentado, Avatar, Interruptor, avisar, muelle, usePantallaEncendida } from "../componentes";
@@ -12,6 +13,7 @@ import {
   nombreDispositivo, passkeysDisponibles, pielDe,
 } from "../fase3";
 import { Autorizar, ElegirPin, Escaner, IconoBio, nombreBio } from "../fase3ui";
+import { HojaAlertas, HojaExtracto } from "./BancoPlus";
 
 type Paso =
   | { tipo: "enviar" | "pedir"; persona?: Persona; iban?: string }
@@ -45,6 +47,8 @@ export default function Banco({ yo }: { yo: Yo }) {
   const oc = ocultarSaldos ? "ap-oculto" : "";
   const piel = pielDe(estiloBanco);
   const [verMovs, setVerMovs] = useState<"banco" | "efectivo">("banco");
+  const [alertas, setAlertas] = useState(false);
+  const [extracto, setExtracto] = useState(false);
 
   const abrirQr = useCallback(async (ficha: string) => {
     try {
@@ -147,6 +151,14 @@ export default function Banco({ yo }: { yo: Yo }) {
           </div>
         </>}
 
+        <div className="ap-seccion">Más del banco</div>
+        <div className="g ap-lista">
+          <Fila icono={<PiggyBank size={18} />} color="#e2558b" titulo="Huchas" sub="Ahorra y gana un 0,5 % al mes" onClick={() => ir("/huchas")} />
+          <Fila icono={<CalendarClock size={18} />} color="#30b0c7" titulo="Transferencias programadas" sub="Una vez, cada semana o cada mes" onClick={() => ir("/banco/programadas")} />
+          <Fila icono={<BellRing size={18} />} color="#ff9500" titulo="Alertas" sub="Saldo bajo y movimientos grandes" onClick={() => setAlertas(true)} />
+          <Fila icono={<FileDown size={18} />} color="#7c3aed" titulo="Extracto mensual" sub="Descarga tus movimientos en PDF" onClick={() => setExtracto(true)} />
+        </div>
+
         <div className="ap-seccion">Seguridad</div>
         <div className="g ap-lista">
           <Fila icono={<KeyRound size={18} />} color="#5856d6" titulo="Cambiar PIN" onClick={() => setCambiarPin("actual")} />
@@ -204,6 +216,8 @@ export default function Banco({ yo }: { yo: Yo }) {
 
       <Autorizar abierta={!!firmando} cerrar={() => setFirmando(null)} conPasskey={tienePasskey} resumen={firmando?.resumen} firmar={f => firmando!.enviar(f)} />
       <HojaCobrar abierta={cobrar} cerrar={() => setCobrar(false)} />
+      <HojaAlertas abierta={alertas} cerrar={() => setAlertas(false)} />
+      {b?.cuenta && <HojaExtracto abierta={extracto} cerrar={() => setExtracto(false)} alta={b.cuenta.alta} />}
       <Escaner abierta={escanear} cerrar={() => setEscanear(false)} leido={alLeer} />
     </Pantalla>
   );
@@ -404,6 +418,7 @@ function HojaCobrar({ abierta, cerrar }: { abierta: boolean; cerrar: () => void 
 }
 
 const ORIGENES: Record<string, { I: typeof Bot; color: string }> = {
+  hucha: { I: PiggyBank, color: "#e2558b" },
   caixapan: { I: Smartphone, color: "#0e7c86" },
   betpan: { I: Dices, color: "#b4372f" },
   efectivo: { I: Banknote, color: "#3a8a3a" },

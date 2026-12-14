@@ -21,6 +21,7 @@ import {
 import { notificar } from './push.js';
 import { buscarPersonas } from './buscarPersonas.js';
 import { apuntarDinero } from './aireWhatup.js';
+import { montarBancoPlus } from './aireBancoPlus.js';
 import {
   ACIERTOS_PARA_APROBAR, AÑOS_VALIDEZ_CARNET, PREGUNTAS_CARNET, PREGUNTAS_POR_EXAMEN,
 } from './aireExamen.js';
@@ -245,9 +246,9 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
   // PokéTienda…) queda en banco_movimientos gracias al disparador de
   // sql/023. Si la tabla aún no existe, simplemente no aporta filas.
   async function otrosMovimientos(id) {
-    if (!DISCORD_ID.test(String(id))) return { caixa: [], bet: [], banco: [], recibos: [] };
+    if (!DISCORD_ID.test(String(id))) return { caixa: [], bet: [], banco: [], recibos: [], huchas: [] };
     const leer = q => q.then(r => (r.error ? [] : r.data || []), () => []);
-    const [caixa, bet, banco, recibos] = await Promise.all([
+    const [caixa, bet, banco, recibos, huchas] = await Promise.all([
       leer(db.from('caixapan_transactions').select('id,sender_id,recipient_id,kind,amount,created_at')
         .or(`sender_id.eq.${id},recipient_id.eq.${id}`).order('created_at', { ascending: false }).limit(40)),
       leer(db.from('betpan_ledger').select('id,delta,reason,created_at').eq('user_id', id).eq('wallet_source', 'bank')
@@ -256,12 +257,19 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
         .order('created_at', { ascending: false }).limit(60)),
       leer(db.from('aire_recibos').select('id,impuesto,concepto,importe,pagado_at').eq('discord_id', id).eq('estado', 'pagado')
         .order('pagado_at', { ascending: false }).limit(30)),
+      leer(db.from('aire_hucha_movimientos').select('id,tipo,importe,created_at,aire_huchas(nombre,emoji)').eq('discord_id', id)
+        .in('tipo', ['deposito', 'retirada']).order('created_at', { ascending: false }).limit(30)),
     ]);
-    return { caixa, bet, banco, recibos };
+    return { caixa, bet, banco, recibos, huchas };
   }
 
-  function unirMovimientos(buckme, { caixa, bet, banco, recibos = [] }, id) {
+  function unirMovimientos(buckme, { caixa, bet, banco, recibos = [], huchas = [] }, id) {
     const lista = [...buckme];
+    for (const h of huchas) {
+      const nombre = `${h.aire_huchas?.emoji ? `${h.aire_huchas.emoji} ` : ''}${h.aire_huchas?.nombre || 'Hucha'}`;
+      lista.push({ id: `hu-${h.id}`, importe: h.tipo === 'deposito' ? -Number(h.importe) : Number(h.importe), concepto: null, tipo: 'banco',
+        origen: 'hucha', etiqueta: h.tipo === 'deposito' ? `A la hucha · ${nombre}` : `Desde la hucha · ${nombre}`, fecha: h.created_at, con: null });
+    }
     for (const r of recibos) {
       lista.push({ id: `tr-${r.id}`, importe: -Number(r.importe), concepto: r.concepto, tipo: 'banco',
         origen: 'hacienda', etiqueta: r.impuesto === 'ivtm' ? 'Hacienda · IVTM' : 'Hacienda · IBI', fecha: r.pagado_at, con: null });
@@ -344,6 +352,9 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
       });
     } catch (e) { next(e); }
   });
+
+  // ── Banco+: huchas, programadas, alertas y extracto (aireBancoPlus.js) ──
+  montarBancoPlus(router, { db, appError, requireResult, exigirCuenta, autorizar, personas, titular, ERRORES_SQL, LIMITES });
 
   // ── Movimientos del EFECTIVO (lo que el bot guarda fuera del banco) ──────
   // BetPan y Pokémon llevan libro propio; el resto sale de efectivo_movimientos

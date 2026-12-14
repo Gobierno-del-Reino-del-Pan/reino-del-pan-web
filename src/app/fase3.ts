@@ -6,7 +6,7 @@ export type Persona = { id: string; usuario: string | null; avatar: string | nul
 export type Movimiento = {
   id: string; importe: number; concepto: string | null; tipo: "envio" | "solicitud" | "qr" | "iban" | "banco" | "efectivo"; fecha: string;
   /** De dónde sale: BuckMe, CaixaPan, BetPan, ingreso/retirada de efectivo, tienda o el bot de economía. */
-  origen?: "buckme" | "caixapan" | "betpan" | "efectivo" | "tienda" | "bot" | "pokemon" | "trabajo" | "robo" | "hacienda"; etiqueta?: string; con: Persona | null;
+  origen?: "buckme" | "caixapan" | "betpan" | "efectivo" | "tienda" | "bot" | "pokemon" | "trabajo" | "robo" | "hacienda" | "hucha"; etiqueta?: string; con: Persona | null;
 };
 export type Banco = {
   saldo: number | null; titular: string | null;

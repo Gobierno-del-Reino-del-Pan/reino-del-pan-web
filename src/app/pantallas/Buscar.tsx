@@ -13,6 +13,8 @@ const INDICE: Entrada[] = [
   { t: "Carnet de conducir", d: "Examen del permiso B", ruta: "/carnet", claves: "carnet conducir permiso b coche examen autoescuela" },
   { t: "Vehículos y vivienda", d: "Matricular, inscribir y pagar IVTM e IBI", ruta: "/bienes", claves: "vehiculo vehículo coche moto matricula matrícula ivtm impuesto circulacion vivienda casa piso ibi catastro hacienda recibo" },
   { t: "Tarjeta sanitaria", d: "NSS, CIP y tu sistema de salud", ruta: "/sanitaria", claves: "sanitaria salud medico médico seguridad social nss cip salut sabag sps insalud hospital farmacia" },
+  { t: "Huchas", d: "Ahorra y gana un 0,5 % al mes pagado por el Estado", ruta: "/huchas", claves: "hucha huchas ahorro ahorrar ahorros intereses interes interés objetivo guardar dinero" },
+  { t: "Transferencias programadas", d: "Envía dinero cada semana o cada mes", ruta: "/banco/programadas", claves: "programada programadas periodica periódica automatica automática mensual semanal alquiler paga recurrente" },
   { t: "WhatUP", d: "Chats, grupos y fotos con otros ciudadanos", ruta: "/whatup", claves: "whatup whatsapp mensajes chat chatear grupo grupos escribir hablar conversacion conversación foto" },
   { t: "Rotomi", d: "Tu PC Pokémon y número de entrenador", ruta: "/rotomi", claves: "rotomi pc pokemon pokémon capturas shiny transferir caja entrenador" },
   { t: "Entrenador Pokémon", d: "Examen y número de entrenador", ruta: "/entrenador", claves: "pokemon pokémon entrenador tarjeta examen rotomi mdp ministerio" },
