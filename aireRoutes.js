@@ -33,6 +33,19 @@ const PREFIJO_TARJETA = '9420';      // 9 = uso nacional: no es ninguna red real
 const INTENTOS_PIN = 5;
 const BLOQUEO_MIN = 15;
 const FOTO_BUCKET = 'aire-fotos';
+
+// Etiquetas de los movimientos que no son BuckMe.
+const CAIXA = { nfc_payment: 'Pago con móvil · CaixaPan', transfer: 'Transferencia · CaixaPan', invoice: 'Factura · CaixaPan', invoice_payment: 'Factura · CaixaPan' };
+const JUEGOS = { deportes: 'Apuestas deportivas', blackjack: 'Blackjack', roulette: 'Ruleta', slots: 'Tragaperras', krule: 'K-Rule', coin: 'Cara o cruz', dice: 'Dados', bingo: 'Bingo' };
+export function etiquetaBetpan(motivo) {
+  const p = String(motivo || '').split(':');
+  if (p[0] !== 'betpan') return 'BetPan';
+  const sala = p[1] === 'sala';
+  const juego = JUEGOS[sala ? p[2] : p[1]];
+  const fin = p[p.length - 1];
+  const que = fin === 'apuesta' ? 'apuesta' : fin === 'reembolso' ? 'reembolso' : fin.startsWith('premio') ? 'premio' : null;
+  return ['BetPan', juego || (sala ? 'Sala' : null), que].filter(Boolean).join(' · ');
+}
 const CAMBIOS_FOTO_DIA = 10;
 
 // ── Utilidades puras (exportadas para las pruebas) ──────────────────────────
@@ -119,8 +132,8 @@ const ERRORES_SQL = {
   LIMITE_MES: [409, `Superarías el límite mensual de ${LIMITES.mes.toLocaleString('es-ES')} Ᵽ.`],
   SALDO_INSUFICIENTE: [409, 'No tienes saldo suficiente en el banco.'],
   MISMO_USUARIO: [400, 'No puedes enviarte dinero a ti mismo.'],
-  DESTINO_NO_EXISTE: [404, 'El destinatario no tiene cuenta en la economía del Reino.'],
-  SIN_CUENTA: [409, 'Aún no tienes cuenta en la economía del Reino. Usa el bot primero.'],
+  DESTINO_NO_EXISTE: [404, 'El destinatario no tiene cuenta en la economía del Estado.'],
+  SIN_CUENTA: [409, 'Aún no tienes cuenta en la economía del Estado. Usa el bot primero.'],
   SOLICITUD: [409, 'Esa solicitud ya no está pendiente.'],
 };
 
@@ -220,6 +233,49 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
     return true;
   }
 
+  // ── Movimientos del saldo «banco» que no son BuckMe ─────────────────────
+  // CaixaPan y BetPan llevan su propio libro; el resto (bot de economía,
+  // PokéTienda…) queda en banco_movimientos gracias al disparador de
+  // sql/023. Si la tabla aún no existe, simplemente no aporta filas.
+  async function otrosMovimientos(id) {
+    if (!DISCORD_ID.test(String(id))) return { caixa: [], bet: [], banco: [] };
+    const leer = q => q.then(r => (r.error ? [] : r.data || []), () => []);
+    const [caixa, bet, banco] = await Promise.all([
+      leer(db.from('caixapan_transactions').select('id,sender_id,recipient_id,kind,amount,created_at')
+        .or(`sender_id.eq.${id},recipient_id.eq.${id}`).order('created_at', { ascending: false }).limit(40)),
+      leer(db.from('betpan_ledger').select('id,delta,reason,created_at').eq('user_id', id).eq('wallet_source', 'bank')
+        .order('created_at', { ascending: false }).limit(40)),
+      leer(db.from('banco_movimientos').select('id,delta,efectivo_delta,inventario,created_at').eq('discord_id', id)
+        .order('created_at', { ascending: false }).limit(60)),
+    ]);
+    return { caixa, bet, banco };
+  }
+
+  function unirMovimientos(buckme, { caixa, bet, banco }, id) {
+    const lista = [...buckme];
+    for (const c of caixa) {
+      const sale = c.sender_id === id && c.recipient_id !== id;
+      lista.push({ id: `cx-${c.id}`, importe: sale ? -Number(c.amount) : Number(c.amount), concepto: null, tipo: 'banco',
+        origen: 'caixapan', etiqueta: CAIXA[c.kind] || 'CaixaPan', fecha: c.created_at, con: null });
+    }
+    for (const b of bet) {
+      lista.push({ id: `bp-${b.id}`, importe: Number(b.delta), concepto: null, tipo: 'banco',
+        origen: 'betpan', etiqueta: etiquetaBetpan(b.reason), fecha: b.created_at, con: null });
+    }
+    // Lo que ya explica otro libro (mismo instante e importe) no se repite.
+    const visto = new Set(lista.map(m => `${new Date(m.fecha).getTime()}|${m.importe}`));
+    for (const b of banco) {
+      const importe = Number(b.delta), efectivo = Number(b.efectivo_delta) || 0;
+      if (visto.has(`${new Date(b.created_at).getTime()}|${importe}`)) continue;
+      const [origen, etiqueta] = efectivo === -importe && importe > 0 ? ['efectivo', 'Ingreso desde efectivo']
+        : efectivo === -importe && importe < 0 ? ['efectivo', 'Retirada a efectivo']
+        : b.inventario && importe < 0 ? ['tienda', 'Compra en tienda']
+        : ['bot', importe > 0 ? 'Abono en cuenta' : 'Cargo en cuenta'];
+      lista.push({ id: `bm-${b.id}`, importe, concepto: null, tipo: 'banco', origen, etiqueta, fecha: b.created_at, con: null });
+    }
+    return lista.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 60);
+  }
+
   // ── Estado del banco ────────────────────────────────────────────────────
   router.get('/aire/banco', async (req, res, next) => {
     try {
@@ -250,6 +306,7 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
       ]);
       const movs = [...(envios || []), ...(recibos || [])]
         .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 40);
+      const otros = await otrosMovimientos(id);
       const gente = await personas([
         ...movs.flatMap(m => [m.emisor, m.receptor]),
         ...(pendientes || []).map(s => s.solicitante), ...(mias || []).map(s => s.pagador),
@@ -262,11 +319,11 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
           passkeys: (llaves || []).map(k => ({ id: k.credential_id, nombre: k.nombre, alta: k.created_at, uso: k.usada_at })),
         },
         usado: uso,
-        movimientos: movs.map(m => {
+        movimientos: unirMovimientos(movs.map(m => {
           const sale = m.emisor === id;
-          return { id: m.id, importe: sale ? -Number(m.importe) : Number(m.importe), concepto: m.concepto, tipo: m.tipo,
+          return { id: m.id, importe: sale ? -Number(m.importe) : Number(m.importe), concepto: m.concepto, tipo: m.tipo, origen: 'buckme',
             fecha: m.created_at, con: gente.get(sale ? m.receptor : m.emisor) || { id: sale ? m.receptor : m.emisor, usuario: null, avatar: null } };
-        }),
+        }), otros, id),
         solicitudes: {
           recibidas: (pendientes || []).map(s => ({ id: s.id, importe: Number(s.importe), concepto: s.concepto, fecha: s.created_at, de: gente.get(s.solicitante) || null })),
           enviadas: (mias || []).map(s => ({ id: s.id, importe: Number(s.importe), concepto: s.concepto, estado: s.estado, fecha: s.created_at, a: gente.get(s.pagador) || null })),
@@ -282,7 +339,7 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
       if (!pinValido(req.body?.pin)) throw appError(400, 'Elige un PIN de 4 a 6 cifras que no sea 1234, 0000 ni parecido.');
       if (await cuentaDe(id)) throw appError(409, 'Ya tienes cuenta.');
       const eco = requireResult(await db.from('users_economy').select('id').eq('id', id).limit(1));
-      if (!eco?.length) throw appError(409, 'Aún no tienes cartera en la economía del Reino. Usa el bot primero.');
+      if (!eco?.length) throw appError(409, 'Aún no tienes cartera en la economía del Estado. Usa el bot primero.');
       const pin_hash = await hashPin(req.body.pin);
       const caduca = new Date(); caduca.setUTCFullYear(caduca.getUTCFullYear() + 4, caduca.getUTCMonth() + 1, 0);
       for (let i = 0; i < 5; i++) {

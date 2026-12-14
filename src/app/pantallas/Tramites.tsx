@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useRoute, useSearch } from "wouter";
 import { motion } from "framer-motion";
-import { ShieldCheck, Users, ScrollText, IdCard, MapPin, FilePlus2, FileText, Download, Copy, Paperclip, Send, Undo2, ChevronRight, Inbox } from "lucide-react";
-import { api, useDatos, fechaCorta } from "../datos";
+import { ShieldCheck, Users, ScrollText, IdCard, MapPin, FilePlus2, FileText, Copy, Paperclip, Send, Undo2, ChevronRight, Inbox } from "lucide-react";
+import { api, useDatos, useYo, fecha, fechaCorta } from "../datos";
+import { Renovar, Adjuntos, abrirDocumento } from "../fase4ui";
+import { HojaPartidos, HojaCivil } from "./RegistroCivil";
 import { Pantalla, Hoja, Fila, avisar, muelle } from "../componentes";
 
 type Campo = { tipo: "texto" | "select" | "url"; clave: string; etiqueta: string; opciones?: string[]; obligatorio?: boolean; ayuda?: string };
@@ -14,11 +16,9 @@ type Documento = { id: string; nombre: string; mime: string; bytes: number };
 type Detalle = Omit<Expediente, "procedimiento_nombre" | "emoji"> & { expone: string; solicita: string | null; datos: Record<string, string>; respuesta: string | null; justificante_csv: string | null;
   actuaciones: { id: number; tipo: string; texto: string | null; autor_tipo: string; created_at: string; notificacion: { csv: string; titulo: string; abierta_at: string | null; plazo_hasta: string | null } | null; documentos: Documento[] }[] };
 type Antecedentes = { sanciones: unknown[]; certificados: { codigo: string; resultado: string; emitido: string; caduca: string | null }[] };
-type Registro = { matrimonio: { conyuge_username: string; fecha_boda: string | null } | null; hijos: { hijo_username: string; tipo: string }[]; actas: { numero: string; tipo: string; created_at: string; fecha: string | null }[] };
 
 const ABIERTOS = ["recibido", "en_revision", "requerido"];
 const COLOR_ESTADO: Record<string, string> = { recibido: "#007aff", en_revision: "#af52de", requerido: "#ff9500", resuelto: "#34c759", rechazado: "#ff3b30", cancelado: "#8e8e93", archivado: "#8e8e93" };
-const ACTA: Record<string, string> = { nacimiento: "Nacimiento", adopcion: "Adopción", matrimonio: "Matrimonio", divorcio: "Divorcio" };
 const ACTUACION: Record<string, string> = { presentacion: "Presentación", aportacion: "Aportación", requerimiento: "Requerimiento", resolucion: "Resolución", cambio_estado: "Cambio de estado", comunicacion: "Comunicación", nota: "Nota" };
 
 export const Estado = ({ e, t }: { e: string; t: string }) =>
@@ -28,14 +28,15 @@ export const Estado = ({ e, t }: { e: string; t: string }) =>
 function Inicio() {
   const [, ir] = useLocation();
   const exps = useDatos<Expediente[]>("/api/registro/expedientes", { transformar: j => (j as { expedientes: Expediente[] }).expedientes || [] });
-  const [hoja, setHoja] = useState<null | "antecedentes" | "partido" | "civil">(null);
+  const busqueda = new URLSearchParams(useSearch());
+  const [hoja, setHoja] = useState<null | "antecedentes" | "partido" | "civil" | "dpi">(busqueda.get("civil") ? "civil" : busqueda.get("partidos") ? "partido" : null);
   const abiertos = (exps.datos ?? []).filter(e => ABIERTOS.includes(e.estado));
   const cerrados = (exps.datos ?? []).filter(e => !ABIERTOS.includes(e.estado));
   const ATAJOS = [
     { t: "Certificado de antecedentes", d: "Al momento, con código de verificación", I: ShieldCheck, c: "#34c759", f: () => setHoja("antecedentes") },
-    { t: "Afiliarse a un partido", d: "Alta o baja en un partido", I: Users, c: "#af52de", f: () => setHoja("partido") },
-    { t: "Registro Civil", d: "Tus actas y certificados", I: ScrollText, c: "#ff2d55", f: () => setHoja("civil") },
-    { t: "Renovar el DPI", d: "Si está caducado o a punto", I: IdCard, c: "#007aff", f: () => ir("/tramites/nuevo?proc=RENPI") },
+    { t: "Partidos políticos", d: "Afíliate al momento", I: Users, c: "#af52de", f: () => setHoja("partido") },
+    { t: "Registro Civil", d: "Bodas, adopciones y actas", I: ScrollText, c: "#ff2d55", f: () => setHoja("civil") },
+    { t: "Renovar el DPI", d: "Al momento: 10 años más", I: IdCard, c: "#007aff", f: () => setHoja("dpi") },
     { t: "Cambio de región", d: "Traslada tu residencia", I: MapPin, c: "#ff9500", f: () => ir("/tramites/nuevo?proc=CAREG") },
     { t: "Otro trámite", d: "Todos los procedimientos", I: FilePlus2, c: "#5856d6", f: () => ir("/tramites/nuevo") },
   ];
@@ -60,7 +61,8 @@ function Inicio() {
       </>}
 
       <Hoja abierta={hoja === "antecedentes"} cerrar={() => setHoja(null)} titulo="Certificado de antecedentes"><HojaAntecedentes /></Hoja>
-      <Hoja abierta={hoja === "partido"} cerrar={() => setHoja(null)} titulo="Partidos políticos"><HojaPartido cerrar={() => setHoja(null)} alPresentar={id => { setHoja(null); exps.recargar(); ir(`/tramites/${id}`); }} /></Hoja>
+      <Hoja abierta={hoja === "partido"} cerrar={() => setHoja(null)} titulo="Partidos políticos"><HojaPartidos /></Hoja>
+      <Hoja abierta={hoja === "dpi"} cerrar={() => setHoja(null)} titulo="Renovar el DPI"><HojaDpi /></Hoja>
       <Hoja abierta={hoja === "civil"} cerrar={() => setHoja(null)} titulo="Registro Civil"><HojaCivil ir={r => { setHoja(null); ir(r); }} /></Hoja>
     </Pantalla>
   );
@@ -69,6 +71,20 @@ function Inicio() {
 function FilaExp({ e }: { e: Expediente }) {
   return <Fila titulo={<>{e.emoji ? `${e.emoji} ` : ""}{e.asunto}</>} href={`/tramites/${e.id}`}
     sub={<span style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginTop: 3 }}><Estado e={e.estado} t={e.estado_texto} /><span>{e.numero} · {fechaCorta(e.ultima_actividad_at)}</span></span>} />;
+}
+
+function HojaDpi() {
+  const yo = useYo();
+  const dpi = yo.datos?.dpi;
+  if (!dpi) return <div className="ap-vacio">{yo.cargando ? "Cargando…" : "No tienes un DPI vinculado."}</div>;
+  return <>
+    <div className="g ap-lista">
+      <Fila titulo="Número" derecha={<span className="ap-mono">{dpi.dpi_number.replace(/^DPI - /, "")}</span>} flecha={false} />
+      <Fila titulo="Expedición" derecha={fecha(dpi.issued_at)} flecha={false} />
+      <Fila titulo="Validez" derecha={fecha(dpi.valid_until)} flecha={false} />
+    </div>
+    <Renovar que="dpi" caduca={dpi.valid_until} hecho={yo.recargar} />
+  </>;
 }
 
 function HojaAntecedentes() {
@@ -82,6 +98,7 @@ function HojaAntecedentes() {
     catch (e) { setError((e as Error).message); } finally { setEnviando(false); }
   }
   const url = (c: string) => `${location.origin}/verificar/${c}`;
+  const pdf = (c: string) => `/api/citizen/aire/certificados/${c}/pdf`;
   return <>
     <p className="ap-sub" style={{ margin: "-4px 0 14px", fontSize: 14, lineHeight: 1.5 }}>Certifica si tienes sanciones en los últimos 12 meses. Cualquiera puede comprobarlo con el código.</p>
     {nuevo && <motion.div initial={{ scale: .95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={muelle} className="g ap-tarjeta" style={{ textAlign: "center", marginBottom: 14 }}>
@@ -90,7 +107,7 @@ function HojaAntecedentes() {
       <div className="ap-mono" style={{ fontSize: 18, fontWeight: 700, margin: "8px 0" }}>{nuevo.codigo}</div>
       <div style={{ display: "flex", gap: 8 }}>
         <button className="ap-btn ap-btn-2" style={{ minHeight: 42 }} onClick={() => void navigator.clipboard?.writeText(url(nuevo.codigo)).then(() => avisar("Enlace copiado"))}><Copy size={16} />Copiar enlace</button>
-        <a className="ap-btn ap-btn-2" style={{ minHeight: 42 }} href={url(nuevo.codigo)}>Ver</a>
+        <a className="ap-btn ap-btn-2" style={{ minHeight: 42 }} href={pdf(nuevo.codigo)} target="_blank" rel="noopener"><FileText size={16} />PDF</a>
       </div>
     </motion.div>}
     {error && <p className="ap-aviso" style={{ color: "var(--mal)" }}>{error}</p>}
@@ -98,78 +115,8 @@ function HojaAntecedentes() {
     {!!datos.datos?.certificados.length && <>
       <div className="ap-seccion">Emitidos</div>
       <div className="g ap-lista">{datos.datos.certificados.map(c => <Fila key={c.codigo} titulo={<span className="ap-mono">{c.codigo}</span>}
-        sub={`${c.resultado === "sin_antecedentes" ? "Sin antecedentes" : "Con anotaciones"} · ${fechaCorta(c.emitido)}`} href={url(c.codigo)} externo />)}</div>
+        sub={`${c.resultado === "sin_antecedentes" ? "Sin antecedentes" : "Con anotaciones"} · ${fechaCorta(c.emitido)}`} icono={<FileText size={17} />} color="#34c759" href={pdf(c.codigo)} externo />)}</div>
     </>}
-  </>;
-}
-
-function HojaPartido({ alPresentar }: { cerrar: () => void; alPresentar: (id: number) => void }) {
-  const partidos = useDatos<{ siglas: string; nombre: string; color: string | null }[]>("/api/citizen/partidos", { transformar: j => (j as { partidos: { siglas: string; nombre: string; color: string | null }[] }).partidos || [] });
-  const [solicitud, setSolicitud] = useState<"Afiliación" | "Baja">("Afiliación");
-  const [elegido, setElegido] = useState<string | null>(null);
-  const [motivo, setMotivo] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [enviando, setEnviando] = useState(false);
-  const p = partidos.datos?.find(x => x.siglas === elegido);
-  async function presentar() {
-    if (!p) return;
-    setEnviando(true); setError(null);
-    const nombre = `${p.nombre} (${p.siglas})`;
-    try {
-      const r = await api<{ expediente: { id: number } }>("/api/registro/expedientes", { method: "POST", body: JSON.stringify({
-        procedimiento: "PARTI", asunto: `${solicitud} en ${p.siglas}`.slice(0, 120),
-        expone: `Solicito la ${solicitud === "Afiliación" ? "afiliación al" : "baja del"} partido ${nombre}.${motivo.trim() ? `\n\n${motivo.trim()}` : ""}`,
-        solicita: solicitud === "Afiliación" ? `Que se me dé de alta como afiliado de ${nombre}.` : `Que se me dé de baja de ${nombre}.`,
-        campos: { solicitud, partido: nombre },
-      }) });
-      avisar("Solicitud presentada"); alPresentar(r.expediente.id);
-    } catch (e) { setError((e as Error).message); } finally { setEnviando(false); }
-  }
-  return <>
-    <div className="ap-seg" style={{ marginBottom: 14 }}>
-      {(["Afiliación", "Baja"] as const).map(v => <button key={v} onClick={() => setSolicitud(v)} aria-pressed={solicitud === v}
-        style={solicitud === v ? { background: "var(--vidrio-fuerte)", boxShadow: "0 2px 8px rgba(0,0,0,.12)" } : undefined}>{v === "Afiliación" ? "Afiliarme" : "Darme de baja"}</button>)}
-    </div>
-    {partidos.datos?.length === 0 && <div className="ap-vacio">No hay partidos activos.</div>}
-    <div className="g ap-lista" role="radiogroup" style={{ marginBottom: 14 }}>
-      {(partidos.datos ?? []).map(x => (
-        <button key={x.siglas} role="radio" aria-checked={elegido === x.siglas} className="ap-fila" onClick={() => setElegido(x.siglas)}>
-          <span className="ap-fila-ico" style={{ background: x.color || "var(--acento)", fontSize: 10, fontWeight: 800 }}>{x.siglas.slice(0, 4)}</span>
-          <span className="ap-fila-txt"><strong>{x.nombre}</strong><small>{x.siglas}</small></span>
-          <span style={{ width: 22, height: 22, borderRadius: 11, border: `2px solid ${elegido === x.siglas ? "var(--acento)" : "var(--tinta-3)"}`, display: "grid", placeItems: "center" }}>
-            {elegido === x.siglas && <span style={{ width: 11, height: 11, borderRadius: 6, background: "var(--acento)" }} />}</span>
-        </button>
-      ))}
-    </div>
-    <label className="ap-campo"><span>Comentario (opcional)</span>
-      <textarea className="ap-input" value={motivo} maxLength={1500} onChange={e => setMotivo(e.target.value)} placeholder="Algo que quieras añadir" style={{ minHeight: 80 }} /></label>
-    {error && <p className="ap-aviso" style={{ color: "var(--mal)" }}>{error}</p>}
-    <button className="ap-btn" disabled={!p || enviando} onClick={() => void presentar()}><Send size={18} />{enviando ? "Presentando…" : "Presentar solicitud"}</button>
-    <p style={{ fontSize: 12, color: "var(--tinta-3)", marginTop: 10, lineHeight: 1.5 }}>Se presenta en el Registro General y la resuelve la administración. Te avisaremos en Notificaciones.</p>
-  </>;
-}
-
-function HojaCivil({ ir }: { ir: (r: string) => void }) {
-  const reg = useDatos<Registro>("/api/citizen/registry");
-  const r = reg.datos;
-  return <>
-    <div className="ap-seccion" style={{ marginTop: 0 }}>Certificados de tus actas</div>
-    {!r ? <div className="ap-vacio">{reg.cargando ? "Cargando…" : reg.error || "Sin datos."}</div> : r.actas.length === 0
-      ? <div className="g ap-vacio">No figuras en ninguna acta del Registro Civil.</div>
-      : <div className="g ap-lista">{r.actas.map(a => <Fila key={a.numero} icono={<Download size={17} />} color="#ff2d55" titulo={`Acta de ${ACTA[a.tipo] || a.tipo}`}
-        sub={`${a.numero} · ${a.fecha || fechaCorta(a.created_at)}`} href={`/api/citizen/certificates/${encodeURIComponent(a.numero)}`} externo />)}</div>}
-    {r && (r.matrimonio || r.hijos.length > 0) && <>
-      <div className="ap-seccion">Tu familia</div>
-      <div className="g ap-lista">
-        {r.matrimonio && <Fila titulo={`Matrimonio con ${r.matrimonio.conyuge_username}`} sub={r.matrimonio.fecha_boda ? fechaCorta(r.matrimonio.fecha_boda) : undefined} />}
-        {r.hijos.map(h => <Fila key={h.hijo_username} titulo={h.hijo_username} sub={h.tipo === "creado" ? "Hijo/a" : "Adopción"} />)}
-      </div>
-    </>}
-    <div className="ap-seccion">Solicitar</div>
-    <div className="g ap-lista">
-      <Fila titulo="Matrimonio" onClick={() => ir("/tramites/nuevo?proc=MATRI")} />
-      <Fila titulo="Adopción" onClick={() => ir("/tramites/nuevo?proc=ADOPC")} />
-    </div>
   </>;
 }
 
@@ -184,6 +131,8 @@ function Nuevo() {
   const [expone, setExpone] = useState("");
   const [solicita, setSolicita] = useState("");
   const [campos, setCampos] = useState<Record<string, string>>({});
+  const [docs, setDocs] = useState<string[]>([]);
+  const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   useEffect(() => { if (proc && !asunto) setAsunto(proc.nombre.slice(0, 120)); }, [proc]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -197,7 +146,7 @@ function Nuevo() {
     if (!proc) return;
     setEnviando(true); setError(null);
     try {
-      const r = await api<{ expediente: { id: number } }>("/api/registro/expedientes", { method: "POST", body: JSON.stringify({ procedimiento: proc.codigo, asunto, expone, solicita, campos }) });
+      const r = await api<{ expediente: { id: number } }>("/api/registro/expedientes", { method: "POST", body: JSON.stringify({ procedimiento: proc.codigo, asunto, expone, solicita, campos, documentos: docs }) });
       avisar("Escrito presentado"); ir(`/tramites/${r.expediente.id}`);
     } catch (e) { setError((e as Error).message); } finally { setEnviando(false); }
   }
@@ -232,9 +181,9 @@ function Nuevo() {
           <small>{expone.trim().length < 10 ? `Al menos 10 caracteres` : `${expone.length}/4000`}</small></label>
         <label className="ap-campo" style={{ marginBottom: 0 }}><span>Solicita{proc.codigo === "INSGE" ? " *" : ""}</span><textarea className="ap-input" value={solicita} maxLength={2000} onChange={e => setSolicita(e.target.value)} placeholder="Qué pides a la administración" style={{ minHeight: 80 }} /></label>
       </div>
-      <p style={{ fontSize: 12.5, color: "var(--tinta-3)", margin: "10px 4px", display: "flex", gap: 6 }}><Paperclip size={14} style={{ flexShrink: 0, marginTop: 2 }} />Para adjuntar documentos, preséntalo desde el Registro en la web.</p>
+      <Adjuntos onChange={setDocs} onOcupado={setSubiendo} />
       {error && <p className="ap-aviso" style={{ color: "var(--mal)" }}>{error}</p>}
-      <button className="ap-btn" disabled={!listo || enviando} onClick={() => void presentar()}><Send size={18} />{enviando ? "Presentando…" : "Presentar"}</button>
+      <button className="ap-btn" disabled={!listo || enviando || subiendo} onClick={() => void presentar()}><Send size={18} />{enviando ? "Presentando…" : "Presentar"}</button>
     </Pantalla>
   );
 }
@@ -244,13 +193,16 @@ function Detalle({ id }: { id: string }) {
   const [, ir] = useLocation();
   const d = useDatos<Detalle>(`/api/registro/expedientes/${id}`, { transformar: j => (j as { expediente: Detalle }).expediente });
   const [texto, setTexto] = useState("");
+  const [docs, setDocs] = useState<string[]>([]);
+  const [subiendo, setSubiendo] = useState(false);
+  const [vuelta, setVuelta] = useState(0);
   const [enviando, setEnviando] = useState(false);
   const [desistir, setDesistir] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const e = d.datos;
   async function aportar() {
     setEnviando(true); setError(null);
-    try { await api(`/api/registro/expedientes/${id}/aportar`, { method: "POST", body: JSON.stringify({ texto }) }); setTexto(""); avisar("Aportación enviada"); d.recargar(); }
+    try { await api(`/api/registro/expedientes/${id}/aportar`, { method: "POST", body: JSON.stringify({ texto, documentos: docs }) }); setTexto(""); setDocs([]); setVuelta(v => v + 1); avisar("Aportación enviada"); d.recargar(); }
     catch (x) { setError((x as Error).message); } finally { setEnviando(false); }
   }
   async function retirar() {
@@ -281,7 +233,7 @@ function Detalle({ id }: { id: string }) {
               {a.texto && <p style={{ margin: "4px 0 0", fontSize: 14.5, lineHeight: 1.45, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{a.texto}</p>}
               {a.notificacion && <a href={`/api/citizen/notificaciones-oficiales/${a.notificacion.csv}/pdf`} style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 8, color: "var(--acento-txt)", fontWeight: 600, fontSize: 14 }}>
                 <FileText size={15} />{a.notificacion.titulo}{!a.notificacion.abierta_at && <span className="ap-estado" style={{ background: "var(--mal)", color: "#fff" }}>Nueva</span>}</a>}
-              {a.documentos.map(doc => <a key={doc.id} href={`/api/registro/documentos/${doc.id}`} style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6, color: "var(--acento-txt)", fontSize: 14 }}><Paperclip size={14} />{doc.nombre}</a>)}
+              {a.documentos.map(doc => <button key={doc.id} onClick={() => void abrirDocumento(doc.id)} style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6, color: "var(--acento-txt)", fontSize: 14, background: "none", border: 0, padding: 0, cursor: "pointer", textAlign: "left", font: "inherit", overflowWrap: "anywhere" }}><Paperclip size={14} style={{ flexShrink: 0 }} />{doc.nombre}</button>)}
             </div>
           </div>
         ))}
@@ -291,8 +243,9 @@ function Detalle({ id }: { id: string }) {
         <div className="ap-seccion">{e.estado === "requerido" ? "Contestar al requerimiento" : "Aportar información"}</div>
         <div className="g ap-tarjeta">
           <textarea className="ap-input" value={texto} maxLength={4000} onChange={x => setTexto(x.target.value)} placeholder="Escribe aquí" />
+          <Adjuntos key={vuelta} onChange={setDocs} onOcupado={setSubiendo} />
           {error && <p className="ap-aviso" style={{ color: "var(--mal)", marginTop: 10 }}>{error}</p>}
-          <button className="ap-btn" style={{ marginTop: 10 }} disabled={texto.trim().length < 3 || enviando} onClick={() => void aportar()}><Send size={18} />Enviar</button>
+          <button className="ap-btn" style={{ marginTop: 10 }} disabled={texto.trim().length < 3 || enviando || subiendo} onClick={() => void aportar()}><Send size={18} />Enviar</button>
         </div>
         <button className="ap-btn ap-btn-2" style={{ marginTop: 12, color: "var(--mal)" }} onClick={() => setDesistir(true)}><Undo2 size={18} />Desistir de la solicitud</button>
       </>}

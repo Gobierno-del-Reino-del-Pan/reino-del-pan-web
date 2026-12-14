@@ -3,7 +3,11 @@ import { startAuthentication, startRegistration, browserSupportsWebAuthn } from 
 import { api, useDatos, type Yo } from "./datos";
 
 export type Persona = { id: string; usuario: string | null; avatar: string | null };
-export type Movimiento = { id: string; importe: number; concepto: string | null; tipo: "envio" | "solicitud" | "qr" | "iban"; fecha: string; con: Persona };
+export type Movimiento = {
+  id: string; importe: number; concepto: string | null; tipo: "envio" | "solicitud" | "qr" | "iban" | "banco"; fecha: string;
+  /** De dónde sale: BuckMe, CaixaPan, BetPan, ingreso/retirada de efectivo, tienda o el bot de economía. */
+  origen?: "buckme" | "caixapan" | "betpan" | "efectivo" | "tienda" | "bot"; etiqueta?: string; con: Persona | null;
+};
 export type Banco = {
   saldo: number | null; titular: string | null;
   limites: { envio: number; dia: number; mes: number };
@@ -102,9 +106,31 @@ export const PALETAS: Record<Color, Paleta> = {
 export type EstiloBanco = "lpb" | "ruralpan" | "caixapan";
 export const ESTILOS_BANCO: { v: EstiloBanco; t: string; listo: boolean }[] = [
   { v: "lpb", t: "Laboral Panian Bank", listo: true },
-  { v: "ruralpan", t: "RuralPan", listo: false },
-  { v: "caixapan", t: "CaixaPan", listo: false },
+  { v: "ruralpan", t: "RuralPan", listo: true },
+  { v: "caixapan", t: "CaixaPan", listo: true },
 ];
+/** Aspecto del banco en la app. Solo cambia la imagen: la cuenta, el IBAN y la tarjeta son los mismos. */
+export const PIELES: Record<EstiloBanco, { nombre: string; lema: string; logo: string; fondoLogo: string; saldo: string; debito: string; sombra: string; chip: string }> = {
+  lpb: {
+    nombre: "Laboral Panian Bank", lema: "Tu banco de siempre", logo: "/app/lpb.png", fondoLogo: "#fff",
+    saldo: "linear-gradient(135deg,#7a0d5c 0%,#b3127f 55%,#1f9d6b 140%)",
+    debito: "linear-gradient(135deg,#2b0a24 0%,#7a0d5c 50%,#1f9d6b 130%)",
+    sombra: "rgba(122,13,92,.35)", chip: "linear-gradient(135deg,#f1d98b,#b8913a)",
+  },
+  ruralpan: {
+    nombre: "RuralPan", lema: "Del campo a tu cuenta", logo: "/app/ruralpan.svg", fondoLogo: "transparent",
+    saldo: "radial-gradient(120% 90% at 100% 0%,#c99a2e 0%,transparent 55%),linear-gradient(160deg,#173f25 0%,#2a6b3c 60%,#5d8a2f 120%)",
+    debito: "radial-gradient(90% 70% at 0% 100%,rgba(240,199,94,.45) 0%,transparent 60%),linear-gradient(150deg,#0f2a19 0%,#1d4d2c 55%,#3f6e24 130%)",
+    sombra: "rgba(23,63,37,.4)", chip: "linear-gradient(135deg,#f6e2a6,#c99a2e)",
+  },
+  caixapan: {
+    nombre: "CaixaPan", lema: "La caja de tus panes", logo: "/app/caixapan.svg", fondoLogo: "transparent",
+    saldo: "linear-gradient(120deg,rgba(255,255,255,.12) 0 18%,transparent 18% 100%),linear-gradient(140deg,#8a2a12 0%,#d24a1c 58%,#f08a3c 120%)",
+    debito: "linear-gradient(120deg,rgba(255,255,255,.1) 0 22%,transparent 22% 100%),linear-gradient(145deg,#2a1009 0%,#8a2a12 55%,#e2582a 130%)",
+    sombra: "rgba(138,42,18,.38)", chip: "linear-gradient(135deg,#fde2c4,#c8834a)",
+  },
+};
+export const pielDe = (v: string | undefined) => PIELES[(v as EstiloBanco)] ?? PIELES.lpb;
 export function aplicarColor(color: Color, oscuro: boolean) {
   const vars = (PALETAS[color] ?? PALETAS.morado)[oscuro ? "oscuro" : "claro"];
   const raiz = document.documentElement.style;

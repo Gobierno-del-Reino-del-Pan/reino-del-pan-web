@@ -1,4 +1,4 @@
-"""Emisor de certificados ficticios del Registro Civil del Reino del Pan.
+"""Emisor de certificados ficticios del Registro Civil del Estado Paniense.
 
 
 
@@ -318,7 +318,7 @@ def crear_pdf(tipo: str, datos: dict, *, muestra: bool = False) -> bytes:
 
     c.setTitle(f'Registro Civil ficticio - {tipo}')
 
-    c.setAuthor('Registro Civil del Reino del Pan - Discord')
+    c.setAuthor('Registro Civil del Estado Paniense - Discord')
 
     margin = 53
 
@@ -340,7 +340,7 @@ def crear_pdf(tipo: str, datos: dict, *, muestra: bool = False) -> bytes:
 
     c.setFillColor(INK)
 
-    c.drawCentredString(W / 2, H - 57, 'REINO DEL PAN')
+    c.drawCentredString(W / 2, H - 57, 'ESTADO PANIENSE')
 
     c.setFont(font, 9)
 
@@ -498,7 +498,7 @@ def crear_pdf(tipo: str, datos: dict, *, muestra: bool = False) -> bytes:
 
     c.setFont(font, 7.5)
 
-    c.drawString(margin, 43, 'REGISTRO CIVIL DEL REINO DEL PAN · EMISIÓN DIGITAL')
+    c.drawString(margin, 43, 'REGISTRO CIVIL DEL ESTADO PANIENSE · EMISIÓN DIGITAL')
 
     c.drawRightString(W-margin, 43, 'MUESTRA / SIN VALIDEZ' if muestra else 'REGISTRO FICTICIO')
 

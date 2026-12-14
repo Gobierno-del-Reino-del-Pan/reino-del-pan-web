@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { montarEstado } from './estadoRoutes.js';
 import { montarAire } from './aireRoutes.js';
+import { montarAireTramites } from './aireTramites.js';
+import { montarAireCivil } from './aireCivil.js';
 
 const BRIDGE_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'registro_civil_bridge.py');
 const DISCORD_ID = /^\d{15,22}$/;
@@ -372,7 +374,7 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
       if (!validDpi?.length) throw appError(404, 'El DPI del destinatario no existe.');
       const people = requireResult(await supabaseAdmin.from('usuarios')
         .select('username,avatar_url').eq('discord_id', recipientId).limit(1));
-      if (!people?.length) throw appError(404, 'El destinatario aún no tiene perfil en el Reino.');
+      if (!people?.length) throw appError(404, 'El destinatario aún no tiene perfil en el Estado Paniense.');
       res.json({ recipient: { id: recipientId, username: people[0].username,
         avatar: people[0].avatar_url || DEFAULT_AVATAR } });
     } catch (error) { next(error); }
@@ -400,6 +402,8 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
   // Bandeja, historial, trámites, Hacienda, antecedentes, transparencia y push.
   montarEstado(router, { supabaseAdmin, guildId, appError, requireResult });
   montarAire(router, { supabaseAdmin, appError, requireResult });
+  montarAireTramites(router, { supabaseAdmin, appError, requireResult });
+  montarAireCivil(router, { supabaseAdmin, guildId, appError, requireResult });
 
   router.use((error, req, res, next) => {
     const err = asError(error);

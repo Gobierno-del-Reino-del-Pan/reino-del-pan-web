@@ -4,6 +4,7 @@ import { QrCode, RefreshCw, ShieldCheck, UserRound, IdCard, Cake, WifiOff, Camer
 import { type Yo, type DPI, api, aFecha, fecha, vigente, sinPrefijo } from "../datos";
 import { useFotos, avatarDe } from "../fase3";
 import { EditarFoto } from "../fase3ui";
+import { Renovar } from "../fase4ui";
 import { Hoja, Pantalla, Qr, Fila, usePantallaEncendida } from "../componentes";
 
 type Modo = "edad" | "simple" | "completo";
@@ -35,7 +36,7 @@ function mrz(dpi: DPI) {
   ];
 }
 
-export default function Dpi({ yo }: { yo: Yo }) {
+export default function Dpi({ yo, recargar }: { yo: Yo; recargar?: () => void }) {
   const dpi = yo.dpi;
   const [vuelta, setVuelta] = useState(false);
   const [elegir, setElegir] = useState(false);
@@ -146,6 +147,7 @@ export default function Dpi({ yo }: { yo: Yo }) {
         <Fila titulo="Expedición" derecha={fecha(dpi.issued_at)} flecha={false} />
         <Fila titulo="Validez" derecha={fecha(dpi.valid_until)} flecha={false} />
       </div>
+      <Renovar que="dpi" caduca={dpi.valid_until} hecho={() => recargar?.()} />
       <div className="g ap-lista" style={{ marginTop: 12 }}>
         <Fila icono={<Camera size={18} />} titulo="Cambiar la foto" sub={fotos.datos?.documentos ? "Usas una foto subida en Aiяǝ" : "Usas tu foto de Discord"} onClick={() => setEditarFoto(true)} />
       </div>

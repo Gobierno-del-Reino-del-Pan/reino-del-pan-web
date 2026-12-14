@@ -1000,7 +1000,7 @@ export default function Home() {
       </section>
 
       <section className="hm-section hm-night" aria-labelledby="contests-title">
-        <div className="hm-wrap"><div className="hm-intro"><div><span className="hm-pill" style={{ background: "#ffffff17", color: "#EEC8E8", borderColor: "#ffffff36" }}>Convocatorias abiertas</span><h2 className="hm-heading hm-dark-title" id="contests-title">Concursos del Reino.</h2></div><p className="hm-muted" style={{ color: "#CBBDCF" }}>Participa en el desarrollo de la identidad y los proyectos de nuestro territorio.</p></div>
+        <div className="hm-wrap"><div className="hm-intro"><div><span className="hm-pill" style={{ background: "#ffffff17", color: "#EEC8E8", borderColor: "#ffffff36" }}>Convocatorias abiertas</span><h2 className="hm-heading hm-dark-title" id="contests-title">Concursos del Estado.</h2></div><p className="hm-muted" style={{ color: "#CBBDCF" }}>Participa en el desarrollo de la identidad y los proyectos de nuestro territorio.</p></div>
           <div className="hm-contest-grid">{CONTESTS.map(({ href, eyebrow, title, description, icon: Icon, color }) => (
             <Link href={href} key={href} className="hm-contest hm-night-glass"><span className="hm-contest-icon" style={{ color }}><Icon size={26} /></span><small className="uppercase tracking-widest font-bold mt-4" style={{ color, fontSize: 10 }}>{eyebrow}</small><h3>{title}</h3><p>{description}</p><span className="mt-5 inline-flex gap-2 items-center text-xs font-bold" style={{ color }}>Ver bases y participar <ArrowRight size={15} /></span></Link>
           ))}</div>

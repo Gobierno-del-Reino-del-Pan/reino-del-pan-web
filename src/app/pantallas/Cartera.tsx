@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { ChevronRight, TrainFront, Sun, CreditCard, Car, Copy, ScanLine, QrCode } from "lucide-react";
-import { type Yo, useTarjeta, fecha, vigente, sinPrefijo } from "../datos";
+import { type Yo, useTarjeta, useAjustes, fecha, vigente, sinPrefijo } from "../datos";
 import { Hoja, Pantalla, Qr, Fila, avisar, muelle, usePantallaEncendida } from "../componentes";
-import { useBanco, useCarnet, useFotos, avatarDe, formatoTarjeta, formatoIban, caducidadTarjeta } from "../fase3";
+import { useBanco, useCarnet, useFotos, avatarDe, formatoTarjeta, formatoIban, caducidadTarjeta, pielDe } from "../fase3";
 import { TarjetaCarnet } from "./Carnet";
 
 /** Tarjetas apiladas como en una cartera: DPI, transporte, débito y carnet de conducir. */
@@ -16,6 +16,7 @@ export default function Cartera({ yo }: { yo: Yo }) {
   const [debito, setDebito] = useState(false);
   const [ver, setVer] = useState(false);
   const banco = useBanco().datos;
+  const piel = pielDe(useAjustes()[0].estiloBanco);
   const cuenta = banco?.cuenta;
   const carnet = useCarnet();
   const fotos = useFotos().datos;
@@ -62,13 +63,13 @@ export default function Cartera({ yo }: { yo: Yo }) {
         </a>}
 
         {cuenta ? <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ ...muelle, delay: .12 }} whileTap={{ scale: .97 }} onClick={() => setDebito(true)}
-          style={{ ...base, background: "linear-gradient(135deg,#2b0a24 0%,#7a0d5c 50%,#1f9d6b 130%)", boxShadow: "0 16px 36px rgba(122,13,92,.35), inset 0 1px 0 rgba(255,255,255,.3)", opacity: cuenta.tarjetaActiva ? 1 : .6 }}>
+          style={{ ...base, background: piel.debito, boxShadow: `0 16px 36px ${piel.sombra}, inset 0 1px 0 rgba(255,255,255,.3)`, opacity: cuenta.tarjetaActiva ? 1 : .6 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, fontWeight: 650 }}>
-            <span style={{ display: "flex", gap: 8, alignItems: "center" }}><img src="/app/lpb.png" alt="" width={26} height={26} style={{ borderRadius: 7, background: "#fff" }} />Laboral Panian Bank</span>
+            <span style={{ display: "flex", gap: 8, alignItems: "center" }}><img src={piel.logo} alt="" width={26} height={26} style={{ borderRadius: 7, background: piel.fondoLogo }} />{piel.nombre}</span>
             <span style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: ".08em" }}>{cuenta.tarjetaActiva ? "DÉBITO" : "DESACTIVADA"}</span>
           </div>
           <div>
-            <span style={{ display: "block", width: 40, height: 30, borderRadius: 7, background: "linear-gradient(135deg,#f1d98b,#b8913a)", boxShadow: "inset 0 0 0 1px rgba(0,0,0,.15)", marginBottom: 10 }} />
+            <span style={{ display: "block", width: 40, height: 30, borderRadius: 7, background: piel.chip, boxShadow: "inset 0 0 0 1px rgba(0,0,0,.15)", marginBottom: 10 }} />
             <div className="ap-mono" style={{ fontSize: 17, letterSpacing: ".12em" }}>{formatoTarjeta(cuenta.tarjeta)}</div>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", fontSize: 12.5 }}>

@@ -13,10 +13,10 @@ export default function Mas({ yo }: { yo: Yo }) {
 
       <div className="ap-seccion">Carpeta Ciudadana</div>
       <div className="g ap-lista">
-        <Fila icono={<FileText size={18} />} color="#5856d6" titulo="Trámites" sub="Afiliaciones, certificados y Hacienda" href="/tramites" />
+        <Fila icono={<FileText size={18} />} color="#5856d6" titulo="Trámites" sub="Partidos, certificados y renovaciones" href="/tramites" />
         <Fila icono={<Inbox size={18} />} color="#ff9500" titulo="Notificaciones" sub="Avisos y notificaciones oficiales" href="/notificaciones" />
         <Fila icono={<Car size={18} />} color="#0a84ff" titulo="Carnet de conducir" sub="Permiso B: examen y carnet" href="/carnet" />
-        <Fila icono={<Users size={18} />} color="#ff2d55" titulo="Familia" sub="Registro Civil" href="/carpeta?tab=familia" externo />
+        <Fila icono={<Users size={18} />} color="#ff2d55" titulo="Familia" sub="Registro Civil: bodas y adopciones" href="/tramites?civil=1" />
         <Fila icono={<Sparkles size={18} />} color="#af52de" titulo="Rotomi" href="/carpeta?tab=rotomi" externo />
         <Fila icono={<Award size={18} />} color="#34c759" titulo="Roles" href="/carpeta?tab=roles" externo />
         <Fila icono={<PenLine size={18} />} color="#007aff" titulo="Registro General" sub="Presentar escritos" href="/registro" externo />
@@ -33,7 +33,7 @@ export default function Mas({ yo }: { yo: Yo }) {
       <div className="g ap-lista">
         <Fila icono={<Settings size={18} />} color="#8e8e93" titulo="Ajustes" href="/ajustes" />
         <Fila icono={<Globe size={18} />} color="#007aff" titulo="Abrir la web completa" href="/" externo />
-        <Fila icono={<HelpCircle size={18} />} color="#30b0c7" titulo="Ayuda" sub="Pregunta en el Discord del Reino" href="/acceso" externo />
+        <Fila icono={<HelpCircle size={18} />} color="#30b0c7" titulo="Ayuda" sub="Pregunta en el Discord del Estado" href="/acceso" externo />
       </div>
     </Pantalla>
   );
