@@ -244,21 +244,27 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
   // PokéTienda…) queda en banco_movimientos gracias al disparador de
   // sql/023. Si la tabla aún no existe, simplemente no aporta filas.
   async function otrosMovimientos(id) {
-    if (!DISCORD_ID.test(String(id))) return { caixa: [], bet: [], banco: [] };
+    if (!DISCORD_ID.test(String(id))) return { caixa: [], bet: [], banco: [], recibos: [] };
     const leer = q => q.then(r => (r.error ? [] : r.data || []), () => []);
-    const [caixa, bet, banco] = await Promise.all([
+    const [caixa, bet, banco, recibos] = await Promise.all([
       leer(db.from('caixapan_transactions').select('id,sender_id,recipient_id,kind,amount,created_at')
         .or(`sender_id.eq.${id},recipient_id.eq.${id}`).order('created_at', { ascending: false }).limit(40)),
       leer(db.from('betpan_ledger').select('id,delta,reason,created_at').eq('user_id', id).eq('wallet_source', 'bank')
         .order('created_at', { ascending: false }).limit(40)),
       leer(db.from('banco_movimientos').select('id,delta,efectivo_delta,inventario,created_at').eq('discord_id', id)
         .order('created_at', { ascending: false }).limit(60)),
+      leer(db.from('aire_recibos').select('id,impuesto,concepto,importe,pagado_at').eq('discord_id', id).eq('estado', 'pagado')
+        .order('pagado_at', { ascending: false }).limit(30)),
     ]);
-    return { caixa, bet, banco };
+    return { caixa, bet, banco, recibos };
   }
 
-  function unirMovimientos(buckme, { caixa, bet, banco }, id) {
+  function unirMovimientos(buckme, { caixa, bet, banco, recibos = [] }, id) {
     const lista = [...buckme];
+    for (const r of recibos) {
+      lista.push({ id: `tr-${r.id}`, importe: -Number(r.importe), concepto: r.concepto, tipo: 'banco',
+        origen: 'hacienda', etiqueta: r.impuesto === 'ivtm' ? 'Hacienda · IVTM' : 'Hacienda · IBI', fecha: r.pagado_at, con: null });
+    }
     for (const c of caixa) {
       const sale = c.sender_id === id && c.recipient_id !== id;
       lista.push({ id: `cx-${c.id}`, importe: sale ? -Number(c.amount) : Number(c.amount), concepto: null, tipo: 'banco',

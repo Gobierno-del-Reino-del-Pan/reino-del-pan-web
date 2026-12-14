@@ -3,7 +3,7 @@ import { useLocation, useSearch } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Eye, EyeOff, Send, QrCode, HandCoins, ScanLine, Copy, ShieldCheck, KeyRound, CreditCard, Trash2, Plus,
-  ArrowDownLeft, ArrowUpRight, Search, Banknote, Lock, Check, X, Clock, Dices, ShoppingBag, Smartphone, Bot, Sparkles, Briefcase, VenetianMask,
+  ArrowDownLeft, ArrowUpRight, Search, Banknote, Lock, Check, X, Clock, Dices, ShoppingBag, Smartphone, Bot, Sparkles, Briefcase, VenetianMask, Landmark,
 } from "lucide-react";
 import { type Yo, api, useAjustes, useEconomia, useDatos, pd, num, hace } from "../datos";
 import { Pantalla, Fila, Hoja, Qr, Segmentado, Avatar, Interruptor, avisar, muelle, usePantallaEncendida } from "../componentes";
@@ -407,6 +407,7 @@ const ORIGENES: Record<string, { I: typeof Bot; color: string }> = {
   pokemon: { I: Sparkles, color: "#d97706" },
   trabajo: { I: Briefcase, color: "#2563eb" },
   robo: { I: VenetianMask, color: "#6b7280" },
+  hacienda: { I: Landmark, color: "#7c3aed" },
 };
 
 /** Lo que pasa por el efectivo del bot (trabajos, robos, BetPan, Pokémon…). */

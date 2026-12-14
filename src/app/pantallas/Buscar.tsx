@@ -11,6 +11,7 @@ const INDICE: Entrada[] = [
   { t: "Pagar con QR", d: "Escanea un cobro de BuckMe", ruta: "/banco?accion=pagar", claves: "pagar qr escanear tarjeta debito" },
   { t: "Cobrar con QR", d: "Crea un QR para que te paguen", ruta: "/banco?accion=cobrar", claves: "cobrar qr recibir dinero" },
   { t: "Carnet de conducir", d: "Examen del permiso B", ruta: "/carnet", claves: "carnet conducir permiso b coche examen autoescuela" },
+  { t: "Vehículos y vivienda", d: "Matricular, inscribir y pagar IVTM e IBI", ruta: "/bienes", claves: "vehiculo vehículo coche moto matricula matrícula ivtm impuesto circulacion vivienda casa piso ibi catastro hacienda recibo" },
   { t: "Tarjeta sanitaria", d: "NSS, CIP y tu sistema de salud", ruta: "/sanitaria", claves: "sanitaria salud medico médico seguridad social nss cip salut sabag sps insalud hospital farmacia" },
   { t: "Entrenador Pokémon", d: "Examen y número de entrenador", ruta: "/entrenador", claves: "pokemon pokémon entrenador tarjeta examen rotomi mdp ministerio" },
   { t: "Certificado digital", d: "Identifícate y firma documentos", ruta: "/certificado", claves: "certificado digital firma firmar electronica electrónica clave documento pdf" },
