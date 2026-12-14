@@ -4,7 +4,7 @@
  * - Algunos datos de la Carpeta se guardan para verlos sin conexión; se borran al cerrar sesión.
  * - Recibe las notificaciones push y abre la página indicada al pulsarlas.
  */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const ESTATICOS = `estado-estaticos-${VERSION}`;
 const PAGINAS = `estado-paginas-${VERSION}`;
 const DATOS = `estado-datos-${VERSION}`;
@@ -31,7 +31,7 @@ self.addEventListener('install', event => {
     try { const r = await fetch('/carpeta'); if (r.ok) await (await caches.open(PAGINAS)).put('/__app', r); } catch (e) { /* nada */ }
     try { const r = await fetch('/cartera'); if (r.ok) await (await caches.open(PAGINAS)).put('/cartera', r); } catch (e) { /* nada */ }
     // Concha de la app «Carpeta Paniense» (/app/...), separada de la de la web.
-    try { const r = await fetch('/app'); if (r.ok) await (await caches.open(PAGINAS)).put(APP_CONCHA, r); } catch (e) { /* nada */ }
+    try { const r = await fetch('/app/'); if (r.ok) await (await caches.open(PAGINAS)).put(APP_CONCHA, r); } catch (e) { /* nada */ }
     await self.skipWaiting();
   })());
 });

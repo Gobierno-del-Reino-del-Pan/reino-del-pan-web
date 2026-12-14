@@ -2,7 +2,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Router, Route, Switch, useLocation } from "wouter";
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
-import { Home, Wallet, Landmark, Vote, LayoutGrid, Search, WifiOff, LogIn } from "lucide-react";
+import { Home, Wallet, Landmark, Vote, LayoutGrid, Search, WifiOff, LogIn, Download, Share } from "lucide-react";
+import { useInstalacion } from "../pwa";
 import { useAjustes, useYo, hace } from "./datos";
 import { Avisos, muelle } from "./componentes";
 import Inicio from "./pantallas/Inicio";
@@ -61,6 +62,15 @@ function BarraPestanas({ abrirBuscar }: { abrirBuscar: () => void }) {
   );
 }
 
+/** Instalar Aiяǝ como app propia (independiente de la web y de la Carpeta). */
+function Instalar() {
+  const { estado, instalar } = useInstalacion();
+  if (estado === "disponible") return <button className="ap-btn ap-btn-2" style={{ marginTop: 10 }} onClick={() => void instalar()}><Download size={18} />Instalar Aiяǝ</button>;
+  if (estado === "ios") return <p style={{ fontSize: 13, color: "var(--tinta-2)", lineHeight: 1.5, margin: "14px 0 0" }}>
+    Para instalarla en el iPhone: toca <Share size={14} style={{ display: "inline", verticalAlign: "-2px" }} /> <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>.</p>;
+  return null;
+}
+
 function Entrar({ sinRed }: { sinRed: boolean }) {
   return (
     <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", padding: "24px 22px calc(env(safe-area-inset-bottom) + 24px)", position: "relative", zIndex: 1 }}>
@@ -71,7 +81,8 @@ function Entrar({ sinRed }: { sinRed: boolean }) {
         <p className="ap-sub" style={{ margin: "8px 0 22px", lineHeight: 1.5 }}>Tu DPI, tu tarjeta de transporte, tus votaciones y tu dinero del Reino del Pan, en una sola app.</p>
         {sinRed
           ? <p className="ap-aviso" style={{ justifyContent: "center" }}><WifiOff size={16} />Sin conexión. Conéctate para entrar por primera vez.</p>
-          : <a className="ap-btn" href="/auth/discord?next=/app"><LogIn size={19} />Entrar con Discord</a>}
+          : <a className="ap-btn" href="/auth/discord?next=/app/"><LogIn size={19} />Entrar con Discord</a>}
+        <Instalar />
         <p style={{ fontSize: 12, color: "var(--tinta-3)", margin: "18px 0 0", lineHeight: 1.5 }}>Estado Paniense · comunidad de Discord. Los documentos de esta app no tienen validez fuera de ella.</p>
       </motion.div>
     </div>
