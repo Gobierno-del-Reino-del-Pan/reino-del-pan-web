@@ -163,6 +163,6 @@ export function Avatar({ id, avatar, tam = 44 }: { id?: string; avatar?: string 
   const [mal, setMal] = useState(false);
   const url = avatar && id ? (avatar.startsWith("http") ? avatar : `https://cdn.discordapp.com/avatars/${id}/${avatar}.png?size=128`) : null;
   return <span style={{ width: tam, height: tam, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "grid", placeItems: "center", background: "linear-gradient(135deg,var(--acento),var(--acento-2))", boxShadow: "0 0 0 2px var(--vidrio-borde)" }}>
-    {url && !mal ? <img src={url} alt="" width={tam} height={tam} onError={() => setMal(true)} /> : <img src="/logo.png" alt="" width={tam * .62} height={tam * .62} />}
+    {url && !mal ? <img src={url} alt="" width={tam} height={tam} onError={() => setMal(true)} /> : <img src="/logo.png" alt="" className="ap-escudo-blanco" width={tam * .62} height={tam * .62} />}
   </span>;
 }

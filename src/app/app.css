@@ -21,7 +21,7 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
 html,body{overflow-x:clip;margin:0;background:var(--fondo);color:var(--tinta);font-family:var(--fuente);-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
 body{min-height:100svh}
 button,input,select{font:inherit;color:inherit}
@@ -136,3 +136,6 @@ img{display:block;max-width:100%}
 /* Arranque: el logo del Estado se muestra con sus colores originales sobre blanco */
 .ap-arranque{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#fff;padding:0 12vw}
 .ap-arranque img{width:min(76vw,420px);height:auto}
+/* Escudo en blanco sobre fondos de color (el original es granate) */
+.ap-escudo-blanco{filter:brightness(0) invert(1)}
+:root[data-tema="oscuro"] .ap-escudo-tema{filter:brightness(0) invert(1)}

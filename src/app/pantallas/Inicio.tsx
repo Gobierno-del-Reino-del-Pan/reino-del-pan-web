@@ -64,9 +64,9 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
             style={{ borderRadius: 22, padding: 18, color: "#fff", cursor: "pointer", position: "relative", overflow: "hidden",
               background: "linear-gradient(135deg,#5b2a86 0%,#8e4fb3 50%,#c45f97 100%)", boxShadow: "0 14px 34px rgba(91,42,134,.35), inset 0 1px 0 rgba(255,255,255,.35)" }}
             whileTap={{ scale: .98 }}>
-            <img src="/logo.png" alt="" style={{ position: "absolute", right: -26, bottom: -36, width: 150, opacity: .13 }} />
+            <img src="/logo.png" alt="" className="ap-escudo-blanco" style={{ position: "absolute", right: -26, bottom: -36, width: 150, opacity: .13 }} />
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12.5, fontWeight: 600, opacity: .9 }}>
-              <span style={{ display: "flex", gap: 7, alignItems: "center" }}><img src="/logo.png" alt="" width={22} height={22} />Documento Paniense de Identidad</span>
+              <span style={{ display: "flex", gap: 7, alignItems: "center" }}><img src="/logo.png" alt="" className="ap-escudo-blanco" width={22} height={22} />Documento Paniense de Identidad</span>
               <ChevronRight size={18} />
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 18 }}>

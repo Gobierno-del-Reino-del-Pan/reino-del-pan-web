@@ -21,9 +21,9 @@ export default function Cartera({ yo }: { yo: Yo }) {
       <div className="ap-stack" style={{ gap: 16 }}>
         {dpi && <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={muelle} whileTap={{ scale: .97 }} onClick={() => ir("/dpi")}
           style={{ ...base, background: "linear-gradient(135deg,#4a2170,#8e4fb3 55%,#c45f97)", boxShadow: "0 16px 36px rgba(74,33,112,.38), inset 0 1px 0 rgba(255,255,255,.35)" }}>
-          <img src="/logo.png" alt="" style={{ position: "absolute", right: -30, bottom: -40, width: 180, opacity: .12 }} />
+          <img src="/logo.png" alt="" className="ap-escudo-blanco" style={{ position: "absolute", right: -30, bottom: -40, width: 180, opacity: .12 }} />
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, fontWeight: 650 }}>
-            <span style={{ display: "flex", gap: 8, alignItems: "center" }}><img src="/logo.png" alt="" width={26} height={26} />Estado Paniense</span><b style={{ letterSpacing: ".1em" }}>DPI</b>
+            <span style={{ display: "flex", gap: 8, alignItems: "center" }}><img src="/logo.png" alt="" className="ap-escudo-blanco" width={26} height={26} />Estado Paniense</span><b style={{ letterSpacing: ".1em" }}>DPI</b>
           </div>
           <div>
             <div style={{ fontSize: 21, fontWeight: 720 }}>{dpi.nombre} {dpi.apellidos}</div>

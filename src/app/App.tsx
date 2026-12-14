@@ -76,7 +76,7 @@ function Entrar({ sinRed }: { sinRed: boolean }) {
     <div style={{ minHeight: "100svh", display: "grid", placeItems: "center", padding: "24px 22px calc(env(safe-area-inset-bottom) + 24px)", position: "relative", zIndex: 1 }}>
       <motion.div initial={{ opacity: 0, y: 30, scale: .96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={muelle}
         className="g" style={{ width: "100%", maxWidth: 400, padding: "34px 24px 24px", textAlign: "center" }}>
-        <img src="/logo.png" alt="Estado Paniense" width={78} height={78} style={{ margin: "0 auto 10px" }} />
+        <img src="/logo.png" className="ap-escudo-tema" alt="Estado Paniense" width={78} height={78} style={{ margin: "0 auto 10px" }} />
         <h1 style={{ margin: 0 }}><span className="ap-sr">Aiяǝ</span><span className="ap-marca" aria-hidden="true" style={{ height: 52 }} /></h1>
         <p className="ap-sub" style={{ margin: "8px 0 22px", lineHeight: 1.5 }}>Tu DPI, tu tarjeta de transporte, tus votaciones y tu dinero del Reino del Pan, en una sola app.</p>
         {sinRed
