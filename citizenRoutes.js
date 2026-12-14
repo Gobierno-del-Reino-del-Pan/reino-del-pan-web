@@ -5,6 +5,7 @@
  * @see ../INSTRUCCIONES.md
  */
 import { fotosDe } from './fotos.js';
+import { notificar } from './push.js';
 import { montarAireDocumentos } from './aireDocumentos.js';
 import { montarAireBienes } from './aireBienes.js';
 import { progresoNivel, temporadaActual } from "./nivelesCurva.js";
@@ -394,6 +395,7 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
       if (!Number.isSafeInteger(captureId) || captureId <= 0 || !DISCORD_ID.test(String(recipientId || '')))
         throw appError(400, 'Selecciona una captura y un usuario válidos.');
       if (String(recipientId) === req.citizenId) throw appError(400, 'No puedes transferirte un Pokémon a ti mismo.');
+      const captura = (await supabaseAdmin.from('capturas').select('pokemon_name,is_shiny,level').eq('id', captureId).eq('discord_id', req.citizenId).limit(1)).data?.[0];
       const result = await supabaseAdmin.rpc('transferir_captura_paniense', {
         p_capture_id: captureId, p_sender_id: req.citizenId, p_recipient_id: String(recipientId),
       });
@@ -403,6 +405,15 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
           throw appError(503, 'Rotomi no puede transferir: falta la función SQL transferir_captura_paniense. Ejecuta sql/001_rotomi_transferencias.sql en Supabase y comprueba capturas.id.');
         throw result.error;
       }
+      // Aviso (y push) a quien lo recibe: abre su Rotomi en la app.
+      const emisor = (await supabaseAdmin.from('usuarios').select('username').eq('discord_id', req.citizenId).limit(1)).data?.[0]?.username;
+      const nombre = captura?.pokemon_name ? String(captura.pokemon_name) : 'un Pokémon';
+      await notificar(supabaseAdmin, {
+        discordId: String(recipientId), tipo: 'rotomi',
+        titulo: `Has recibido ${captura?.is_shiny ? '✨ ' : ''}${nombre}`.slice(0, 120),
+        cuerpo: `${emisor ? '@' + emisor : 'Un entrenador'} te ha enviado ${nombre}${captura?.level ? ` (Nv. ${captura.level})` : ''} a tu PC de Rotomi.`,
+        enlace: '/app/rotomi',
+      }).catch(() => {});
       res.json({ ok: true });
     } catch (error) { next(error); }
   });

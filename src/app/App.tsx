@@ -22,6 +22,12 @@ const Carnet = lazy(() => import("./pantallas/Carnet"));
 const Entrenador = lazy(() => import("./pantallas/Entrenador"));
 const Sanitaria = lazy(() => import("./pantallas/Sanitaria"));
 const Bienes = lazy(() => import("./pantallas/Bienes"));
+const Rotomi = lazy(() => import("./pantallas/Rotomi"));
+const Roles = lazy(() => import("./pantallas/Secciones").then(m => ({ default: m.Roles })));
+const Familia = lazy(() => import("./pantallas/Secciones").then(m => ({ default: m.Familia })));
+const Nivel = lazy(() => import("./pantallas/Secciones").then(m => ({ default: m.Nivel })));
+const Borp = lazy(() => import("./pantallas/Secciones").then(m => ({ default: m.Borp })));
+const Consorcio = lazy(() => import("./pantallas/Secciones").then(m => ({ default: m.Consorcio })));
 const Certificado = lazy(() => import("./pantallas/Certificado"));
 
 const PESTANAS = [
@@ -123,8 +129,15 @@ function Contenido() {
               <Route path="/entrenador"><Entrenador yo={yo.datos} /></Route>
               <Route path="/sanitaria"><Sanitaria yo={yo.datos} /></Route>
               <Route path="/bienes"><Bienes yo={yo.datos} /></Route>
+              <Route path="/rotomi"><Rotomi /></Route>
+              <Route path="/roles"><Roles yo={yo.datos} /></Route>
+              <Route path="/familia"><Familia /></Route>
+              <Route path="/nivel"><Nivel yo={yo.datos} /></Route>
+              <Route path="/borp"><Borp /></Route>
+              <Route path="/consorcio"><Consorcio /></Route>
               <Route path="/certificado"><Certificado yo={yo.datos} /></Route>
               <Route path="/electa"><Electa /></Route>
+              <Route path="/electa/resultado/:id"><Electa /></Route>
               <Route path="/electa/:id"><Electa /></Route>
               <Route path="/mas"><Mas yo={yo.datos} /></Route>
               <Route path="/tramites"><Tramites /></Route>

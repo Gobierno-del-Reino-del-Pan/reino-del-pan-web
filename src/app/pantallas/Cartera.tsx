@@ -63,7 +63,7 @@ export default function Cartera({ yo }: { yo: Yo }) {
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, opacity: .92 }}>
             <span>Caduca {fecha(t.caduca_at)}</span><span style={{ display: "flex", alignItems: "center", gap: 2, fontWeight: 700 }}>Pase<ChevronRight size={16} /></span>
           </div>
-        </motion.div> : !tarjeta.cargando && <a href="/consorcio" className="g ap-tarjeta" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        </motion.div> : !tarjeta.cargando && <a href="/app/consorcio" onClick={e => { e.preventDefault(); ir("/consorcio"); }} className="g ap-tarjeta" style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <TrainFront size={26} style={{ color: "var(--acento-txt)" }} /><span style={{ flex: 1 }}><strong>Sin tarjeta de transporte</strong><small style={{ display: "block", color: "var(--tinta-2)" }}>Solicítala en el Consorcio</small></span><ChevronRight size={18} />
         </a>}
 
