@@ -27,7 +27,7 @@ export function TarjetaCarnet({ yo, carnet, foto, onClick }: { yo: Yo; carnet: T
         </div>
         <span style={{ marginLeft: "auto", fontSize: 26, fontWeight: 850, color: "#1d4f91" }}>B</span>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "30% 1fr", gap: 12, minHeight: 0 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "30% minmax(0,1fr)", gap: 12, minHeight: 0 }}>
         <div style={{ borderRadius: 8, overflow: "hidden", background: "#b8d4e6", alignSelf: "stretch" }}>
           {foto && !fotoMal ? <img src={foto} alt="" onError={() => setFotoMal(true)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             : <div style={{ height: "100%", display: "grid", placeItems: "center" }}><UserRound style={{ width: "50%", height: "50%", opacity: .3 }} /></div>}

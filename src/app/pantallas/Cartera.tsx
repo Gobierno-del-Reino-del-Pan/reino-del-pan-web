@@ -94,7 +94,7 @@ export default function Cartera({ yo }: { yo: Yo }) {
             <Fila titulo="Titular" derecha={banco?.titular || `@${yo.username}`} flecha={false} />
             <Fila titulo="IBAN" sub={<span className="ap-mono">{formatoIban(cuenta.iban)}</span>} onClick={() => { void navigator.clipboard?.writeText(cuenta.iban); avisar("IBAN copiado"); }} derecha={<Copy size={16} />} flecha={false} />
           </div>
-          {cuenta.tarjetaActiva ? <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          {cuenta.tarjetaActiva ? <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 10 }}>
             <button className="ap-btn" onClick={() => ir("/banco?accion=pagar")}><ScanLine size={19} />Pagar con QR</button>
             <button className="ap-btn ap-btn-2" onClick={() => ir("/banco?accion=cobrar")}><QrCode size={19} />Cobrar</button>
           </div> : <p className="ap-aviso" style={{ margin: 0 }}>La tarjeta está desactivada. Actívala en Banco › Seguridad.</p>}

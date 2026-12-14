@@ -273,7 +273,7 @@ function Detalle({ id }: { id: string }) {
       <div className="ap-seccion">Historial</div>
       <div className="g ap-tarjeta" style={{ padding: "6px 16px" }}>
         {e.actuaciones.map((a, i) => (
-          <div key={a.id} style={{ display: "grid", gridTemplateColumns: "14px 1fr", gap: 12, padding: "12px 0", borderTop: i ? ".5px solid var(--linea)" : "none" }}>
+          <div key={a.id} style={{ display: "grid", gridTemplateColumns: "14px minmax(0,1fr)", gap: 12, padding: "12px 0", borderTop: i ? ".5px solid var(--linea)" : "none" }}>
             <span style={{ width: 10, height: 10, borderRadius: 5, marginTop: 5, background: a.autor_tipo === "ciudadano" ? "var(--acento)" : "#34c759" }} />
             <div style={{ minWidth: 0 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13, color: "var(--tinta-2)" }}>

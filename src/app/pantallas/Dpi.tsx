@@ -89,12 +89,12 @@ export default function Dpi({ yo }: { yo: Yo }) {
               </div>
               <b style={{ marginLeft: "auto", fontSize: "5.5cqw", letterSpacing: ".06em" }}>DPI</b>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "30% 1fr", gap: "3.5cqw", minHeight: 0 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "30% minmax(0,1fr)", gap: "3.5cqw", minHeight: 0 }}>
               <div style={{ borderRadius: "2.2cqw", overflow: "hidden", background: "#d9c7e6", boxShadow: "inset 0 0 0 1px rgba(91,42,134,.15)" }}>
                 {foto && !fotoMal ? <img src={foto} alt="" onError={() => setFotoMal(true)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                   : <div style={{ height: "100%", display: "grid", placeItems: "center" }}><UserRound style={{ width: "50%", height: "50%", opacity: .35 }} /></div>}
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "2.2cqw 3cqw", alignContent: "start", minWidth: 0 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: "2.2cqw 3cqw", alignContent: "start", minWidth: 0 }}>
                 <Campo k="Apellidos" v={dpi.apellidos} ancho />
                 <Campo k="Nombre" v={dpi.nombre} ancho />
                 <Campo k="Sexo" v={genero(dpi.genero)} />
@@ -115,8 +115,8 @@ export default function Dpi({ yo }: { yo: Yo }) {
           {/* Reverso */}
           <div style={{ ...cara, transform: "rotateY(180deg)", background: "linear-gradient(140deg,#efe4f7,#f6dbe8)", display: "grid", gridTemplateRows: "1fr auto", gap: "3cqw" }}>
             <img src="/logo.png" alt="" style={{ position: "absolute", left: "34%", top: "8%", width: "30cqw", opacity: .06 }} />
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 27%", gap: "3cqw", minHeight: 0 }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "2.2cqw 3cqw", alignContent: "start" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 27%", gap: "3cqw", minHeight: 0 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: "2.2cqw 3cqw", alignContent: "start" }}>
                 <Campo k="Región" v={dpi.region || "—"} ancho />
                 <Campo k="Expedición" v={fecha(dpi.issued_at)} />
                 <Campo k="Caducidad" v={fecha(dpi.valid_until)} />
