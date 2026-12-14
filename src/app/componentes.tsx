@@ -1,6 +1,6 @@
 // Piezas comunes de la app: pantalla con título grande, hojas, filas, interruptores y QR.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import QRCode from "qrcode";
 import { useLocation } from "wouter";
@@ -40,6 +40,8 @@ export function Pantalla({ titulo, sub, children, derecha, volver, izquierda }: 
 
 /** Hoja que sube desde abajo; se cierra tocando fuera, con la X o arrastrando hacia abajo. */
 export function Hoja({ abierta, cerrar, titulo, children }: { abierta: boolean; cerrar: () => void; titulo?: ReactNode; children: ReactNode }) {
+  // Solo se arrastra desde el asa: así hacer scroll dentro de la hoja no la mueve (Android).
+  const arrastre = useDragControls();
   useEffect(() => {
     if (!abierta) return;
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") cerrar(); };
@@ -54,9 +56,9 @@ export function Hoja({ abierta, cerrar, titulo, children }: { abierta: boolean; 
         <motion.div className="ap-velo" onClick={cerrar} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
         <motion.div className="ap-hoja" role="dialog" aria-modal="true"
           initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={muelle}
-          drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: .6 }}
+          drag="y" dragControls={arrastre} dragListener={false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: .6 }}
           onDragEnd={(_, i) => { if (i.offset.y > 110 || i.velocity.y > 600) cerrar(); }}>
-          <div className="ap-hoja-asa" />
+          <div className="ap-hoja-asa" onPointerDown={e => arrastre.start(e)} aria-hidden="true" />
           {titulo !== undefined && <div className="ap-hoja-cab"><h2>{titulo}</h2>
             <button className="ap-boton-redondo g" style={{ width: 34, height: 34 }} onClick={cerrar} aria-label="Cerrar"><X size={18} /></button></div>}
           {children}

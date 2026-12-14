@@ -73,7 +73,7 @@ function Instalar() {
 
 function Entrar({ sinRed }: { sinRed: boolean }) {
   return (
-    <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", padding: "24px 22px calc(env(safe-area-inset-bottom) + 24px)", position: "relative", zIndex: 1 }}>
+    <div style={{ minHeight: "100svh", display: "grid", placeItems: "center", padding: "24px 22px calc(env(safe-area-inset-bottom) + 24px)", position: "relative", zIndex: 1 }}>
       <motion.div initial={{ opacity: 0, y: 30, scale: .96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={muelle}
         className="g" style={{ width: "100%", maxWidth: 400, padding: "34px 24px 24px", textAlign: "center" }}>
         <img src="/logo.png" alt="Estado Paniense" width={78} height={78} style={{ margin: "0 auto 10px" }} />
@@ -90,7 +90,7 @@ function Entrar({ sinRed }: { sinRed: boolean }) {
 }
 
 function Cargando() {
-  return <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", position: "relative", zIndex: 1 }}>
+  return <div style={{ minHeight: "100svh", display: "grid", placeItems: "center", position: "relative", zIndex: 1 }}>
     <motion.img src="/app/icon-192.png" alt="" width={72} height={72} style={{ borderRadius: 18 }}
       animate={{ scale: [1, 1.06, 1] }} transition={{ repeat: Infinity, duration: 1.4 }} />
   </div>;
@@ -112,13 +112,14 @@ function Contenido() {
       <AnimatePresence mode="wait" initial={false}>
         <motion.main key={ruta} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
           transition={{ duration: .22, ease: [.22, 1, .36, 1] }} onAnimationStart={() => window.scrollTo(0, 0)}>
-          <Suspense fallback={<div style={{ minHeight: "100dvh" }} />}>
+          <Suspense fallback={<div style={{ minHeight: "100svh" }} />}>
             <Switch location={ruta}>
               <Route path="/"><Inicio yo={yo.datos} abrirBuscar={() => setBuscar(true)} /></Route>
               <Route path="/cartera"><Cartera yo={yo.datos} /></Route>
               <Route path="/dpi"><Dpi yo={yo.datos} /></Route>
               <Route path="/banco"><Banco yo={yo.datos} /></Route>
               <Route path="/electa"><Electa /></Route>
+              <Route path="/electa/:id"><Electa /></Route>
               <Route path="/mas"><Mas yo={yo.datos} /></Route>
               <Route path="/ajustes"><Ajustes yo={yo.datos} /></Route>
               <Route><Inicio yo={yo.datos} abrirBuscar={() => setBuscar(true)} /></Route>

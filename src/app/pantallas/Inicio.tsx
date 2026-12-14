@@ -140,10 +140,11 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
               { t: "Mostrar DPI", I: QrCode, f: () => ir("/dpi") },
               { t: "Transporte", I: CreditCard, f: () => ir("/cartera") },
               { t: "Trámites", I: FileText, f: () => { location.href = "/carpeta?tab=tramites"; } },
-              { t: "BuckMe", I: Send, f: () => ir("/banco") },
+              { t: "BuckMe", I: null, f: () => ir("/banco") },
             ].map(({ t, I, f }) => (
               <motion.button key={t} whileTap={{ scale: .9 }} onClick={f} style={{ display: "grid", justifyItems: "center", gap: 6, fontSize: 12, fontWeight: 600 }}>
-                <span className="g" style={{ width: 58, height: 58, borderRadius: 18, display: "grid", placeItems: "center", color: "var(--acento-txt)" }}><I size={24} strokeWidth={1.8} /></span>{t}
+                {I ? <span className="g" style={{ width: 58, height: 58, borderRadius: 18, display: "grid", placeItems: "center", color: "var(--acento-txt)" }}><I size={24} strokeWidth={1.8} /></span>
+                  : <span style={{ width: 58, height: 58, display: "grid", placeItems: "center" }}><img src="/app/buckme.png" alt="" height={34} style={{ width: "auto" }} /></span>}{t}
               </motion.button>
             ))}
           </div>
