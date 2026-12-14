@@ -9,6 +9,7 @@
     "start": "node server.js",
     "preview": "vite preview --host",
     "check": "tsc --noEmit",
+    "test": "node --test test/*.test.js",
     "format": "prettier --write .",
     "vercel-build": "vite build"
   },
