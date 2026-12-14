@@ -628,7 +628,7 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
       const id = req.citizenId;
       const [carnet, ultimo] = await Promise.all([
         db.from('aire_carnets').select('numero,clase,expedido,caduca').eq('discord_id', id).limit(1).then(requireResult),
-        db.from('aire_examenes').select('aciertos,aprobado,corregido_at').eq('discord_id', id).not('corregido_at', 'is', null)
+        db.from('aire_examenes').select('aciertos,aprobado,corregido_at').eq('discord_id', id).eq('tipo', 'carnet').not('corregido_at', 'is', null)
           .order('created_at', { ascending: false }).limit(1).then(requireResult),
       ]);
       res.json({
@@ -656,7 +656,7 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
     try {
       const id = req.citizenId;
       if (!UUID.test(req.params.id)) throw appError(400, 'Examen no válido.');
-      const ex = requireResult(await db.from('aire_examenes').select('*').eq('id', req.params.id).eq('discord_id', id).limit(1))?.[0];
+      const ex = requireResult(await db.from('aire_examenes').select('*').eq('id', req.params.id).eq('discord_id', id).eq('tipo', 'carnet').limit(1))?.[0];
       if (!ex) throw appError(404, 'Ese examen no existe.');
       if (ex.corregido_at) throw appError(409, 'Este examen ya está corregido. Empieza otro.');
       if (Date.now() - new Date(ex.created_at).getTime() > 30 * 60_000) throw appError(410, 'El examen ha caducado (30 min). Empieza otro.');

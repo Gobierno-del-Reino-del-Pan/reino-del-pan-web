@@ -19,6 +19,9 @@ const Ajustes = lazy(() => import("./pantallas/Ajustes"));
 const Tramites = lazy(() => import("./pantallas/Tramites"));
 const Notificaciones = lazy(() => import("./pantallas/Notificaciones"));
 const Carnet = lazy(() => import("./pantallas/Carnet"));
+const Entrenador = lazy(() => import("./pantallas/Entrenador"));
+const Sanitaria = lazy(() => import("./pantallas/Sanitaria"));
+const Certificado = lazy(() => import("./pantallas/Certificado"));
 
 const PESTANAS = [
   { ruta: "/", nombre: "Inicio", Icono: Home },
@@ -116,6 +119,9 @@ function Contenido() {
               <Route path="/banco"><Banco yo={yo.datos} /></Route>
               <Route path="/banco/pagar"><Banco yo={yo.datos} /></Route>
               <Route path="/carnet"><Carnet yo={yo.datos} /></Route>
+              <Route path="/entrenador"><Entrenador yo={yo.datos} /></Route>
+              <Route path="/sanitaria"><Sanitaria yo={yo.datos} /></Route>
+              <Route path="/certificado"><Certificado yo={yo.datos} /></Route>
               <Route path="/electa"><Electa /></Route>
               <Route path="/electa/:id"><Electa /></Route>
               <Route path="/mas"><Mas yo={yo.datos} /></Route>
