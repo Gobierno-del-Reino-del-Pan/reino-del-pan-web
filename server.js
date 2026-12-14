@@ -5,6 +5,7 @@ import { createRegistroRouter, createTramitacionRouter } from "./registroRoutes.
 import { verificarCertificado } from "./estadoRoutes.js";
 import { createBetPanRouter } from "./BetPan.mjs";
 import { progresoNivel, temporadaActual, xpSiguiente } from "./nivelesCurva.js";
+import { leerCodigoQr, paginaQr } from "./dpiQr.js";
 import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -330,7 +331,8 @@ app.get("/auth/logout", (req, res) => {
   // ?relogin=/ruta → cierra la sesión y vuelve a iniciarla con Discord, regresando a esa página.
   const relogin = destinoTrasLogin(req.query.relogin);
   if (relogin) return res.redirect(`/auth/discord?next=${encodeURIComponent(relogin)}`);
-  res.redirect("/");
+  // ?volver=/ruta → tras cerrar sesión, vuelve a esa página (la app usa /app).
+  res.redirect(destinoTrasLogin(req.query.volver) || "/");
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -853,6 +855,29 @@ app.post("/api/dpi/restore", async (req, res) => {
 });
 
 // ── Endpoint de Verificación Dinámica con obtención de Avatar ────────────────
+// QR temporal del DPI (app Carpeta Paniense): caduca a los 60 s y solo enseña el modo elegido.
+app.get("/api/dpi/qr/:codigo", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.set("Referrer-Policy", "no-referrer");
+  let datos;
+  try { datos = leerCodigoQr(req.params.codigo); } catch { datos = null; }
+  if (!datos) return res.status(404).send(paginaQr({ estado: "invalido" }));
+  if (datos.caducado) return res.status(410).send(paginaQr({ estado: "caducado" }));
+  try {
+    const { data: v } = await supabase.from("verificados").select("dpi").eq("discord_id", datos.discordId).maybeSingle();
+    const { data: dpi } = v?.dpi ? await supabase.from("dpis")
+      .select("dpi_number,nombre,apellidos,genero,fecha_nac,region,issued_at,valid_until")
+      .eq("dpi_number", v.dpi).maybeSingle() : { data: null };
+    if (!dpi) return res.status(404).send(paginaQr({ estado: "sin-dpi" }));
+    const { data: u } = await supabase.from("usuarios").select("avatar_url").eq("discord_id", datos.discordId).maybeSingle();
+    const avatar = /^https:\/\//.test(u?.avatar_url || "") ? u.avatar_url : null;
+    return res.send(paginaQr({ estado: "ok", modo: datos.modo, dpi, avatar, expira: datos.expira }));
+  } catch (err) {
+    console.error("[/api/dpi/qr]", err);
+    return res.status(500).send("Error interno.");
+  }
+});
+
 app.get("/api/dpi/verify/:code", async (req, res) => {
   const raw = decodeURIComponent(req.params.code);
   const full = raw.startsWith("DPI - ") ? raw : `DPI - ${raw}`;
@@ -1685,6 +1710,11 @@ if (!process.env.VERCEL) {
 
   // Servir archivos estáticos del build
   app.use(express.static(staticFolder));
+
+  // App «Carpeta Paniense»: su propia entrada.
+  app.get(/^\/app(\/.*)?$/, (req, res) => {
+    res.sendFile(path.join(staticFolder, "app.html"));
+  });
 
   // Fallback para SPA (index.html)
   app.get("*", (req, res) => {

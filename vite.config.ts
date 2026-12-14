@@ -25,7 +25,7 @@ function precargaPWA(): Plugin {
         c.viteMetadata?.importedCss.forEach(css => lista.add(css));
       };
       for (const c of chunks) {
-        if (c.isEntry || /pages[\\/](Carpeta|Cartera|Verificar)\.tsx$/.test(c.facadeModuleId || "")) anadir(c.fileName);
+        if (c.isEntry || /(pages[\\/](Carpeta|Cartera|Verificar)|app[\\/]pantallas[\\/]\w+)\.tsx$/.test(c.facadeModuleId || "")) anadir(c.fileName);
       }
       this.emitFile({ type: "asset", fileName: "precarga-pwa.json", source: JSON.stringify([...lista].map(f => `/${f}`)) });
     },
@@ -55,5 +55,12 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     copyPublicDir: true,
+    rollupOptions: {
+      // Dos entradas: la web y la app «Carpeta Paniense» (/app), cada una con su manifiesto.
+      input: {
+        main: path.resolve(import.meta.dirname, "index.html"),
+        app: path.resolve(import.meta.dirname, "app.html"),
+      },
+    },
   },
 });

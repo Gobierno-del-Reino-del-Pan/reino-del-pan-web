@@ -27,10 +27,17 @@ const CLAVE = "estado-cartera-v1";
 const leerGuardado = (): Guardado | null => {
   try { const v = JSON.parse(localStorage.getItem(CLAVE) || "null"); return v && typeof v === "object" ? v : null; } catch { return null; }
 };
-const fecha = (d?: string | null) => d ? new Date(d).toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
+/** Las fechas del DPI llegan como "dd/mm/aaaa" (emisión y validez) o ISO (nacimiento, tarjeta). */
+function aFecha(d?: string | null): Date | null {
+  if (!d) return null;
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(d).trim());
+  const f = m ? new Date(+m[3], +m[2] - 1, +m[1]) : new Date(d);
+  return Number.isNaN(f.getTime()) ? null : f;
+}
+const fecha = (d?: string | null) => aFecha(d)?.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" }) ?? "—";
 const fechaLarga = (d?: string | null) => d ? new Date(d).toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "";
 const sinPrefijo = (dpi: string) => dpi.replace(/^DPI - /, "");
-const vigente = (hasta?: string | null) => !hasta || new Date(hasta) > new Date();
+const vigente = (hasta?: string | null) => { const f = aFecha(hasta); return !f || f > new Date(); };
 
 /** Copia el avatar como data URL para verlo sin conexión (si el CDN lo permite). */
 async function avatarSinConexion(url: string | null): Promise<string | null> {

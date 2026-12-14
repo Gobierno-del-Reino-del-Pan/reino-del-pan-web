@@ -4,16 +4,18 @@
  * - Algunos datos de la Carpeta se guardan para verlos sin conexión; se borran al cerrar sesión.
  * - Recibe las notificaciones push y abre la página indicada al pulsarlas.
  */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const ESTATICOS = `estado-estaticos-${VERSION}`;
 const PAGINAS = `estado-paginas-${VERSION}`;
 const DATOS = `estado-datos-${VERSION}`;
+const APP_CONCHA = '/__carpeta-app';
+const esRutaApp = p => p === '/app' || p.startsWith('/app/');
 const PRECARGA = ['/offline.html', '/pwa/icon-192.png', '/pwa/badge-96.png', '/logo.png', '/manifest.webmanifest',
-  '/CONSORCIO/consorcio-128.png'];
+  '/CONSORCIO/consorcio-128.png', '/app/icon-192.png', '/app/aire-marca.svg', '/app/aire-estado.svg', '/app/apple-touch-icon.png', '/app.webmanifest'];
 const API_OFFLINE = [
   '/api/me', '/api/citizen/resumen', '/api/citizen/bandeja', '/api/citizen/profile',
   '/api/citizen/progress', '/api/citizen/tramites', '/api/citizen/historial', '/api/citizen/theme',
-  '/api/transporte/tarjeta',
+  '/api/transporte/tarjeta', '/api/citizen/economy',
 ];
 
 self.addEventListener('install', event => {
@@ -28,6 +30,8 @@ self.addEventListener('install', event => {
     // Página de la app para abrir sin conexión desde el icono.
     try { const r = await fetch('/carpeta'); if (r.ok) await (await caches.open(PAGINAS)).put('/__app', r); } catch (e) { /* nada */ }
     try { const r = await fetch('/cartera'); if (r.ok) await (await caches.open(PAGINAS)).put('/cartera', r); } catch (e) { /* nada */ }
+    // Concha de la app «Carpeta Paniense» (/app/...), separada de la de la web.
+    try { const r = await fetch('/app'); if (r.ok) await (await caches.open(PAGINAS)).put(APP_CONCHA, r); } catch (e) { /* nada */ }
     await self.skipWaiting();
   })());
 });
@@ -76,12 +80,13 @@ self.addEventListener('fetch', event => {
     event.respondWith((async () => {
       try {
         const respuesta = await redPrimero(request, PAGINAS, { preload: event.preloadResponse });
-        // Guardamos también la app como "concha" genérica para cualquier ruta.
-        if (respuesta.ok) (await caches.open(PAGINAS)).put('/__app', respuesta.clone());
+        // Guardamos también la página como "concha" genérica: una para la web y otra para la app.
+        if (respuesta.ok) (await caches.open(PAGINAS)).put(esRutaApp(url.pathname) ? APP_CONCHA : '/__app', respuesta.clone());
         return respuesta;
       } catch {
         const cache = await caches.open(PAGINAS);
-        return (await cache.match(request, { ignoreSearch: true })) || (await cache.match('/__app'))
+        return (await cache.match(request, { ignoreSearch: true }))
+          || (await cache.match(esRutaApp(url.pathname) ? APP_CONCHA : '/__app'))
           || (await caches.match('/offline.html'));
       }
     })());

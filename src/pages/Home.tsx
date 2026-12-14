@@ -7,7 +7,7 @@ import { supabase } from "../lib/supabaseClient";
 import * as musicMetadata from "music-metadata-browser";
 import {
   ArrowRight, ArrowUpRight, Banknote, CloudSun, Coins,
-  Headphones, Landmark, Megaphone, Music2, Pause, Play, Radio,
+  Headphones, Landmark, Smartphone, Music2, Pause, Play, Radio,
   ShieldCheck, Sparkles, TrendingUp, Trophy, Volume2, WifiOff,
   RefreshCw, Crown, Wind, Droplets, ThermometerSun,
   Clock3, CalendarDays, Medal, ExternalLink,
@@ -142,11 +142,12 @@ const MARQUEE = [
   "Convocatoria de concursos: billetes de Panedas, imagen de TVP y línea evolutiva Pokémon",
   "Feliz primer aniversario del Estado Paniense. A por el segundo",
 ];
-const METRICS = [
+type Metrica = { number: string; label: string; detail: string; icon: typeof Landmark; href?: string; logo?: string };
+const METRICS: Metrica[] = [
   { number: "2025", label: "Año de fundación", detail: "El proyecto comenzó el 23 de julio de 2025", icon: Landmark },
   { number: "500+", label: "Solicitudes de DPI", detail: "Cifra de referencia publicada por el proyecto", icon: ShieldCheck },
   { number: "100%", label: "Compromiso", detail: "Libertad, convivencia y renovación", icon: Sparkles },
-  { number: "⚠️", label: "Situación fronteriza", detail: "Las fronteras vuelvean a abrirse", icon: Megaphone },
+  { number: "Aiяǝ", label: "La app del Estado", detail: "Tu DPI, tu cartera y tus votaciones en el móvil. Descárgala aquí", icon: Smartphone, href: "/app", logo: "/app/aire-marca.svg" },
 ];
 const REGIONS: RegionWeather[] = [
   { id: "baguette", region: "Baguette 🥖", ciudad: "Pantopía", lat: 37.3828, lon: -5.9732, tagline: "Observatorio de Pantopía", phrase: "El cielo de nuestra capital" },
@@ -788,13 +789,16 @@ export default function Home() {
             </div>
           </div>
           <div className="hm-metrics">
-            {METRICS.map(({ number, label, detail, icon: Icon }) => (
-              <div className="hm-metric" key={label}>
-                <div className="hm-metric-top"><Icon size={20} aria-hidden="true" /><span style={{ fontSize: 10, fontWeight: 800 }}>ARTIS PANIS</span></div>
-                <div className="hm-metric-number">{number}</div>
+            {METRICS.map(({ number, label, detail, icon: Icon, href, logo }: Metrica) => {
+              const dentro = <>
+                <div className="hm-metric-top"><Icon size={20} aria-hidden="true" /><span style={{ fontSize: 10, fontWeight: 800 }}>{href ? "NUEVA APP" : "ARTIS PANIS"}</span></div>
+                <div className="hm-metric-number">{logo ? <img src={logo} alt={number} style={{ height: "1.15em", width: "auto", margin: "-.08em 0 -.1em -.12em" }} /> : number}</div>
                 <div className="hm-metric-label">{label}</div><small>{detail}</small>
-              </div>
-            ))}
+              </>;
+              return href
+                ? <a className="hm-metric" key={label} href={href} style={{ display: "block", textDecoration: "none" }}>{dentro}</a>
+                : <div className="hm-metric" key={label}>{dentro}</div>;
+            })}
           </div>
         </div>
       </main>

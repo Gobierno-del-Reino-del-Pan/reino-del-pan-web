@@ -1,0 +1,49 @@
+import { useMemo, useState } from "react";
+import { useLocation } from "wouter";
+import { Search } from "lucide-react";
+import { Hoja, Fila } from "../componentes";
+
+type Entrada = { t: string; d: string; ruta: string; web?: boolean; claves: string };
+const INDICE: Entrada[] = [
+  { t: "Mi DPI", d: "Ver y enseñar tu documento", ruta: "/dpi", claves: "dni documento identidad qr mostrar edad" },
+  { t: "Cartera", d: "DPI y tarjeta de transporte", ruta: "/cartera", claves: "wallet tarjeta transporte consorcio abono" },
+  { t: "Banco", d: "Saldo y BuckMe", ruta: "/banco", claves: "dinero saldo panes lpb laboral buckme enviar bizum" },
+  { t: "Votaciones", d: "Electa", ruta: "/electa", claves: "votar elecciones referendum electa" },
+  { t: "Ajustes", d: "Tema, privacidad y sesión", ruta: "/ajustes", claves: "configuracion tema oscuro claro saldo notificaciones cerrar sesion" },
+  { t: "Trámites", d: "Solicitudes y Hacienda", ruta: "/carpeta?tab=tramites", web: true, claves: "tramite solicitud hacienda impuestos certificado" },
+  { t: "Bandeja", d: "Avisos de la administración", ruta: "/carpeta?tab=bandeja", web: true, claves: "notificaciones avisos" },
+  { t: "Familia", d: "Matrimonio e hijos", ruta: "/carpeta?tab=familia", web: true, claves: "registro civil matrimonio hijos familia" },
+  { t: "Mis datos", d: "Perfil y datos personales", ruta: "/carpeta?tab=datos", web: true, claves: "perfil datos pokemon" },
+  { t: "Roles", d: "Tus roles del servidor", ruta: "/carpeta?tab=roles", web: true, claves: "roles insignias" },
+  { t: "Registro General", d: "Presentar escritos", ruta: "/registro", web: true, claves: "registro escrito instancia sede" },
+  { t: "Nivel", d: "Experiencia y clasificación", ruta: "/level", web: true, claves: "nivel xp experiencia ranking temporada" },
+  { t: "BORP", d: "Boletín Oficial", ruta: "/borp", web: true, claves: "boletin oficial borp leyes" },
+  { t: "Consorcio de Transportes", d: "Tarjeta y renovación", ruta: "/consorcio", web: true, claves: "transporte tarjeta consorcio renovar" },
+  { t: "Laboral Panian Bank", d: "Web del banco", ruta: "/lpb", web: true, claves: "lpb banco laboral" },
+  { t: "Alertas", d: "Avisos públicos", ruta: "/alertas", web: true, claves: "alertas emergencia" },
+];
+const normal = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+export default function Buscar({ abierta, cerrar }: { abierta: boolean; cerrar: () => void }) {
+  const [q, setQ] = useState("");
+  const [, ir] = useLocation();
+  const res = useMemo(() => {
+    const n = normal(q.trim());
+    return n ? INDICE.filter(e => normal(`${e.t} ${e.d} ${e.claves}`).includes(n)) : INDICE;
+  }, [q]);
+  const abrir = (e: Entrada) => { cerrar(); setQ(""); if (e.web) location.href = e.ruta; else ir(e.ruta); };
+  return (
+    <Hoja abierta={abierta} cerrar={cerrar} titulo="Buscar">
+      <label className="g" style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 14px", height: 46, borderRadius: 14, marginBottom: 14 }}>
+        <Search size={18} style={{ color: "var(--tinta-3)" }} />
+        <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="DPI, votar, BuckMe, trámites…" aria-label="Buscar"
+          style={{ flex: 1, border: 0, outline: 0, background: "transparent", fontSize: 16 }}
+          onKeyDown={e => { if (e.key === "Enter" && res[0]) abrir(res[0]); }} />
+      </label>
+      <div className="g ap-lista">
+        {res.map(e => <Fila key={e.ruta} titulo={e.t} sub={e.d} onClick={() => abrir(e)} derecha={e.web ? <small>web</small> : undefined} />)}
+        {!res.length && <div className="ap-vacio">Nada encontrado para «{q}».</div>}
+      </div>
+    </Hoja>
+  );
+}
