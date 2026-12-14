@@ -42,7 +42,22 @@ async function enviarPush(db, discordId, { titulo, cuerpo, enlace, id }) {
   if (discordId) q = q.eq('discord_id', discordId);
   const { data: subs, error } = await q;
   if (error) throw error;
-  const carga = JSON.stringify({ title: titulo, body: cuerpo, url: enlace, tag: `aviso-${id}` });
+  await mandar(db, subs, JSON.stringify({ title: titulo, body: cuerpo, url: enlace, tag: `aviso-${id}` }));
+}
+
+/**
+ * Solo push, sin apunte en la Bandeja (mensajes de WhatUP). `tag` agrupa los
+ * avisos del mismo chat para que el móvil enseñe solo el último.
+ */
+export async function avisarPush(db, ids, { titulo, cuerpo = '', enlace, tag, icono }) {
+  const lista = [...new Set((ids || []).filter(Boolean).map(String))];
+  if (!listo || !lista.length) return;
+  const { data: subs, error } = await db.from('push_suscripciones').select('endpoint,p256dh,auth').in('discord_id', lista).limit(2000);
+  if (error) throw error;
+  await mandar(db, subs, JSON.stringify({ title: String(titulo).slice(0, 120), body: String(cuerpo).slice(0, 300), url: enlace, tag, renotify: true, icon: icono }));
+}
+
+async function mandar(db, subs, carga) {
   const caducadas = [];
   // En lotes pequeños para no abrir cientos de conexiones a la vez.
   for (let i = 0; i < (subs || []).length; i += 20) {

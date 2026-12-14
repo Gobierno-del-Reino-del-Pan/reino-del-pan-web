@@ -4,7 +4,7 @@
  * - Algunos datos de la Carpeta se guardan para verlos sin conexión; se borran al cerrar sesión.
  * - Recibe las notificaciones push y abre la página indicada al pulsarlas.
  */
-const VERSION = 'v6';
+const VERSION = 'v7';
 const ESTATICOS = `estado-estaticos-${VERSION}`;
 const PAGINAS = `estado-paginas-${VERSION}`;
 const DATOS = `estado-datos-${VERSION}`;
@@ -131,9 +131,10 @@ self.addEventListener('push', event => {
   const titulo = datos.title || 'Estado Paniense';
   event.waitUntil(self.registration.showNotification(titulo, {
     body: datos.body || '',
-    icon: '/pwa/icon-192.png',
+    icon: typeof datos.icon === 'string' && datos.icon.startsWith('/') ? datos.icon : '/pwa/icon-192.png',
     badge: '/pwa/badge-96.png',
     tag: datos.tag || undefined,
+    renotify: !!(datos.tag && datos.renotify),
     lang: 'es',
     data: { url: typeof datos.url === 'string' && datos.url.startsWith('/') ? datos.url : '/carpeta?tab=bandeja' },
   }));
