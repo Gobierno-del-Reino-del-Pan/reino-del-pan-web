@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Moon, EyeOff, Accessibility, Bell, Trash2, LogOut, Info, Palette, Camera, Landmark, Check } from "lucide-react";
+import { Moon, EyeOff, Accessibility, Bell, Trash2, LogOut, Info, Palette, Camera, Check } from "lucide-react";
 import { type Yo, useAjustes, borrarDatosLocales } from "../datos";
 import { Pantalla, Fila, Interruptor, Segmentado, Instalar, Avatar, avisar } from "../componentes";
-import { PALETAS, ESTILOS_BANCO, type Color, useFotos, avatarDe } from "../fase3";
+import { PALETAS, PIELES, ESTILOS_BANCO, type Color, useFotos, avatarDe } from "../fase3";
 import { EditarFoto } from "../fase3ui";
 import { useInstalacion, estadoPush, activarPush, desactivarPush, borrarDatosSinConexion, type EstadoPush } from "../../pwa";
 
@@ -52,8 +52,8 @@ export default function Ajustes({ yo }: { yo: Yo }) {
 
       <div className="ap-seccion">Aspecto del banco</div>
       <div className="g ap-lista">
-        {ESTILOS_BANCO.map(e => <Fila key={e.v} icono={<Landmark size={18} />} color={e.listo ? "#b3127f" : "#8e8e93"} titulo={e.t}
-          sub={e.listo ? undefined : "Muy pronto"} onClick={e.listo ? () => cambiar({ estiloBanco: e.v }) : undefined}
+        {ESTILOS_BANCO.map(e => <Fila key={e.v} icono={<img src={PIELES[e.v].logo} alt="" width={30} height={30} style={{ borderRadius: 8, background: PIELES[e.v].fondoLogo }} />} color="transparent" titulo={e.t}
+          sub={e.listo ? PIELES[e.v].lema : "Muy pronto"} onClick={e.listo ? () => cambiar({ estiloBanco: e.v }) : undefined}
           derecha={a.estiloBanco === e.v ? <Check size={18} style={{ color: "var(--acento-txt)" }} /> : undefined} flecha={false} />)}
       </div>
       <EditarFoto abierta={foto} cerrar={() => setFoto(false)} fotos={fotos.datos} cambiada={fotos.recargar} />

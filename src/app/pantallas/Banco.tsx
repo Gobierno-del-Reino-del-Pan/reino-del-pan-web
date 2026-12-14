@@ -3,13 +3,13 @@ import { useLocation, useSearch } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Eye, EyeOff, Send, QrCode, HandCoins, ScanLine, Copy, ShieldCheck, KeyRound, CreditCard, Trash2, Plus,
-  ArrowDownLeft, ArrowUpRight, Search, Landmark, Banknote, Lock, Check, X, Clock,
+  ArrowDownLeft, ArrowUpRight, Search, Landmark, Banknote, Lock, Check, X, Clock, Dices, ShoppingBag, Smartphone, Bot,
 } from "lucide-react";
 import { type Yo, api, useAjustes, useEconomia, pd, num, hace } from "../datos";
 import { Pantalla, Fila, Hoja, Qr, Segmentado, Avatar, Interruptor, avisar, muelle, usePantallaEncendida } from "../componentes";
 import {
-  type Banco as TBanco, type Firma, type Persona, useBanco, formatoIban, leerImporte, darDeAltaPasskey,
-  nombreDispositivo, passkeysDisponibles,
+  type Banco as TBanco, type Movimiento, type Firma, type Persona, useBanco, formatoIban, leerImporte, darDeAltaPasskey,
+  nombreDispositivo, passkeysDisponibles, pielDe,
 } from "../fase3";
 import { Autorizar, ElegirPin, Escaner, IconoBio, nombreBio } from "../fase3ui";
 
@@ -30,7 +30,7 @@ export default function Banco({ yo }: { yo: Yo }) {
   const banco = useBanco();
   const b = banco.datos;
   const eco = useEconomia().datos;
-  const [{ ocultarSaldos }, cambiar] = useAjustes();
+  const [{ ocultarSaldos, estiloBanco }, cambiar] = useAjustes();
   const [, ir] = useLocation();
   const busqueda = useSearch();
   const [paso, setPaso] = useState<Paso | null>(null);
@@ -43,6 +43,7 @@ export default function Banco({ yo }: { yo: Yo }) {
   const [altaBio, setAltaBio] = useState(false);
   const recargar = banco.recargar;
   const oc = ocultarSaldos ? "ap-oculto" : "";
+  const piel = pielDe(estiloBanco);
 
   const abrirQr = useCallback(async (ficha: string) => {
     try {
@@ -79,17 +80,17 @@ export default function Banco({ yo }: { yo: Yo }) {
     },
   });
 
-  if (!b && banco.cargando) return <Pantalla titulo="Banco" sub="Laboral Panian Bank"><div className="g ap-vacio">Cargando…</div></Pantalla>;
+  if (!b && banco.cargando) return <Pantalla titulo="Banco" sub={piel.nombre}><div className="g ap-vacio">Cargando…</div></Pantalla>;
 
   return (
-    <Pantalla titulo="Banco" sub="Laboral Panian Bank"
+    <Pantalla titulo="Banco" sub={piel.nombre}
       derecha={<button className="ap-boton-redondo g" onClick={() => cambiar({ ocultarSaldos: !ocultarSaldos })} aria-label={ocultarSaldos ? "Mostrar saldos" : "Ocultar saldos"}>{ocultarSaldos ? <EyeOff size={19} /> : <Eye size={19} />}</button>}>
       <motion.section initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={muelle}
         style={{ borderRadius: 24, padding: 20, color: "#fff", position: "relative", overflow: "hidden",
-          background: "linear-gradient(135deg,#7a0d5c 0%,#b3127f 55%,#1f9d6b 140%)", boxShadow: "0 16px 38px rgba(122,13,92,.35), inset 0 1px 0 rgba(255,255,255,.3)" }}>
+          background: piel.saldo, boxShadow: `0 16px 38px ${piel.sombra}, inset 0 1px 0 rgba(255,255,255,.3)` }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <img src="/app/lpb.png" alt="" width={38} height={38} style={{ borderRadius: 10, background: "#fff" }} />
-          <div style={{ minWidth: 0 }}><div style={{ fontWeight: 700 }}>Laboral Panian Bank</div><div style={{ fontSize: 12.5, opacity: .85, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b?.titular || `@${yo.username}`}</div></div>
+          <img src={piel.logo} alt="" width={38} height={38} style={{ borderRadius: 10, background: piel.fondoLogo }} />
+          <div style={{ minWidth: 0 }}><div style={{ fontWeight: 700 }}>{piel.nombre}</div><div style={{ fontSize: 12.5, opacity: .85, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b?.titular || `@${yo.username}`}</div></div>
         </div>
         <div style={{ fontSize: 13, opacity: .85, marginTop: 20 }}>Saldo en el banco</div>
         <div className={oc} style={{ fontSize: 36, fontWeight: 780, letterSpacing: "-.02em" }}>{b?.saldo != null ? pd(b.saldo) : "—"}</div>
@@ -122,11 +123,8 @@ export default function Banco({ yo }: { yo: Yo }) {
 
         <div className="ap-seccion">Movimientos</div>
         {b.movimientos?.length ? <div className="g ap-lista">
-          {b.movimientos.slice(0, 25).map(m => <Fila key={m.id} icono={<Avatar id={m.con.id} avatar={m.con.avatar} tam={30} />} color="transparent"
-            titulo={<>{m.importe < 0 ? <ArrowUpRight size={14} style={{ verticalAlign: -2 }} /> : <ArrowDownLeft size={14} style={{ verticalAlign: -2, color: "var(--ok)" }} />} @{m.con.usuario ?? "usuario"}</>}
-            sub={[m.concepto, { envio: "BuckMe", solicitud: "Solicitud pagada", qr: "Pago con QR", iban: "Transferencia IBAN" }[m.tipo], new Date(m.fecha).toLocaleDateString("es-ES", { day: "numeric", month: "short" })].filter(Boolean).join(" · ")}
-            derecha={<b className={oc} style={{ color: m.importe > 0 ? "var(--ok)" : "var(--tinta)" }}>{m.importe > 0 ? "+" : "−"}{pd(Math.abs(m.importe))}</b>} flecha={false} />)}
-        </div> : <div className="g ap-vacio">Aún no has enviado ni recibido dinero con BuckMe.</div>}
+          {b.movimientos.slice(0, 30).map(m => <FilaMovimiento key={m.id} m={m} oc={oc} />)}
+        </div> : <div className="g ap-vacio">Aún no hay movimientos en tu cuenta.</div>}
 
         {!!b.solicitudes?.enviadas.length && <>
           <div className="ap-seccion">Lo que has pedido</div>
@@ -162,7 +160,7 @@ export default function Banco({ yo }: { yo: Yo }) {
 
       <div className="ap-seccion">Más</div>
       <div className="g ap-lista">
-        <Fila icono={<Landmark size={18} />} titulo="Web del Laboral Panian Bank" href="/lpb" externo />
+        <Fila icono={<Landmark size={18} />} titulo="Web del Laboral Panian Bank" sub={estiloBanco !== "lpb" ? `Tu cuenta es de LPB; ${piel.nombre} es solo el aspecto` : undefined} href="/lpb" externo />
       </div>
 
       {/* ── Hojas ── */}
@@ -401,4 +399,25 @@ function HojaCobrar({ abierta, cerrar }: { abierta: boolean; cerrar: () => void 
       </div>}
     </Hoja>
   );
+}
+
+const ORIGENES: Record<string, { I: typeof Bot; color: string }> = {
+  caixapan: { I: Smartphone, color: "#0e7c86" },
+  betpan: { I: Dices, color: "#b4372f" },
+  efectivo: { I: Banknote, color: "#3a8a3a" },
+  tienda: { I: ShoppingBag, color: "#b06a00" },
+  bot: { I: Bot, color: "#5b5bd6" },
+};
+const SUB_BUCKME: Record<string, string> = { envio: "BuckMe", solicitud: "Solicitud pagada", qr: "Pago con QR", iban: "Transferencia IBAN" };
+
+function FilaMovimiento({ m, oc }: { m: Movimiento; oc: string }) {
+  const dia = new Date(m.fecha).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+  const flecha = m.importe < 0 ? <ArrowUpRight size={14} style={{ verticalAlign: -2 }} /> : <ArrowDownLeft size={14} style={{ verticalAlign: -2, color: "var(--ok)" }} />;
+  const o = !m.con ? ORIGENES[m.origen ?? "bot"] ?? ORIGENES.bot : null;
+  return <Fila
+    icono={m.con ? <Avatar id={m.con.id} avatar={m.con.avatar} tam={30} /> : o && <span aria-hidden style={{ width: 30, height: 30, borderRadius: 99, display: "grid", placeItems: "center", background: `color-mix(in srgb,${o.color} 16%,transparent)`, color: o.color }}><o.I size={16} /></span>}
+    color="transparent"
+    titulo={<>{flecha} {m.con ? `@${m.con.usuario ?? "usuario"}` : m.etiqueta ?? "Movimiento"}</>}
+    sub={[m.concepto, m.con ? SUB_BUCKME[m.tipo] : null, dia].filter(Boolean).join(" · ")}
+    derecha={<b className={oc} style={{ color: m.importe > 0 ? "var(--ok)" : "var(--tinta)" }}>{m.importe > 0 ? "+" : "−"}{pd(Math.abs(m.importe))}</b>} flecha={false} />;
 }
