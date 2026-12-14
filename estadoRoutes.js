@@ -9,6 +9,7 @@
  * Descarga de mis datos · Suscripciones push de la PWA.
  */
 import { randomBytes } from 'node:crypto';
+import { MODOS_QR, crearCodigoQr } from './dpiQr.js';
 import { clavePublicaPush, pushDisponible } from './push.js';
 import { esCsvNotificacion, montarNotificacionesCiudadano, verificarNotificacion } from './firmaRoutes.js';
 import { esJustificante, verificarJustificante } from './registroRoutes.js';
@@ -141,6 +142,20 @@ export function montarEstado(router, { supabaseAdmin: db, guildId, appError, req
     try { res.json({ notificaciones: await notificacionesVisibles(req.citizenId, 60) }); }
     catch (e) { next(e); }
   });
+  // ── QR temporal del DPI (app Carpeta Paniense) ─────────────────────────────
+  router.post('/dpi/qr', async (req, res, next) => {
+    try {
+      const modo = String(req.body?.modo || '');
+      if (!MODOS_QR.includes(modo)) throw appError(400, 'Elige qué datos quieres enseñar.');
+      const { dpi } = await datosDpi(req.citizenId);
+      if (!dpi) throw appError(403, 'Necesitas un DPI verificado.');
+      const { codigo, expira } = crearCodigoQr(req.citizenId, modo);
+      const base = `${req.protocol}://${req.get('host')}`;
+      res.set('Cache-Control', 'no-store');
+      res.json({ codigo, expira, url: `${base}/api/dpi/qr/${codigo}` });
+    } catch (e) { next(e); }
+  });
+
   router.post('/bandeja/leer', async (req, res, next) => {
     try {
       const pedidas = Array.isArray(req.body?.ids) ? req.body.ids.filter(Number.isSafeInteger).slice(0, 100) : null;

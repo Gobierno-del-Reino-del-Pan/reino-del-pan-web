@@ -1,0 +1,37 @@
+import { FileText, Inbox, Users, Sparkles, Award, Settings, Globe, BookOpen, TrainFront, Trophy, PenLine, HelpCircle } from "lucide-react";
+import { type Yo } from "../datos";
+import { Pantalla, Fila, Avatar } from "../componentes";
+
+export default function Mas({ yo }: { yo: Yo }) {
+  return (
+    <Pantalla titulo="Más">
+      <div className="g ap-lista">
+        <Fila icono={<Avatar id={yo.id} avatar={yo.avatar} tam={32} />} color="transparent" titulo={yo.dpi ? `${yo.dpi.nombre} ${yo.dpi.apellidos}` : yo.username} sub={`@${yo.username} · Ajustes y sesión`} href="/ajustes" />
+      </div>
+
+      <div className="ap-seccion">Carpeta Ciudadana</div>
+      <div className="g ap-lista">
+        <Fila icono={<FileText size={18} />} color="#5856d6" titulo="Trámites" sub="Afiliaciones, certificados y Hacienda" href="/carpeta?tab=tramites" externo />
+        <Fila icono={<Inbox size={18} />} color="#ff9500" titulo="Bandeja" href="/carpeta?tab=bandeja" externo />
+        <Fila icono={<Users size={18} />} color="#ff2d55" titulo="Familia" sub="Registro Civil" href="/carpeta?tab=familia" externo />
+        <Fila icono={<Sparkles size={18} />} color="#af52de" titulo="Rotomi" href="/carpeta?tab=rotomi" externo />
+        <Fila icono={<Award size={18} />} color="#34c759" titulo="Roles" href="/carpeta?tab=roles" externo />
+        <Fila icono={<PenLine size={18} />} color="#007aff" titulo="Registro General" sub="Presentar escritos" href="/registro" externo />
+      </div>
+
+      <div className="ap-seccion">Servicios</div>
+      <div className="g ap-lista">
+        <Fila icono={<Trophy size={18} />} color="#ffcc00" titulo="Nivel y clasificación" href="/level" externo />
+        <Fila icono={<TrainFront size={18} />} color="#118a7e" titulo="Consorcio de Transportes" href="/consorcio" externo />
+        <Fila icono={<BookOpen size={18} />} color="#8e8e93" titulo="BORP" sub="Boletín Oficial" href="/borp" externo />
+      </div>
+
+      <div className="ap-seccion">App</div>
+      <div className="g ap-lista">
+        <Fila icono={<Settings size={18} />} color="#8e8e93" titulo="Ajustes" href="/ajustes" />
+        <Fila icono={<Globe size={18} />} color="#007aff" titulo="Abrir la web completa" href="/" externo />
+        <Fila icono={<HelpCircle size={18} />} color="#30b0c7" titulo="Ayuda" sub="Pregunta en el Discord del Reino" href="/acceso" externo />
+      </div>
+    </Pantalla>
+  );
+}

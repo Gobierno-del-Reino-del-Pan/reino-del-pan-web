@@ -1,0 +1,138 @@
+// Carpeta Paniense: app independiente (PWA) dentro de la web, en /app.
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Router, Route, Switch, useLocation } from "wouter";
+import { AnimatePresence, motion, MotionConfig } from "framer-motion";
+import { Home, Wallet, Landmark, Vote, LayoutGrid, Search, WifiOff, LogIn } from "lucide-react";
+import { useAjustes, useYo, hace } from "./datos";
+import { Avisos, muelle } from "./componentes";
+import Inicio from "./pantallas/Inicio";
+import Buscar from "./pantallas/Buscar";
+
+const Cartera = lazy(() => import("./pantallas/Cartera"));
+const Dpi = lazy(() => import("./pantallas/Dpi"));
+const Banco = lazy(() => import("./pantallas/Banco"));
+const Electa = lazy(() => import("./pantallas/Electa"));
+const Mas = lazy(() => import("./pantallas/Mas"));
+const Ajustes = lazy(() => import("./pantallas/Ajustes"));
+
+const PESTANAS = [
+  { ruta: "/", nombre: "Inicio", Icono: Home },
+  { ruta: "/cartera", nombre: "Cartera", Icono: Wallet },
+  { ruta: "/banco", nombre: "Banco", Icono: Landmark },
+  { ruta: "/electa", nombre: "Electa", Icono: Vote },
+  { ruta: "/mas", nombre: "Más", Icono: LayoutGrid },
+] as const;
+
+function useTema() {
+  const [{ tema, menosMovimiento }] = useAjustes();
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const aplicar = () => {
+      const oscuro = tema === "oscuro" || (tema === "sistema" && mq.matches);
+      document.documentElement.dataset.tema = oscuro ? "oscuro" : "claro";
+      document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", oscuro ? "#0d0a10" : "#f2eef6"));
+    };
+    aplicar();
+    mq.addEventListener("change", aplicar);
+    return () => mq.removeEventListener("change", aplicar);
+  }, [tema]);
+  useEffect(() => { document.documentElement.dataset.movimiento = menosMovimiento ? "reducido" : "normal"; }, [menosMovimiento]);
+  return menosMovimiento;
+}
+
+function BarraPestanas({ abrirBuscar }: { abrirBuscar: () => void }) {
+  const [ruta, ir] = useLocation();
+  const activa = PESTANAS.find(p => p.ruta !== "/" && (ruta === p.ruta || ruta.startsWith(p.ruta + "/")))?.ruta
+    ?? (ruta === "/dpi" ? "/cartera" : ruta === "/ajustes" ? "/mas" : "/");
+  return (
+    <nav className="ap-tabbar" aria-label="Secciones">
+      <div className="ap-tabs g">
+        {PESTANAS.map(({ ruta: r, nombre, Icono }) => (
+          <button key={r} className="ap-tab" aria-current={activa === r ? "page" : undefined}
+            onClick={() => { if (activa === r) window.scrollTo({ top: 0, behavior: "smooth" }); else ir(r); }}>
+            {activa === r && <motion.span layoutId="burbuja" className="ap-burbuja" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
+            <Icono size={23} strokeWidth={activa === r ? 2.1 : 1.7} />
+            <span>{nombre}</span>
+          </button>
+        ))}
+      </div>
+      <button className="ap-lupa g" onClick={abrirBuscar} aria-label="Buscar"><Search size={23} strokeWidth={1.9} /></button>
+    </nav>
+  );
+}
+
+function Entrar({ sinRed }: { sinRed: boolean }) {
+  return (
+    <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", padding: "24px 22px calc(env(safe-area-inset-bottom) + 24px)", position: "relative", zIndex: 1 }}>
+      <motion.div initial={{ opacity: 0, y: 30, scale: .96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={muelle}
+        className="g" style={{ width: "100%", maxWidth: 400, padding: "34px 24px 24px", textAlign: "center" }}>
+        <img src="/app/icon-192.png" alt="" width={84} height={84} style={{ margin: "0 auto 16px", borderRadius: 22, boxShadow: "0 10px 30px rgba(80,30,110,.3)" }} />
+        <h1 className="ap-titulo" style={{ fontSize: 28 }}>Carpeta Paniense</h1>
+        <p className="ap-sub" style={{ margin: "8px 0 22px", lineHeight: 1.5 }}>Tu DPI, tu tarjeta de transporte, tus votaciones y tu dinero del Reino del Pan, en una sola app.</p>
+        {sinRed
+          ? <p className="ap-aviso" style={{ justifyContent: "center" }}><WifiOff size={16} />Sin conexión. Conéctate para entrar por primera vez.</p>
+          : <a className="ap-btn" href="/auth/discord?next=/app"><LogIn size={19} />Entrar con Discord</a>}
+        <p style={{ fontSize: 12, color: "var(--tinta-3)", margin: "18px 0 0", lineHeight: 1.5 }}>Estado Paniense · comunidad de Discord. Los documentos de esta app no tienen validez fuera de ella.</p>
+      </motion.div>
+    </div>
+  );
+}
+
+function Cargando() {
+  return <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", position: "relative", zIndex: 1 }}>
+    <motion.img src="/app/icon-192.png" alt="" width={72} height={72} style={{ borderRadius: 18 }}
+      animate={{ scale: [1, 1.06, 1] }} transition={{ repeat: Infinity, duration: 1.4 }} />
+  </div>;
+}
+
+function Contenido() {
+  const yo = useYo();
+  const [ruta] = useLocation();
+  const [buscar, setBuscar] = useState(false);
+
+  if (!yo.datos) {
+    if (yo.cargando) return <Cargando />;
+    return <Entrar sinRed={yo.sinRed || !navigator.onLine} />;
+  }
+  return (
+    <>
+      {yo.sinRed && <div className="g" style={{ position: "fixed", zIndex: 25, top: "calc(env(safe-area-inset-top) + 56px)", left: "50%", transform: "translateX(-50%)", padding: "6px 12px", borderRadius: 99, fontSize: 12.5, fontWeight: 600, display: "flex", gap: 6, alignItems: "center", whiteSpace: "nowrap" }}>
+        <WifiOff size={14} />Sin conexión · datos de {hace(yo.fecha)}</div>}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.main key={ruta} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: .22, ease: [.22, 1, .36, 1] }} onAnimationStart={() => window.scrollTo(0, 0)}>
+          <Suspense fallback={<div style={{ minHeight: "100dvh" }} />}>
+            <Switch location={ruta}>
+              <Route path="/"><Inicio yo={yo.datos} abrirBuscar={() => setBuscar(true)} /></Route>
+              <Route path="/cartera"><Cartera yo={yo.datos} /></Route>
+              <Route path="/dpi"><Dpi yo={yo.datos} /></Route>
+              <Route path="/banco"><Banco yo={yo.datos} /></Route>
+              <Route path="/electa"><Electa /></Route>
+              <Route path="/mas"><Mas yo={yo.datos} /></Route>
+              <Route path="/ajustes"><Ajustes yo={yo.datos} /></Route>
+              <Route><Inicio yo={yo.datos} abrirBuscar={() => setBuscar(true)} /></Route>
+            </Switch>
+          </Suspense>
+        </motion.main>
+      </AnimatePresence>
+      <BarraPestanas abrirBuscar={() => setBuscar(true)} />
+      <Buscar abierta={buscar} cerrar={() => setBuscar(false)} />
+    </>
+  );
+}
+
+export default function App() {
+  const menosMovimiento = useTema();
+  const fondo = useMemo(() => <div className="ap-fondo" aria-hidden="true"><i /><i /><i /></div>, []);
+  return (
+    <MotionConfig reducedMotion={menosMovimiento ? "always" : "user"}>
+      {fondo}
+      <div className="ap">
+        <Router base="/app">
+          <Contenido />
+        </Router>
+      </div>
+      <Avisos />
+    </MotionConfig>
+  );
+}
