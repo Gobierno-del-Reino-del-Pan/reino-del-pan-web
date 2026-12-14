@@ -139,3 +139,19 @@ img{display:block;max-width:100%}
 /* Escudo en blanco sobre fondos de color (el original es granate) */
 .ap-escudo-blanco{filter:brightness(0) invert(1)}
 :root[data-tema="oscuro"] .ap-escudo-tema{filter:brightness(0) invert(1)}
+
+/* Formularios */
+.ap-campo{display:grid;gap:6px;margin-bottom:14px}
+.ap-campo>span{font-size:13px;font-weight:600;color:var(--tinta-2)}
+.ap-campo small{font-size:12px;color:var(--tinta-3)}
+.ap-input{width:100%;min-height:48px;padding:12px 14px;border-radius:14px;border:1px solid var(--vidrio-borde);background:var(--vidrio-fuerte);font-size:16px;outline:0;
+  -webkit-appearance:none;appearance:none;transition:border-color .2s,box-shadow .2s}
+.ap-input:focus{border-color:var(--acento);box-shadow:0 0 0 3px color-mix(in srgb,var(--acento) 22%,transparent)}
+textarea.ap-input{min-height:110px;resize:vertical;line-height:1.45}
+select.ap-input{background-image:linear-gradient(45deg,transparent 50%,var(--tinta-2) 50%),linear-gradient(135deg,var(--tinta-2) 50%,transparent 50%);
+  background-position:calc(100% - 20px) 21px,calc(100% - 15px) 21px;background-size:5px 5px;background-repeat:no-repeat;padding-right:36px}
+.ap-estado{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:650;white-space:nowrap}
+.ap-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ap-tile{display:grid;gap:8px;padding:14px;text-align:left;border-radius:20px;min-height:104px;align-content:space-between}
+.ap-tile b{font-size:15px;line-height:1.25}
+.ap-tile small{font-size:12px;color:var(--tinta-2);line-height:1.3}

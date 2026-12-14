@@ -4,7 +4,6 @@ import { motion } from "framer-motion";
 import { Bell, Eye, EyeOff, Copy, Vote, ShieldCheck, ShieldAlert, Gavel, ChevronRight, Sparkles, Trophy, Coins, CreditCard, QrCode, FileText, Send } from "lucide-react";
 import { type Yo, useResumen, useProgreso, useEconomia, usePerfil, useAjustes, num, pb, ocultarDpi, sinPrefijo, saludo, vigente, fecha } from "../datos";
 import { Avatar, Pokemon, Pantalla, avisar, muelle } from "../componentes";
-import Notificaciones from "./Notificaciones";
 
 const entrar = (i: number) => ({ initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { ...muelle, delay: .03 * i } });
 
@@ -16,7 +15,6 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
   const perfil = usePerfil();
   const [{ ocultarSaldos }, cambiar] = useAjustes();
   const [verDpi, setVerDpi] = useState(false);
-  const [bandeja, setBandeja] = useState(false);
 
   const r = resumen.datos;
   const p = progreso.datos;
@@ -28,7 +26,7 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
   const destacados = yo.roles.filter(x => x.categoria === "equipos" || x.categoria === "especiales").slice(0, 6);
 
   const campana = (
-    <button className="ap-boton-redondo g" style={{ position: "relative" }} onClick={() => setBandeja(true)} aria-label={`Notificaciones${r?.noLeidas ? `, ${r.noLeidas} sin leer` : ""}`}>
+    <button className="ap-boton-redondo g" style={{ position: "relative" }} onClick={() => ir("/notificaciones")} aria-label={`Notificaciones${r?.noLeidas ? `, ${r.noLeidas} sin leer` : ""}`}>
       <Bell size={20} />
       {!!r?.noLeidas && <span className="ap-insignia">{r.noLeidas > 99 ? "99+" : r.noLeidas}</span>}
     </button>
@@ -139,7 +137,7 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
             {[
               { t: "Mostrar DPI", I: QrCode, f: () => ir("/dpi") },
               { t: "Transporte", I: CreditCard, f: () => ir("/cartera") },
-              { t: "Trámites", I: FileText, f: () => { location.href = "/carpeta?tab=tramites"; } },
+              { t: "Trámites", I: FileText, f: () => ir("/tramites") },
               { t: "BuckMe", I: null, f: () => ir("/banco") },
             ].map(({ t, I, f }) => (
               <motion.button key={t} whileTap={{ scale: .9 }} onClick={f} style={{ display: "grid", justifyItems: "center", gap: 6, fontSize: 12, fontWeight: 600 }}>
@@ -152,7 +150,6 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
 
         <button className="ap-btn ap-btn-2" style={{ marginTop: 8 }} onClick={abrirBuscar}>Buscar en Aiяǝ</button>
       </div>
-      <Notificaciones abierta={bandeja} cerrar={() => setBandeja(false)} alLeer={resumen.recargar} />
     </Pantalla>
   );
 }

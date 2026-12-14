@@ -14,6 +14,8 @@ const Banco = lazy(() => import("./pantallas/Banco"));
 const Electa = lazy(() => import("./pantallas/Electa"));
 const Mas = lazy(() => import("./pantallas/Mas"));
 const Ajustes = lazy(() => import("./pantallas/Ajustes"));
+const Tramites = lazy(() => import("./pantallas/Tramites"));
+const Notificaciones = lazy(() => import("./pantallas/Notificaciones"));
 
 const PESTANAS = [
   { ruta: "/", nombre: "Inicio", Icono: Home },
@@ -43,7 +45,7 @@ function useTema() {
 function BarraPestanas({ abrirBuscar }: { abrirBuscar: () => void }) {
   const [ruta, ir] = useLocation();
   const activa = PESTANAS.find(p => p.ruta !== "/" && (ruta === p.ruta || ruta.startsWith(p.ruta + "/")))?.ruta
-    ?? (ruta === "/dpi" ? "/cartera" : ruta === "/ajustes" ? "/mas" : "/");
+    ?? (ruta === "/dpi" ? "/cartera" : ruta === "/ajustes" || ruta.startsWith("/tramites") ? "/mas" : "/");
   return (
     <nav className="ap-tabbar" aria-label="Secciones">
       <div className="ap-tabs g">
@@ -111,6 +113,9 @@ function Contenido() {
               <Route path="/electa"><Electa /></Route>
               <Route path="/electa/:id"><Electa /></Route>
               <Route path="/mas"><Mas yo={yo.datos} /></Route>
+              <Route path="/tramites"><Tramites /></Route>
+              <Route path="/tramites/*"><Tramites /></Route>
+              <Route path="/notificaciones"><Notificaciones /></Route>
               <Route path="/ajustes"><Ajustes yo={yo.datos} /></Route>
               <Route><Inicio yo={yo.datos} abrirBuscar={() => setBuscar(true)} /></Route>
             </Switch>
