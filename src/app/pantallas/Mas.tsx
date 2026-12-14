@@ -1,4 +1,4 @@
-import { FileText, Inbox, Users, Sparkles, Award, Settings, Globe, BookOpen, TrainFront, Trophy, PenLine, HelpCircle, Car } from "lucide-react";
+import { FileText, Inbox, Users, Sparkles, Award, Settings, Globe, BookOpen, TrainFront, Trophy, PenLine, HelpCircle, Car, Landmark } from "lucide-react";
 import { type Yo } from "../datos";
 import { Pantalla, Fila, Avatar } from "../componentes";
 import { useFotos, avatarDe } from "../fase3";
@@ -16,6 +16,7 @@ export default function Mas({ yo }: { yo: Yo }) {
         <Fila icono={<FileText size={18} />} color="#5856d6" titulo="Trámites" sub="Partidos, certificados y renovaciones" href="/tramites" />
         <Fila icono={<Inbox size={18} />} color="#ff9500" titulo="Notificaciones" sub="Avisos y notificaciones oficiales" href="/notificaciones" />
         <Fila icono={<Car size={18} />} color="#0a84ff" titulo="Carnet de conducir" sub="Permiso B: examen y carnet" href="/carnet" />
+        <Fila icono={<Landmark size={18} />} color="#7c3aed" titulo="Vehículos y vivienda" sub="Matrícula, IVTM e IBI" href="/bienes" />
         <Fila icono={<Users size={18} />} color="#ff2d55" titulo="Familia" sub="Registro Civil: bodas y adopciones" href="/tramites?civil=1" />
         <Fila icono={<Sparkles size={18} />} color="#af52de" titulo="Rotomi" href="/carpeta?tab=rotomi" externo />
         <Fila icono={<Award size={18} />} color="#34c759" titulo="Roles" href="/carpeta?tab=roles" externo />

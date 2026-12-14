@@ -21,6 +21,7 @@ const Notificaciones = lazy(() => import("./pantallas/Notificaciones"));
 const Carnet = lazy(() => import("./pantallas/Carnet"));
 const Entrenador = lazy(() => import("./pantallas/Entrenador"));
 const Sanitaria = lazy(() => import("./pantallas/Sanitaria"));
+const Bienes = lazy(() => import("./pantallas/Bienes"));
 const Certificado = lazy(() => import("./pantallas/Certificado"));
 
 const PESTANAS = [
@@ -121,6 +122,7 @@ function Contenido() {
               <Route path="/carnet"><Carnet yo={yo.datos} /></Route>
               <Route path="/entrenador"><Entrenador yo={yo.datos} /></Route>
               <Route path="/sanitaria"><Sanitaria yo={yo.datos} /></Route>
+              <Route path="/bienes"><Bienes yo={yo.datos} /></Route>
               <Route path="/certificado"><Certificado yo={yo.datos} /></Route>
               <Route path="/electa"><Electa /></Route>
               <Route path="/electa/:id"><Electa /></Route>
