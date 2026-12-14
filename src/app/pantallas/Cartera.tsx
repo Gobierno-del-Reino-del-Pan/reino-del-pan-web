@@ -1,16 +1,24 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { motion } from "framer-motion";
-import { ChevronRight, Lock, TrainFront, Sun } from "lucide-react";
+import { ChevronRight, TrainFront, Sun, CreditCard, Car, Copy, ScanLine, QrCode } from "lucide-react";
 import { type Yo, useTarjeta, fecha, vigente, sinPrefijo } from "../datos";
-import { Hoja, Pantalla, Qr, muelle, usePantallaEncendida } from "../componentes";
+import { Hoja, Pantalla, Qr, Fila, avisar, muelle, usePantallaEncendida } from "../componentes";
+import { useBanco, useCarnet, useFotos, avatarDe, formatoTarjeta, formatoIban, caducidadTarjeta } from "../fase3";
+import { TarjetaCarnet } from "./Carnet";
 
-/** Tarjetas apiladas como en una cartera: DPI, transporte y (pronto) débito. */
+/** Tarjetas apiladas como en una cartera: DPI, transporte, débito y carnet de conducir. */
 export default function Cartera({ yo }: { yo: Yo }) {
   const [, ir] = useLocation();
   const tarjeta = useTarjeta();
   const t = tarjeta.datos;
   const [pase, setPase] = useState(false);
+  const [debito, setDebito] = useState(false);
+  const [ver, setVer] = useState(false);
+  const banco = useBanco().datos;
+  const cuenta = banco?.cuenta;
+  const carnet = useCarnet();
+  const fotos = useFotos().datos;
   usePantallaEncendida(pase);
   const dpi = yo.dpi;
   const tVigente = t ? t.activa && vigente(t.caduca_at) : false;
@@ -53,13 +61,45 @@ export default function Cartera({ yo }: { yo: Yo }) {
           <TrainFront size={26} style={{ color: "var(--acento-txt)" }} /><span style={{ flex: 1 }}><strong>Sin tarjeta de transporte</strong><small style={{ display: "block", color: "var(--tinta-2)" }}>Solicítala en el Consorcio</small></span><ChevronRight size={18} />
         </a>}
 
-        <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ ...muelle, delay: .12 }}
-          style={{ ...base, cursor: "default", background: "repeating-linear-gradient(135deg,rgba(127,127,127,.10) 0 12px,rgba(127,127,127,.04) 12px 24px)", color: "var(--tinta-2)", border: "1.5px dashed var(--linea)", boxShadow: "none" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 650 }}><span>Tarjeta de débito</span><Lock size={16} /></div>
-          <div style={{ textAlign: "center", fontSize: 14.5, lineHeight: 1.5 }}><strong style={{ color: "var(--tinta)" }}>Próximamente</strong><br />Con tu cuenta del Laboral Panian Bank e IBAN paniense.</div>
-          <div />
-        </motion.div>
+        {cuenta ? <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ ...muelle, delay: .12 }} whileTap={{ scale: .97 }} onClick={() => setDebito(true)}
+          style={{ ...base, background: "linear-gradient(135deg,#2b0a24 0%,#7a0d5c 50%,#1f9d6b 130%)", boxShadow: "0 16px 36px rgba(122,13,92,.35), inset 0 1px 0 rgba(255,255,255,.3)", opacity: cuenta.tarjetaActiva ? 1 : .6 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, fontWeight: 650 }}>
+            <span style={{ display: "flex", gap: 8, alignItems: "center" }}><img src="/app/lpb.png" alt="" width={26} height={26} style={{ borderRadius: 7, background: "#fff" }} />Laboral Panian Bank</span>
+            <span style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: ".08em" }}>{cuenta.tarjetaActiva ? "DÉBITO" : "DESACTIVADA"}</span>
+          </div>
+          <div>
+            <span style={{ display: "block", width: 40, height: 30, borderRadius: 7, background: "linear-gradient(135deg,#f1d98b,#b8913a)", boxShadow: "inset 0 0 0 1px rgba(0,0,0,.15)", marginBottom: 10 }} />
+            <div className="ap-mono" style={{ fontSize: 17, letterSpacing: ".12em" }}>{formatoTarjeta(cuenta.tarjeta)}</div>
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", fontSize: 12.5 }}>
+            <span style={{ textTransform: "uppercase", letterSpacing: ".04em", fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "65%" }}>{banco?.titular || `@${yo.username}`}</span>
+            <span><small style={{ opacity: .7, fontSize: 9, display: "block" }}>CADUCA</small><b className="ap-mono">{caducidadTarjeta(cuenta.tarjetaCaduca)}</b></span>
+          </div>
+        </motion.div> : <button onClick={() => ir("/banco")} className="g ap-tarjeta" style={{ display: "flex", alignItems: "center", gap: 12, textAlign: "left" }}>
+          <CreditCard size={26} style={{ color: "var(--acento-txt)" }} /><span style={{ flex: 1 }}><strong>Tarjeta de débito</strong><small style={{ display: "block", color: "var(--tinta-2)" }}>Abre tu cuenta Aiяǝ en Banco para tenerla</small></span><ChevronRight size={18} />
+        </button>}
+
+        {carnet.datos?.carnet ? <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ ...muelle, delay: .18 }}>
+          <TarjetaCarnet yo={yo} carnet={carnet.datos.carnet} foto={avatarDe(yo, fotos, "documentos", 512)} onClick={() => ir("/carnet")} />
+        </motion.div> : <button onClick={() => ir("/carnet")} className="g ap-tarjeta" style={{ display: "flex", alignItems: "center", gap: 12, textAlign: "left" }}>
+          <Car size={26} style={{ color: "var(--acento-txt)" }} /><span style={{ flex: 1 }}><strong>Carnet de conducir B</strong><small style={{ display: "block", color: "var(--tinta-2)" }}>Examen de 5 preguntas, gratis</small></span><ChevronRight size={18} />
+        </button>}
       </div>
+
+      <Hoja abierta={debito} cerrar={() => { setDebito(false); setVer(false); }} titulo="Tarjeta de débito">
+        {cuenta && <div style={{ display: "grid", gap: 12 }}>
+          <div className="g ap-lista">
+            <Fila titulo="Número" derecha={<span className="ap-mono">{formatoTarjeta(cuenta.tarjeta, ver)}</span>} onClick={() => setVer(v => !v)} flecha={false} />
+            <Fila titulo="Caduca" derecha={<span className="ap-mono">{caducidadTarjeta(cuenta.tarjetaCaduca)}</span>} flecha={false} />
+            <Fila titulo="Titular" derecha={banco?.titular || `@${yo.username}`} flecha={false} />
+            <Fila titulo="IBAN" sub={<span className="ap-mono">{formatoIban(cuenta.iban)}</span>} onClick={() => { void navigator.clipboard?.writeText(cuenta.iban); avisar("IBAN copiado"); }} derecha={<Copy size={16} />} flecha={false} />
+          </div>
+          {cuenta.tarjetaActiva ? <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            <button className="ap-btn" onClick={() => ir("/banco?accion=pagar")}><ScanLine size={19} />Pagar con QR</button>
+            <button className="ap-btn ap-btn-2" onClick={() => ir("/banco?accion=cobrar")}><QrCode size={19} />Cobrar</button>
+          </div> : <p className="ap-aviso" style={{ margin: 0 }}>La tarjeta está desactivada. Actívala en Banco › Seguridad.</p>}
+        </div>}
+      </Hoja>
 
       <Hoja abierta={pase} cerrar={() => setPase(false)} titulo="Pase de transporte">
         {t && <div style={{ textAlign: "center" }}>

@@ -1,7 +1,7 @@
 import { Component, useEffect, useMemo, useRef, useState } from "react";
 import type { ErrorInfo, FormEvent, ReactNode } from "react";
 import { ChevronLeft, Download, FileSignature, FileText, History, Megaphone, Play, RefreshCw, Search, ShieldAlert, Terminal, Vote, X } from "lucide-react";
-import { AvisosAdmin, CSS_ADMIN_CIUDADANIA } from "./AdminCiudadania";
+import { AvisosAdmin, FotosAireAdmin, CSS_ADMIN_CIUDADANIA } from "./AdminCiudadania";
 import { CSS_ADMIN_FIRMA, NotificacionesAdmin } from "./AdminFirma";
 
 type Opcion = { nombre: string; valor: string | number };
@@ -477,7 +477,7 @@ function Panel() {
       <button type="button" role="tab" aria-selected={vista === "comandos"} onClick={() => setVista("comandos")}><Terminal size={15} />Todos los comandos</button>
     </div>
 
-    {vista === "tramites" ? <div><p className="gst-sub" style={{ marginTop: 0 }}>Los trámites, las notificaciones firmadas, los requerimientos y las resoluciones se gestionan ahora en la <b>Sede de Tramitación</b>, junto con staff y funcionarios. Allí tienes la bandeja, la derivación a administración y tus 3 firmas.</p><a className="cp-btn" href="/tramitacion">Abrir la Sede de Tramitación</a></div> : vista === "notificaciones" ? <NotificacionesAdmin /> : vista === "avisos" ? <AvisosAdmin /> : vista === "elecciones"
+    {vista === "tramites" ? <div><p className="gst-sub" style={{ marginTop: 0 }}>Los trámites, las notificaciones firmadas, los requerimientos y las resoluciones se gestionan ahora en la <b>Sede de Tramitación</b>, junto con staff y funcionarios. Allí tienes la bandeja, la derivación a administración y tus 3 firmas.</p><a className="cp-btn" href="/tramitacion">Abrir la Sede de Tramitación</a></div> : vista === "notificaciones" ? <NotificacionesAdmin /> : vista === "avisos" ? <><AvisosAdmin /><FotosAireAdmin /></> : vista === "elecciones"
       ? <Elecciones bot={estado?.bots.find(b => b.id === "estado") ?? null} cargando={!estado && !errorCarga} lanzar={lanzar} version={terminadas} />
       : sel
       ? <Formulario bot={sel.bot} cmd={sel.cmd} servidor={servidor} onVolver={() => setSel(null)}

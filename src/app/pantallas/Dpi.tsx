@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { QrCode, RefreshCw, ShieldCheck, UserRound, IdCard, Cake, WifiOff, RotateCw } from "lucide-react";
-import { type Yo, api, fecha, vigente, sinPrefijo } from "../datos";
-import { Avatar, Hoja, Pantalla, Qr, Fila, muelle, usePantallaEncendida } from "../componentes";
+import { QrCode, RefreshCw, ShieldCheck, UserRound, IdCard, Cake, WifiOff, Camera } from "lucide-react";
+import { type Yo, type DPI, api, aFecha, fecha, vigente, sinPrefijo } from "../datos";
+import { useFotos, avatarDe } from "../fase3";
+import { EditarFoto } from "../fase3ui";
+import { Hoja, Pantalla, Qr, Fila, usePantallaEncendida } from "../componentes";
 
 type Modo = "edad" | "simple" | "completo";
 const MODOS: { v: Modo; t: string; d: string; I: typeof Cake }[] = [
@@ -11,6 +13,27 @@ const MODOS: { v: Modo; t: string; d: string; I: typeof Cake }[] = [
   { v: "completo", t: "DPI completo", d: "Todo lo anterior más región y fecha de emisión.", I: IdCard },
 ];
 const genero = (g?: string | null) => !g ? "—" : /^m(asc|$)|^h/i.test(g) ? "M" : /^f|^muj/i.test(g) ? "F" : g;
+const cara = { position: "absolute", inset: 0, backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", borderRadius: "4.5cqw", overflow: "hidden",
+  padding: "3.8cqw 4.2cqw", color: "#2a1735", boxShadow: "0 16px 40px rgba(74,33,112,.28), inset 0 0 0 1px rgba(255,255,255,.7)" } as const;
+
+function Campo({ k, v, ancho }: { k: string; v: string; ancho?: boolean }) {
+  return <div style={{ gridColumn: ancho ? "1 / -1" : undefined, minWidth: 0 }}>
+    <div style={{ opacity: .6, fontWeight: 650, textTransform: "uppercase", letterSpacing: ".05em", fontSize: "2.2cqw" }}>{k}</div>
+    <div style={{ fontSize: ancho ? "4cqw" : "3.6cqw", fontWeight: 720, lineHeight: 1.15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v}</div>
+  </div>;
+}
+
+/** Zona de lectura mecánica (3 líneas de 30, como un documento TD1). */
+function mrz(dpi: DPI) {
+  const limpio = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, "<");
+  const aaMMdd = (d?: string | null) => { const f = aFecha(d); return f ? `${String(f.getFullYear()).slice(-2)}${String(f.getMonth() + 1).padStart(2, "0")}${String(f.getDate()).padStart(2, "0")}` : "<<<<<<"; };
+  const g = genero(dpi.genero);
+  return [
+    `IDPAN${limpio(sinPrefijo(dpi.dpi_number))}`.padEnd(30, "<").slice(0, 30),
+    `${aaMMdd(dpi.fecha_nac)}<${g === "M" || g === "F" ? g : "<"}${aaMMdd(dpi.valid_until)}<PAN`.padEnd(30, "<").slice(0, 30),
+    `${limpio(dpi.apellidos)}<<${limpio(dpi.nombre)}`.padEnd(30, "<").slice(0, 30),
+  ];
+}
 
 export default function Dpi({ yo }: { yo: Yo }) {
   const dpi = yo.dpi;
@@ -20,6 +43,11 @@ export default function Dpi({ yo }: { yo: Yo }) {
   const [qr, setQr] = useState<{ url: string; fin: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ahora, setAhora] = useState(Date.now());
+  const fotos = useFotos();
+  const [editarFoto, setEditarFoto] = useState(false);
+  const foto = avatarDe(yo, fotos.datos, "documentos", 512);
+  const [fotoMal, setFotoMal] = useState(false);
+  useEffect(() => setFotoMal(false), [foto]);
   usePantallaEncendida(!!modo);
 
   const pedir = useCallback(async (m: Modo) => {
@@ -49,33 +77,59 @@ export default function Dpi({ yo }: { yo: Yo }) {
       {/* Tarjeta que se gira al tocarla */}
       <div style={{ perspective: 1200 }}>
         <motion.div onClick={() => setVuelta(v => !v)} animate={{ rotateY: vuelta ? 180 : 0 }} transition={{ type: "spring", stiffness: 160, damping: 22 }}
-          style={{ position: "relative", aspectRatio: "1.586", transformStyle: "preserve-3d", cursor: "pointer" }} aria-label="Girar el documento" role="button">
-          <div style={{ position: "absolute", inset: 0, backfaceVisibility: "hidden", borderRadius: 20, overflow: "hidden", padding: 14, color: "#2a1735",
-            background: "linear-gradient(140deg,#f6eefc 0%,#eadcf6 45%,#f6dbe8 100%)", boxShadow: "0 16px 40px rgba(74,33,112,.28), inset 0 0 0 1px rgba(255,255,255,.7)" }}>
-            <img src="/logo.png" alt="" style={{ position: "absolute", right: 10, top: 34, width: 130, opacity: .08 }} />
-            <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 10.5, fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase", color: "#5b2a86" }}>
-              <img src="/logo.png" alt="" width={22} height={22} />Estado Paniense · Documento Paniense de Identidad</div>
-            <div style={{ display: "grid", gridTemplateColumns: "31% 1fr", gap: 12, marginTop: 10 }}>
-              <div style={{ aspectRatio: ".78", borderRadius: 10, overflow: "hidden", background: "#d9c7e6", display: "grid", placeItems: "center" }}>
-                <Avatar id={yo.id} avatar={yo.avatar} tam={88} />
+          style={{ position: "relative", aspectRatio: "1.586", transformStyle: "preserve-3d", cursor: "pointer", containerType: "inline-size" }} aria-label="Girar el documento" role="button">
+          {/* Anverso */}
+          <div style={{ ...cara, background: "linear-gradient(140deg,#f6eefc 0%,#eadcf6 45%,#f6dbe8 100%)", display: "grid", gridTemplateRows: "auto 1fr auto", gap: "3.5cqw" }}>
+            <img src="/logo.png" alt="" style={{ position: "absolute", right: "-4cqw", top: "18cqw", width: "42cqw", opacity: .07 }} />
+            <div style={{ display: "flex", alignItems: "center", gap: "2cqw", color: "#5b2a86" }}>
+              <img src="/logo.png" alt="" style={{ width: "7cqw", height: "7cqw" }} />
+              <div style={{ lineHeight: 1.15, minWidth: 0 }}>
+                <div style={{ fontSize: "3.3cqw", fontWeight: 800, letterSpacing: ".05em" }}>ESTADO PANIENSE</div>
+                <div style={{ fontSize: "2.4cqw", fontWeight: 600, opacity: .8, letterSpacing: ".03em" }}>DOCUMENTO PANIENSE DE IDENTIDAD</div>
               </div>
-              <div style={{ display: "grid", gap: 5, fontSize: 10, alignContent: "start" }}>
-                {[["Apellidos", dpi.apellidos], ["Nombre", dpi.nombre], ["Sexo · Nacimiento", `${genero(dpi.genero)} · ${fecha(dpi.fecha_nac)}`], ["Validez", fecha(dpi.valid_until)]].map(([k, v]) =>
-                  <div key={k}><div style={{ opacity: .6, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".04em", fontSize: 8.5 }}>{k}</div><div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.15 }}>{v}</div></div>)}
+              <b style={{ marginLeft: "auto", fontSize: "5.5cqw", letterSpacing: ".06em" }}>DPI</b>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "30% 1fr", gap: "3.5cqw", minHeight: 0 }}>
+              <div style={{ borderRadius: "2.2cqw", overflow: "hidden", background: "#d9c7e6", boxShadow: "inset 0 0 0 1px rgba(91,42,134,.15)" }}>
+                {foto && !fotoMal ? <img src={foto} alt="" onError={() => setFotoMal(true)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  : <div style={{ height: "100%", display: "grid", placeItems: "center" }}><UserRound style={{ width: "50%", height: "50%", opacity: .35 }} /></div>}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "2.2cqw 3cqw", alignContent: "start", minWidth: 0 }}>
+                <Campo k="Apellidos" v={dpi.apellidos} ancho />
+                <Campo k="Nombre" v={dpi.nombre} ancho />
+                <Campo k="Sexo" v={genero(dpi.genero)} />
+                <Campo k="Nacionalidad" v="PAN" />
+                <Campo k="Nacimiento" v={fecha(dpi.fecha_nac)} />
+                <Campo k="Validez" v={fecha(dpi.valid_until)} />
               </div>
             </div>
-            <div className="ap-mono" style={{ position: "absolute", left: 14, bottom: 11, fontSize: 14, fontWeight: 700, color: "#5b2a86" }}>{sinPrefijo(dpi.dpi_number)}</div>
-            <RotateCw size={14} style={{ position: "absolute", right: 12, bottom: 12, opacity: .45 }} />
+            <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 8 }}>
+              <div className="ap-mono" style={{ fontSize: "5cqw", fontWeight: 750, color: "#5b2a86", lineHeight: 1 }}>{sinPrefijo(dpi.dpi_number)}</div>
+              <div style={{ textAlign: "right", lineHeight: 1 }}>
+                <div style={{ fontFamily: "'Brush Script MT','Segoe Script',cursive", fontSize: "4.6cqw", color: "#3c2252", opacity: .85 }}>{dpi.nombre.split(" ")[0]} {dpi.apellidos.split(" ")[0]}</div>
+                <div style={{ fontSize: "2cqw", opacity: .5, textTransform: "uppercase", letterSpacing: ".05em", marginTop: 2 }}>Firma del titular</div>
+              </div>
+            </div>
           </div>
-          <div style={{ position: "absolute", inset: 0, backfaceVisibility: "hidden", transform: "rotateY(180deg)", borderRadius: 20, overflow: "hidden", padding: 14, color: "#2a1735",
-            background: "linear-gradient(140deg,#efe4f7,#f6dbe8)", boxShadow: "0 16px 40px rgba(74,33,112,.28)", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-            <div style={{ fontSize: 11, display: "grid", gap: 4 }}>
-              <div><b>Región:</b> {dpi.region || "—"}</div>
-              <div><b>Expedido:</b> {fecha(dpi.issued_at)}</div>
-              <div><b>Titular en Discord:</b> @{yo.username}</div>
+
+          {/* Reverso */}
+          <div style={{ ...cara, transform: "rotateY(180deg)", background: "linear-gradient(140deg,#efe4f7,#f6dbe8)", display: "grid", gridTemplateRows: "1fr auto", gap: "3cqw" }}>
+            <img src="/logo.png" alt="" style={{ position: "absolute", left: "34%", top: "8%", width: "30cqw", opacity: .06 }} />
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 27%", gap: "3cqw", minHeight: 0 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "2.2cqw 3cqw", alignContent: "start" }}>
+                <Campo k="Región" v={dpi.region || "—"} ancho />
+                <Campo k="Expedición" v={fecha(dpi.issued_at)} />
+                <Campo k="Caducidad" v={fecha(dpi.valid_until)} />
+                <Campo k="Titular en Discord" v={`@${yo.username}`} ancho />
+                <Campo k="Autoridad" v="CPNP · Estado Paniense" ancho />
+              </div>
+              <div style={{ display: "grid", alignContent: "start", justifyItems: "center", gap: "1.5cqw" }}>
+                <div style={{ background: "#fff", borderRadius: "2cqw", padding: "1.2cqw", width: "100%" }}><Qr texto={estatico} tam={90} /></div>
+                <span style={{ fontSize: "2cqw", opacity: .6, textAlign: "center", lineHeight: 1.2 }}>Verificar documento</span>
+              </div>
             </div>
-            <div className="ap-mono" style={{ fontSize: 10.5, lineHeight: 1.5, background: "rgba(255,255,255,.55)", borderRadius: 8, padding: "6px 8px", wordBreak: "break-all" }}>
-              {`IDPAN<<${sinPrefijo(dpi.dpi_number).replace(/\W/g, "")}`.padEnd(30, "<")}<br />{`${dpi.apellidos.toUpperCase().replace(/\s+/g, "<")}<<${dpi.nombre.toUpperCase().replace(/\s+/g, "<")}`.padEnd(30, "<").slice(0, 30)}
+            <div className="ap-mono" style={{ fontSize: "3.25cqw", lineHeight: 1.35, letterSpacing: ".11em", background: "rgba(255,255,255,.6)", borderRadius: "2cqw", padding: "1.6cqw 2.4cqw", whiteSpace: "pre", overflow: "hidden", color: "#2a1735" }}>
+              {mrz(dpi).join("\n")}
             </div>
           </div>
         </motion.div>
@@ -92,6 +146,10 @@ export default function Dpi({ yo }: { yo: Yo }) {
         <Fila titulo="Expedición" derecha={fecha(dpi.issued_at)} flecha={false} />
         <Fila titulo="Validez" derecha={fecha(dpi.valid_until)} flecha={false} />
       </div>
+      <div className="g ap-lista" style={{ marginTop: 12 }}>
+        <Fila icono={<Camera size={18} />} titulo="Cambiar la foto" sub={fotos.datos?.documentos ? "Usas una foto subida en Aiяǝ" : "Usas tu foto de Discord"} onClick={() => setEditarFoto(true)} />
+      </div>
+      <EditarFoto abierta={editarFoto} cerrar={() => setEditarFoto(false)} fotos={fotos.datos} cambiada={fotos.recargar} />
 
       {/* Elegir qué enseñar */}
       <Hoja abierta={elegir} cerrar={() => setElegir(false)} titulo="¿Qué quieres enseñar?">

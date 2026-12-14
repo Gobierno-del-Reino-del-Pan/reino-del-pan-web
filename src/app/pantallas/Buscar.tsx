@@ -7,7 +7,12 @@ type Entrada = { t: string; d: string; ruta: string; web?: boolean; claves: stri
 const INDICE: Entrada[] = [
   { t: "Mi DPI", d: "Ver y enseñar tu documento", ruta: "/dpi", claves: "dni documento identidad qr mostrar edad" },
   { t: "Cartera", d: "DPI y tarjeta de transporte", ruta: "/cartera", claves: "wallet tarjeta transporte consorcio abono" },
-  { t: "Banco", d: "Saldo y BuckMe", ruta: "/banco", claves: "dinero saldo panes lpb laboral buckme enviar bizum" },
+  { t: "Banco", d: "Saldo, IBAN y BuckMe", ruta: "/banco", claves: "dinero saldo panedas paneda lpb laboral buckme enviar bizum iban transferencia pedir" },
+  { t: "Pagar con QR", d: "Escanea un cobro de BuckMe", ruta: "/banco?accion=pagar", claves: "pagar qr escanear tarjeta debito" },
+  { t: "Cobrar con QR", d: "Crea un QR para que te paguen", ruta: "/banco?accion=cobrar", claves: "cobrar qr recibir dinero" },
+  { t: "Carnet de conducir", d: "Examen del permiso B", ruta: "/carnet", claves: "carnet conducir permiso b coche examen autoescuela" },
+  { t: "Cambiar foto", d: "Perfil y documentos", ruta: "/ajustes", claves: "foto avatar imagen perfil dpi" },
+  { t: "Colores de la app", d: "Tema y color", ruta: "/ajustes", claves: "tema color oscuro claro apariencia" },
   { t: "Votaciones", d: "Electa", ruta: "/electa", claves: "votar elecciones referendum electa" },
   { t: "Ajustes", d: "Tema, privacidad y sesión", ruta: "/ajustes", claves: "configuracion tema oscuro claro saldo notificaciones cerrar sesion" },
   { t: "Trámites", d: "Solicitudes y expedientes", ruta: "/tramites", claves: "tramite solicitud expediente registro escrito instancia" },
@@ -44,7 +49,7 @@ export default function Buscar({ abierta, cerrar }: { abierta: boolean; cerrar: 
           onKeyDown={e => { if (e.key === "Enter" && res[0]) abrir(res[0]); }} />
       </label>
       <div className="g ap-lista">
-        {res.map(e => <Fila key={e.ruta} titulo={e.t} sub={e.d} onClick={() => abrir(e)} derecha={e.web ? <small>web</small> : undefined} />)}
+        {res.map(e => <Fila key={e.t} titulo={e.t} sub={e.d} onClick={() => abrir(e)} derecha={e.web ? <small>web</small> : undefined} />)}
         {!res.length && <div className="ap-vacio">Nada encontrado para «{q}».</div>}
       </div>
     </Hoja>

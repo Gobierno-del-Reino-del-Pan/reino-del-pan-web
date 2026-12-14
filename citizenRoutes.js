@@ -11,6 +11,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { montarEstado } from './estadoRoutes.js';
+import { montarAire } from './aireRoutes.js';
 
 const BRIDGE_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'registro_civil_bridge.py');
 const DISCORD_ID = /^\d{15,22}$/;
@@ -398,6 +399,7 @@ export function createCitizenRouter({ supabaseAdmin, getViewerId, guildId = proc
 
   // Bandeja, historial, trámites, Hacienda, antecedentes, transparencia y push.
   montarEstado(router, { supabaseAdmin, guildId, appError, requireResult });
+  montarAire(router, { supabaseAdmin, appError, requireResult });
 
   router.use((error, req, res, next) => {
     const err = asError(error);

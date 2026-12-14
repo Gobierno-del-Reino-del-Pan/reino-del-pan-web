@@ -4,7 +4,7 @@
  * - Algunos datos de la Carpeta se guardan para verlos sin conexión; se borran al cerrar sesión.
  * - Recibe las notificaciones push y abre la página indicada al pulsarlas.
  */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const ESTATICOS = `estado-estaticos-${VERSION}`;
 const PAGINAS = `estado-paginas-${VERSION}`;
 const DATOS = `estado-datos-${VERSION}`;
@@ -16,6 +16,7 @@ const API_OFFLINE = [
   '/api/me', '/api/citizen/resumen', '/api/citizen/bandeja', '/api/citizen/profile',
   '/api/citizen/progress', '/api/citizen/tramites', '/api/citizen/historial', '/api/citizen/theme',
   '/api/transporte/tarjeta', '/api/citizen/economy', '/api/citizen/notificaciones-oficiales', '/api/registro/expedientes', '/api/electoral/procesos-abiertos',
+  '/api/citizen/aire/carnet', '/api/citizen/aire/fotos',
 ];
 
 self.addEventListener('install', event => {

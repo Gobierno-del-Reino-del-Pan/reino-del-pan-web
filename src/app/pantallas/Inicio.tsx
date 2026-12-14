@@ -4,10 +4,12 @@ import { motion } from "framer-motion";
 import { Bell, Eye, EyeOff, Copy, Vote, ShieldCheck, ShieldAlert, Gavel, ChevronRight, Sparkles, Trophy, Coins, CreditCard, QrCode, FileText, Send } from "lucide-react";
 import { type Yo, useResumen, useProgreso, useEconomia, usePerfil, useAjustes, num, pb, ocultarDpi, sinPrefijo, saludo, vigente, fecha } from "../datos";
 import { Avatar, Pokemon, Pantalla, avisar, muelle } from "../componentes";
+import { useFotos, avatarDe } from "../fase3";
 
 const entrar = (i: number) => ({ initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { ...muelle, delay: .03 * i } });
 
 export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () => void }) {
+  const miFoto = avatarDe(yo, useFotos().datos, "perfil", 256);
   const [, ir] = useLocation();
   const resumen = useResumen();
   const progreso = useProgreso();
@@ -33,13 +35,13 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
   );
 
   return (
-    <Pantalla titulo="Inicio" derecha={campana} izquierda={<Avatar id={yo.id} avatar={yo.avatar} tam={36} />}
+    <Pantalla titulo="Inicio" derecha={campana} izquierda={<Avatar id={yo.id} avatar={miFoto} tam={36} />}
       sub={`${saludo()}, ${nombre}`}>
       <div className="ap-stack">
         {/* Identidad */}
         <motion.section {...entrar(0)} className="g ap-tarjeta" style={{ overflow: "hidden" }}>
           <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
-            <Avatar id={yo.id} avatar={yo.avatar} tam={62} />
+            <Avatar id={yo.id} avatar={miFoto} tam={62} />
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontSize: 20, fontWeight: 720, letterSpacing: "-.01em", lineHeight: 1.2 }}>{dpi ? `${dpi.nombre} ${dpi.apellidos}` : yo.username}</div>
               <div style={{ color: "var(--tinta-2)", fontSize: 14, marginTop: 2 }}>@{yo.username}{dpi?.region ? ` · ${dpi.region}` : ""}</div>
@@ -119,8 +121,8 @@ export default function Inicio({ yo, abrirBuscar }: { yo: Yo; abrirBuscar: () =>
 
           <motion.div {...entrar(5)} className="g ap-tarjeta" onClick={() => cambiar({ ocultarSaldos: !ocultarSaldos })} role="button" tabIndex={0} aria-label="Mostrar u ocultar saldo">
             <span style={{ color: "var(--tinta-2)", fontSize: 13, fontWeight: 600, display: "flex", gap: 6, alignItems: "center" }}><Coins size={15} />Dinero total {ocultarSaldos ? <EyeOff size={13} /> : <Eye size={13} />}</span>
-            <div className={ocultarSaldos ? "ap-oculto" : ""} style={{ fontSize: 26, fontWeight: 740, marginTop: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{e?.economy ? num(total) : "—"}</div>
-            <div style={{ fontSize: 12, color: "var(--tinta-3)" }}>Panes · efectivo + banco</div>
+            <div className={ocultarSaldos ? "ap-oculto" : ""} style={{ fontSize: 26, fontWeight: 740, marginTop: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{e?.economy ? <>{num(total)} Ᵽ</> : "—"}</div>
+            <div style={{ fontSize: 12, color: "var(--tinta-3)" }}>Panedas · efectivo + banco</div>
           </motion.div>
 
           {perfil.datos?.pokemon_favorito && <motion.div {...entrar(6)} className="g ap-tarjeta" style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 14 }}>

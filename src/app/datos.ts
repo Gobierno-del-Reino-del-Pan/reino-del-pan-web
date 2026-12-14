@@ -107,9 +107,12 @@ export const usePerfil = () => useDatos<{ pokemon_favorito: string | null } | nu
 export const useBandeja = () => useDatos<Notificacion[]>("/api/citizen/bandeja", { transformar: j => (j as { notificaciones: Notificacion[] }).notificaciones || [] });
 
 // ── Ajustes del dispositivo ────────────────────────────────────────────────
-export type Ajustes = { tema: "sistema" | "claro" | "oscuro"; ocultarSaldos: boolean; menosMovimiento: boolean };
+export type Ajustes = {
+  tema: "sistema" | "claro" | "oscuro"; ocultarSaldos: boolean; menosMovimiento: boolean;
+  color: "morado" | "azul" | "verde" | "rosa" | "naranja" | "grafito"; estiloBanco: "lpb" | "ruralpan" | "caixapan";
+};
 const AJ = "cp-ajustes";
-const porDefecto: Ajustes = { tema: "sistema", ocultarSaldos: false, menosMovimiento: false };
+const porDefecto: Ajustes = { tema: "sistema", ocultarSaldos: false, menosMovimiento: false, color: "morado", estiloBanco: "lpb" };
 let ajustes: Ajustes = (() => { try { return { ...porDefecto, ...JSON.parse(localStorage.getItem(AJ) || "{}") }; } catch { return porDefecto; } })();
 const oyentesAj = new Set<() => void>();
 export function useAjustes(): [Ajustes, (cambio: Partial<Ajustes>) => void] {
@@ -133,6 +136,7 @@ export const fecha = (d?: string | null) => aFecha(d)?.toLocaleDateString("es-ES
 export const fechaCorta = (d?: string | null) => aFecha(d)?.toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" }) ?? "—";
 export const vigente = (hasta?: string | null) => { const f = aFecha(hasta); return !f || f > new Date(); };
 export const num = (n?: number | null) => Number(n || 0).toLocaleString("es-ES");
+export const pd = (n?: number | null) => `${num(n)} Ᵽ`;
 export const pb = (v?: number | string | null) => Number(String(v ?? "0").split(",")[0]) || 0;
 export const sinPrefijo = (dpi: string) => dpi.replace(/^DPI - /, "");
 export const ocultarDpi = (v: string) => { const s = sinPrefijo(v); return s.length < 5 ? "••••" : `${"•".repeat(Math.min(8, s.length - 4))}${s.slice(-4)}`; };
