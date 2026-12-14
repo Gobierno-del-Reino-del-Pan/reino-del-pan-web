@@ -5,20 +5,59 @@
   "description": "Tu DPI, tu cartera, tus trámites, el banco y Electa del Estado Paniense.",
   "lang": "es",
   "dir": "ltr",
-  "start_url": "/app?origen=app",
-  "scope": "/",
+  "start_url": "/app/?origen=app",
+  "scope": "/app/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0d0a10",
   "theme_color": "#0d0a10",
-  "categories": ["lifestyle", "social", "utilities"],
+  "categories": [
+    "lifestyle",
+    "social",
+    "utilities"
+  ],
   "icons": [
-    { "src": "/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/app/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/app/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/app/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/app/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Mostrar mi DPI", "short_name": "DPI", "url": "/app/dpi", "icons": [{ "src": "/app/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Cartera", "short_name": "Cartera", "url": "/app/cartera", "icons": [{ "src": "/app/icon-192.png", "sizes": "192x192" }] }
+    {
+      "name": "Mostrar mi DPI",
+      "short_name": "DPI",
+      "url": "/app/dpi",
+      "icons": [
+        {
+          "src": "/app/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Cartera",
+      "short_name": "Cartera",
+      "url": "/app/cartera",
+      "icons": [
+        {
+          "src": "/app/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

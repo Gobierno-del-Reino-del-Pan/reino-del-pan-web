@@ -26,7 +26,7 @@ export default function Ajustes({ yo }: { yo: Yo }) {
   }
   function salir() {
     borrarDatosLocales(); borrarDatosSinConexion();
-    location.href = "/auth/logout?volver=/app";
+    location.href = "/auth/logout?volver=/app/";
   }
 
   return (
