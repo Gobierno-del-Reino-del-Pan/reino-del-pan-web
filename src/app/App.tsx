@@ -2,10 +2,9 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Router, Route, Switch, useLocation } from "wouter";
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
-import { Home, Wallet, Landmark, Vote, LayoutGrid, Search, WifiOff, LogIn, Download, Share } from "lucide-react";
-import { useInstalacion } from "../pwa";
+import { Home, Wallet, Landmark, Vote, LayoutGrid, Search, WifiOff, LogIn } from "lucide-react";
 import { useAjustes, useYo, hace } from "./datos";
-import { Avisos, muelle } from "./componentes";
+import { Avisos, Instalar, muelle } from "./componentes";
 import Inicio from "./pantallas/Inicio";
 import Buscar from "./pantallas/Buscar";
 
@@ -60,15 +59,6 @@ function BarraPestanas({ abrirBuscar }: { abrirBuscar: () => void }) {
       <button className="ap-lupa g" onClick={abrirBuscar} aria-label="Buscar"><Search size={23} strokeWidth={1.9} /></button>
     </nav>
   );
-}
-
-/** Instalar Aiяǝ como app propia (independiente de la web y de la Carpeta). */
-function Instalar() {
-  const { estado, instalar } = useInstalacion();
-  if (estado === "disponible") return <button className="ap-btn ap-btn-2" style={{ marginTop: 10 }} onClick={() => void instalar()}><Download size={18} />Instalar Aiяǝ</button>;
-  if (estado === "ios") return <p style={{ fontSize: 13, color: "var(--tinta-2)", lineHeight: 1.5, margin: "14px 0 0" }}>
-    Para instalarla en el iPhone: toca <Share size={14} style={{ display: "inline", verticalAlign: "-2px" }} /> <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>.</p>;
-  return null;
 }
 
 function Entrar({ sinRed }: { sinRed: boolean }) {

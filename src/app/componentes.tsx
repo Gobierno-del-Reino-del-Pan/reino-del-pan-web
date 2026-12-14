@@ -1,7 +1,8 @@
 // Piezas comunes de la app: pantalla con título grande, hojas, filas, interruptores y QR.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X, Download, Share } from "lucide-react";
+import { useInstalacion, esStandalone } from "../pwa";
 import QRCode from "qrcode";
 import { useLocation } from "wouter";
 
@@ -165,4 +166,17 @@ export function Avatar({ id, avatar, tam = 44 }: { id?: string; avatar?: string 
   return <span style={{ width: tam, height: tam, borderRadius: "50%", overflow: "hidden", flexShrink: 0, display: "grid", placeItems: "center", background: "linear-gradient(135deg,var(--acento),var(--acento-2))", boxShadow: "0 0 0 2px var(--vidrio-borde)" }}>
     {url && !mal ? <img src={url} alt="" width={tam} height={tam} onError={() => setMal(true)} /> : <img src="/logo.png" alt="" className="ap-escudo-blanco" width={tam * .62} height={tam * .62} />}
   </span>;
+}
+
+const esAndroid = () => typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+/** Instalar Aiяǝ como app propia (botón, instrucciones de iPhone o aviso de Android). */
+export function Instalar({ margen = 10 }: { margen?: number }) {
+  const { estado, instalar } = useInstalacion();
+  const texto = { fontSize: 13, color: "var(--tinta-2)", lineHeight: 1.5, margin: `${margen + 4}px 0 0` } as const;
+  if (estado === "disponible") return <button className="ap-btn ap-btn-2" style={{ marginTop: margen }} onClick={() => void instalar()}><Download size={18} />Instalar Aiяǝ</button>;
+  if (estado === "ios") return <p style={texto}>Para instalarla en el iPhone: toca <Share size={14} style={{ display: "inline", verticalAlign: "-2px" }} /> <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>.</p>;
+  // En Android, si ya está instalada la app «Estado Paniense» (la web), Chrome cree que Aiяǝ también lo está.
+  if (estado === "no" && esAndroid() && !esStandalone()) return <p style={texto}>
+    ¿Chrome no te deja instalarla o dice que «ya está instalada»? Desinstala primero la app <b>Estado Paniense</b> (Carpeta Ciudadana) y vuelve a esta página: menú <b>⋮</b> → <b>Instalar aplicación</b>.</p>;
+  return null;
 }
