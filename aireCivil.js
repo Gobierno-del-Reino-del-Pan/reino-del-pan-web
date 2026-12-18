@@ -11,7 +11,8 @@
  *   POST /aire/civil/propuestas/:id/(aceptar|rechazar|cancelar)
  *   POST /aire/civil/divorcio {confirmar:true}
  *
- * Los roles de partido los pone el bot en su sincronización (cada 5 min).
+ * El rol de Discord del partido se pone (o se quita) en el momento; si Discord
+ * falla, el bot lo corrige en su sincronización (cada 5 min).
  * Las actas se guardan igual que las del bot (AEAT.py) y su certificado se
  * notifica a las dos personas.
  */
@@ -19,6 +20,7 @@ import { randomBytes } from 'node:crypto';
 import { notificar } from './push.js';
 import { buscarPersonas } from './buscarPersonas.js';
 import { fotosDe } from './fotos.js';
+import { discord } from './registroDiscord.js';
 
 const DISCORD_ID = /^\d{15,22}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -127,18 +129,37 @@ export function montarAireCivil(router, { supabaseAdmin: db, guildId, appError, 
     } catch (e) { next(e); }
   });
 
+  /** Pone o quita el rol del partido. Devuelve false si no se pudo (lo arregla el bot). */
+  async function rolPartido(usuario, siglas, poner) {
+    try {
+      const fila = requireResult(await db.from('electa_partidos').select('discord_role_id')
+        .eq('guild_id', guild).eq('siglas', siglas).limit(1))?.[0];
+      const rol = String(fila?.discord_role_id || '');
+      if (!DISCORD_ID.test(rol) || rol === String(guild)) return false;
+      await discord(poner ? 'PUT' : 'DELETE', `/guilds/${guild}/members/${usuario}/roles/${rol}`);
+      return true;
+    } catch (e) {
+      console.warn('[partidos] rol', poner ? 'alta' : 'baja', siglas, e.status || e.message);
+      return false;
+    }
+  }
+
   router.post('/aire/partidos/afiliarme', async (req, res, next) => {
     try {
       const siglas = String(req.body?.siglas || '').toUpperCase();
       if (!/^[A-Z0-9-]{2,10}$/.test(siglas)) throw appError(400, 'Elige un partido.');
       const r = await rpc('aire_partido_afiliar', { p_usuario: req.citizenId, p_siglas: siglas, p_guild: guild });
-      res.status(201).json({ partido: r });
+      const rol = await rolPartido(req.citizenId, r.siglas, true);
+      res.status(201).json({ partido: r, rol });
     } catch (e) { next(e); }
   });
 
   router.post('/aire/partidos/baja', async (req, res, next) => {
-    try { res.json({ partido: await rpc('aire_partido_baja', { p_usuario: req.citizenId, p_guild: guild }) }); }
-    catch (e) { next(e); }
+    try {
+      const r = await rpc('aire_partido_baja', { p_usuario: req.citizenId, p_guild: guild });
+      const rol = await rolPartido(req.citizenId, r.siglas, false);
+      res.json({ partido: r, rol });
+    } catch (e) { next(e); }
   });
 
   // ── Registro Civil ────────────────────────────────────────────────────────
