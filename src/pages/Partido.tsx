@@ -115,7 +115,7 @@ export default function PartidoPage({ params }: { params: { siglas: string } }) 
           className="space-y-3"
         >
           <p className="text-xs font-mono uppercase tracking-[0.3em] opacity-70">{partido.siglas}</p>
-          <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight max-w-3xl">{partido.nombre}</h1>
+          <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight max-w-3xl leading-[1.45] md:leading-[1.45]">{partido.nombre}</h1>
           {partido.ideologia && <p className="text-sm md:text-base opacity-75">{partido.ideologia}</p>}
         </motion.div>
 
