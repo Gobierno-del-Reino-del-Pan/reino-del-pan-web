@@ -4,6 +4,8 @@ import Footer from "../components/Footer";
 import { motion, Variants } from "framer-motion";
 import { useEffect, useState, useMemo } from "react";
 import { supabase } from "../lib/supabaseClient";
+import { Link } from "wouter";
+import { slugPartido } from "./Partido";
 
 
 // Servidor de Discord donde el bot Electoral registra los partidos.
@@ -361,6 +363,13 @@ export default function PoliticsPage() {
                               <span className="text-foreground/50 font-light">{miembros.length === 1 ? "afiliado oficial" : "afiliados oficiales"}</span>
                             </div>
                           </div>
+
+                          <Link
+                            href={`/partidos/${slugPartido(party.siglas)}`}
+                            className="flex items-center justify-center gap-2 text-sm font-semibold rounded-xl border border-border/60 py-2.5 hover:border-accent/50 hover:text-accent transition-colors"
+                          >
+                            🌐 Web del partido
+                          </Link>
                         </div>
                       </motion.div>
                     );
@@ -410,7 +419,9 @@ export default function PoliticsPage() {
                       <div className="space-y-2 min-w-0">
                         <div className="flex items-baseline gap-2">
                           <h4 className="font-bold text-lg tracking-tight text-foreground">
-                            {party.nombre}
+                            <Link href={`/partidos/${slugPartido(party.siglas)}`} className="hover:text-accent transition-colors">
+                              {party.nombre}
+                            </Link>
                           </h4>
                           <span className="text-xs font-mono text-foreground/40 flex-shrink-0">
                             ({party.siglas})

@@ -9,6 +9,7 @@ const About = lazy(() => import("./pages/About"));
 const DPI = lazy(() => import("./pages/DPI"));
 const Gobierno = lazy(() => import("./pages/Gobierno"));
 const Politics = lazy(() => import("./pages/Politics"));
+const Partido = lazy(() => import("./pages/Partido"));
 const Donations = lazy(() => import("./pages/Donations"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Terms = lazy(() => import("./pages/Terms"));
@@ -62,6 +63,8 @@ function App() {
           <Route path="/about" component={About} />
           <Route path="/gobierno" component={Gobierno} />
           <Route path="/Politics" component={Politics} />
+          <Route path="/partidos" component={Politics} />
+          <Route path="/partidos/:siglas" component={Partido} />
           <Route path="/donations" component={Donations} />
           <Route path="/pkmn" component={PKMN} />
           <Route path="/electa" component={Elecciones} />
