@@ -74,7 +74,7 @@ function useGente(partido: Partido) {
     supabase.from("usuarios").select("discord_id, avatar_url").in("discord_id", todos).then(({ data }) => {
       const m = new Map((data || []).map((u: { discord_id: string; avatar_url?: string }) => [String(u.discord_id), u.avatar_url || null]));
       setLider(m.get(String(partido.lider_id)) || null);
-      setCaras(ids.filter(id => id !== partido.lider_id && m.get(id)).slice(0, 36).map(id => ({ id, avatar: m.get(id) || null })));
+      setCaras(ids.filter(id => id !== partido.lider_id && m.get(id) && !/\/embed\/avatars\//.test(String(m.get(id)))).slice(0, 32).map(id => ({ id, avatar: m.get(id) || null })));
     });
   }, [partido.lider_id, partido.afiliaciones]);
   return { lider, caras };
@@ -117,7 +117,7 @@ const aparecer = {
 /** Titular en dos tonos: blanco/azul + celeste en cursiva. */
 function Titular({ a, b, claro = false, className = "" }: { a: string; b: string; claro?: boolean; className?: string }) {
   return (
-    <h2 className={`uppercase leading-[1.15] ${className}`} style={DISPLAY}>
+    <h2 className={`uppercase leading-[0.95] ${className}`} style={DISPLAY}>
       <span style={{ color: claro ? "#fff" : AZUL_OSCURO }}>{a} </span>
       <span className="italic" style={{ color: CELESTE }}>{b}</span>
     </h2>
@@ -169,7 +169,7 @@ function Mazo({ tarjetas }: { tarjetas: Propuesta[] }) {
             transition={{ duration: 0.3 }} className="absolute inset-0 rounded-[2rem] p-8 md:p-10 flex flex-col justify-between shadow-2xl"
             style={{ backgroundColor: fondos[k], color: tintas[k] }}>
             <div className="space-y-3">
-              <h4 className="text-3xl md:text-4xl font-bold leading-tight">{t.titulo}</h4>
+              <h4 className="text-5xl md:text-6xl uppercase leading-[0.95]">{t.titulo}</h4>
               <p className="text-base md:text-lg opacity-80 max-w-md">{t.texto}</p>
             </div>
             <div className="flex items-end justify-between">
@@ -215,21 +215,23 @@ export default function WebPPP({ partido }: { partido: Partido }) {
   const [eje, setEje] = useState(0);
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 overflow-x-clip">
+    <div className="ppp min-h-screen bg-white text-slate-900 overflow-x-clip">
       <style>{`
         @keyframes ppp-cinta { from { transform: translateX(0) } to { transform: translateX(-50%) } }
         .ppp-cinta-pista { animation: ppp-cinta 38s linear infinite }
         .ppp-cinta:hover .ppp-cinta-pista { animation-play-state: paused }
         @media (prefers-reduced-motion: reduce) { .ppp-cinta-pista { animation: none } }
         html { scroll-behavior: smooth }
+        .ppp, .ppp * { font-size-adjust: none }
       `}</style>
 
       {/* ── Menú flotante en cápsula ─────────────────────────────────────── */}
       <header className="fixed inset-x-0 top-3 z-50 px-3">
         <div className="mx-auto max-w-5xl flex items-center gap-1 rounded-2xl border border-white/40 bg-white/85 p-1.5 shadow-lg backdrop-blur-md">
           <a href="#inicio" className="flex items-center gap-2 rounded-xl px-2 py-1.5 shrink-0" style={{ backgroundColor: AZUL }}>
-            {partido.logo_url && <img src={partido.logo_url} alt="" className="h-7 w-7 object-contain" />}
-            <span className="font-extrabold text-white pr-1">PPP</span>
+            {partido.logo_url
+              ? <img src={partido.logo_url} alt="Partido Popular Paniense" className="h-7 w-7 object-contain" />
+              : <span className="font-extrabold text-white px-1">Partido Popular Paniense</span>}
           </a>
           <nav className="hidden md:flex flex-1 items-center justify-center gap-0.5" aria-label="Secciones">
             {SECCIONES.map(s => (
@@ -269,7 +271,7 @@ export default function WebPPP({ partido }: { partido: Partido }) {
               <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em]">
                 <Landmark size={14} aria-hidden /> El partido del Presidente
               </p>
-              <h1 className="text-6xl md:text-8xl uppercase leading-[1.05]" style={DISPLAY}>
+              <h1 className="text-[5.5rem] md:text-[10rem] uppercase leading-[0.95]" style={DISPLAY}>
                 Todo lo posible<br /><span className="italic" style={{ color: CELESTE }}>y un poco más</span>
               </h1>
               <p className="text-lg md:text-xl text-white/90 leading-relaxed">
@@ -289,7 +291,7 @@ export default function WebPPP({ partido }: { partido: Partido }) {
             <div aria-hidden className="absolute inset-0" style={{ background: `linear-gradient(90deg, ${NOCHE} 45%, transparent)` }} />
             <div className="relative space-y-2 max-w-[60%]">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/60">Nuestro líder</p>
-              <p className="text-3xl md:text-4xl uppercase leading-[1.1]" style={DISPLAY}>El Presidente del Estado Paniense</p>
+              <p className="text-5xl md:text-6xl uppercase leading-[0.95]" style={DISPLAY}>El Presidente del Estado Paniense</p>
               <span className="inline-flex items-center gap-1 rounded-md px-3 py-1 text-sm font-bold" style={{ backgroundColor: CELESTE, color: NOCHE }}>Conócelo <ArrowRight size={14} aria-hidden /></span>
             </div>
           </motion.a>
@@ -306,7 +308,7 @@ export default function WebPPP({ partido }: { partido: Partido }) {
 
         {/* ── Hazlo posible + cinta + baldosas ──────────────────────────── */}
         <section className="pt-24 pb-20 text-center">
-          <Titular a="Hazlo" b="posible" className="text-6xl md:text-8xl px-5" />
+          <Titular a="Hazlo" b="posible" className="text-[6rem] md:text-[11rem] px-5" />
           <div className="mt-6"><Cinta frases={["Menos impuestos", "Más trabajo", "Más seguridad", "Más Estado Paniense"]} /></div>
           <div className="mx-auto max-w-5xl px-5 mt-8 space-y-3">
             <p className="text-2xl md:text-3xl font-extrabold uppercase" style={{ color: AZUL_OSCURO }}>
@@ -323,10 +325,10 @@ export default function WebPPP({ partido }: { partido: Partido }) {
               { texto: "Hemiciclo", href: "/Politics", icono: Users },
             ].map(({ texto, href, icono: Icono }, i) => (
               <motion.a key={texto} {...aparecer} transition={{ ...aparecer.transition, delay: i * 0.05 }} href={href}
-                className={`group relative aspect-[4/3] sm:aspect-[5/8] overflow-hidden flex items-center justify-center text-white ${i === 4 ? "col-span-2 sm:col-span-1 aspect-[8/3]" : ""}`}
+                className={`group relative [container-type:inline-size] aspect-[4/3] sm:aspect-[5/8] overflow-hidden flex items-center justify-center text-white ${i === 4 ? "col-span-2 sm:col-span-1 aspect-[8/3]" : ""}`}
                 style={{ backgroundColor: i % 2 ? AZUL_OSCURO : AZUL }}>
                 <Icono aria-hidden strokeWidth={1.2} className="absolute h-3/4 w-3/4 opacity-15 transition-transform duration-500 group-hover:scale-110" />
-                                <span className="relative text-5xl md:text-6xl uppercase italic leading-none" style={DISPLAY}>{texto}</span>
+                                <span className="relative text-[min(4.5rem,30cqw)] uppercase italic leading-none px-2 text-center" style={DISPLAY}>{texto}</span>
               </motion.a>
             ))}
           </div>
@@ -343,7 +345,7 @@ export default function WebPPP({ partido }: { partido: Partido }) {
               </div>
             </motion.div>
             <motion.div {...aparecer} className="space-y-6">
-              <Titular a="El" b="Presidente" className="text-5xl md:text-7xl" />
+              <Titular a="El" b="Presidente" className="text-7xl md:text-[9rem]" />
               <p className="text-lg text-slate-600 leading-relaxed">
                 Fundador y líder del Partido Popular Paniense, Martini preside el Estado Paniense y coordina sus reformas.
                 Con él, el PPP ha pasado de las propuestas a los hechos: gobernar para todos los panienses.
@@ -363,7 +365,7 @@ export default function WebPPP({ partido }: { partido: Partido }) {
           <div className="mx-auto max-w-6xl px-5">
             <motion.div {...aparecer} className="space-y-3 mb-14">
               <p className="text-sm font-bold uppercase tracking-[0.25em]" style={{ color: CELESTE }}>Programa · 3 ejes</p>
-              <h2 className="text-4xl md:text-6xl font-bold leading-[1.05] max-w-3xl">Un Estado que funciona <span style={{ color: CELESTE }}>para todos</span></h2>
+              <h2 className="text-6xl md:text-8xl leading-[0.95] max-w-4xl uppercase">Un Estado que funciona <span style={{ color: CELESTE }}>para todos</span></h2>
             </motion.div>
             <div className="flex gap-2 mb-10" role="tablist" aria-label="Ejes del programa">
               {EJES.map((e, k) => (
@@ -379,7 +381,7 @@ export default function WebPPP({ partido }: { partido: Partido }) {
                 className="grid md:grid-cols-[0.8fr_1.4fr] gap-10 md:gap-16 items-start" role="tabpanel">
                 <div className="space-y-4">
                   <p className="text-[9rem] md:text-[12rem] leading-none font-bold" aria-hidden style={{ color: "transparent", WebkitTextStroke: `2px ${CELESTE}` }}>{EJES[eje].numero}</p>
-                  <h3 className="text-2xl md:text-3xl font-bold">{EJES[eje].titulo}</h3>
+                  <h3 className="text-4xl md:text-5xl uppercase leading-[0.95]">{EJES[eje].titulo}</h3>
                   <p className="text-white/60">{EJES[eje].lema}</p>
                 </div>
                 <Mazo key={eje} tarjetas={EJES[eje].tarjetas} />
@@ -391,12 +393,12 @@ export default function WebPPP({ partido }: { partido: Partido }) {
         {/* ── Afiliados ─────────────────────────────────────────────────── */}
         <section id="afiliados" className="scroll-mt-24 py-24 overflow-hidden">
           <div className="mx-auto max-w-6xl px-5">
-            <motion.h2 {...aparecer} className="text-[3.4rem] md:text-[8rem] font-black leading-[0.95] tracking-tight" style={{ color: AZUL_OSCURO }}>
+            <motion.h2 {...aparecer} className="text-[4.5rem] md:text-[11rem] uppercase leading-[0.9]" style={{ color: AZUL_OSCURO }}>
               {afiliados.toLocaleString("es-ES")} panienses,<br /><span style={{ color: CELESTE }}>un proyecto</span>
             </motion.h2>
-            <div className="mt-14 grid md:grid-cols-[1fr_auto_1fr] gap-6 items-end">
+            <div className="mt-14 grid md:grid-cols-[1fr_auto_1fr] gap-6 items-center">
               <div className="hidden md:grid grid-cols-4 gap-2">
-                {caras.slice(0, 16).map(c => <img key={c.id} src={c.avatar || ""} alt="" loading="lazy" className="aspect-square w-full rounded-lg object-cover grayscale hover:grayscale-0 transition" />)}
+                {caras.slice(0, 16).map(c => <img key={c.id} src={c.avatar || ""} alt="" loading="lazy" onError={e => { e.currentTarget.style.display = "none"; }} className="aspect-square w-full rounded-lg object-cover grayscale hover:grayscale-0 transition" />)}
               </div>
               <motion.figure {...aparecer} className="mx-auto w-64 md:w-80">
                 <div className="aspect-[3/4] overflow-hidden rounded-2xl shadow-2xl"><Retrato url={lider} gris className="h-full w-full text-9xl" /></div>
@@ -405,8 +407,8 @@ export default function WebPPP({ partido }: { partido: Partido }) {
                   <p className="text-sm text-slate-500">Presidente del Estado Paniense y líder del PPP</p>
                 </figcaption>
               </motion.figure>
-              <div className="grid grid-cols-6 md:grid-cols-4 gap-2">
-                {caras.slice(16, 36).map(c => <img key={c.id} src={c.avatar || ""} alt="" loading="lazy" className="aspect-square w-full rounded-lg object-cover grayscale hover:grayscale-0 transition" />)}
+              <div className="grid grid-cols-8 md:grid-cols-4 gap-2">
+                {caras.slice(16, 32).map(c => <img key={c.id} src={c.avatar || ""} alt="" loading="lazy" onError={e => { e.currentTarget.style.display = "none"; }} className="aspect-square w-full rounded-lg object-cover grayscale hover:grayscale-0 transition" />)}
               </div>
             </div>
             <p className="mt-8 text-center text-slate-500">Afiliados del PPP según el registro de Electa.</p>
@@ -415,7 +417,7 @@ export default function WebPPP({ partido }: { partido: Partido }) {
 
         {/* ── Actualidad (TVP) ──────────────────────────────────────────── */}
         <section id="actualidad" className="scroll-mt-24 py-20 border-t border-slate-200">
-          <div className="text-center px-5"><Titular a="Última" b="hora" className="text-6xl md:text-8xl" /></div>
+          <div className="text-center px-5"><Titular a="Última" b="hora" className="text-[6rem] md:text-[11rem]" /></div>
           <div className="mt-4"><Cinta frases={["Léelo todo", "Actualidad del Estado Paniense"]} /></div>
           <div className="mx-auto max-w-6xl px-5 mt-10 grid gap-10 md:grid-cols-3">
             {noticias === null && <p className="md:col-span-3 text-center text-slate-500" role="status">Cargando noticias…</p>}
@@ -428,7 +430,7 @@ export default function WebPPP({ partido }: { partido: Partido }) {
                       ? <img src={n.img_url} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                       : <div className="h-full w-full grid place-items-center text-white/30 text-7xl" style={DISPLAY}>TVP</div>}
                   </div>
-                  <h3 className="mt-3 text-xl font-extrabold uppercase leading-tight group-hover:underline" style={{ color: AZUL_OSCURO }}>{n.title}</h3>
+                  <h3 className="mt-3 text-4xl uppercase leading-[0.95] group-hover:underline" style={{ color: AZUL_OSCURO }}>{n.title}</h3>
                 </Link>
                 {n.summary && <p className="text-slate-600 line-clamp-3">{n.summary}</p>}
                 <p className="text-sm text-slate-500">{fechaCorta(n.created_at)} · TVP</p>
@@ -442,7 +444,7 @@ export default function WebPPP({ partido }: { partido: Partido }) {
           <div className="mx-auto max-w-6xl px-5 grid md:grid-cols-2 gap-12 items-center">
             <motion.div {...aparecer} className="text-center md:text-left space-y-4">
               <p className="text-4xl md:text-5xl font-light uppercase" style={{ color: AZUL_OSCURO }}>Apoya al PPP,</p>
-              <p className="text-7xl md:text-9xl uppercase leading-none" style={DISPLAY}>
+              <p className="text-[7rem] md:text-[11rem] uppercase leading-none" style={DISPLAY}>
                 <span style={{ color: AZUL_OSCURO }}>dona </span><span className="italic" style={{ color: CELESTE }}>Ᵽ</span>
               </p>
               <p className="text-lg text-slate-600 max-w-md mx-auto md:mx-0">
@@ -466,7 +468,7 @@ export default function WebPPP({ partido }: { partido: Partido }) {
           <div className="mx-auto max-w-6xl px-5 grid md:grid-cols-2 gap-12 items-center">
             <motion.div {...aparecer} className="text-center space-y-5">
               <p className="text-4xl md:text-5xl font-light" style={{ color: AZUL_OSCURO }}>Preséntate como</p>
-              <p className="text-6xl md:text-8xl uppercase leading-none" style={DISPLAY}>
+              <p className="text-[6rem] md:text-[9rem] uppercase leading-none" style={DISPLAY}>
                 <span className="italic" style={{ color: CELESTE }}>candidato </span><span style={{ color: AZUL_OSCURO }}>PPP</span>
               </p>
               <p className="text-slate-600 max-w-md mx-auto">
@@ -485,7 +487,7 @@ export default function WebPPP({ partido }: { partido: Partido }) {
           {partido.logo_url && <img src={partido.logo_url} alt="" aria-hidden className="absolute -right-20 -bottom-20 h-96 w-96 object-contain opacity-10" />}
           <div className="relative mx-auto max-w-6xl px-5 grid md:grid-cols-2 gap-12 items-center">
             <motion.div {...aparecer} className="space-y-5">
-              <h2 className="text-5xl md:text-7xl font-bold leading-[1.02]">¿Quieres formar parte de lo que viene?</h2>
+              <h2 className="text-7xl md:text-8xl uppercase leading-[0.95]">¿Quieres formar parte de lo que viene?</h2>
               <p className="text-xl text-white/80">Si has llegado hasta aquí, ya eres un poco del PPP. Afíliate con tu cuenta de Discord en un clic y recibirás el rol del partido en el servidor.</p>
             </motion.div>
             <div className="flex justify-center md:justify-end [&_section]:max-w-md">
@@ -510,9 +512,9 @@ export default function WebPPP({ partido }: { partido: Partido }) {
           </nav>
         </div>
         <div className="mx-auto max-w-6xl px-5 pb-10">
-          <div className="flex items-center gap-4">
-            {partido.logo_url && <img src={partido.logo_url} alt="" className="h-16 w-16 md:h-24 md:w-24 object-contain" />}
-            <p className="text-4xl md:text-7xl font-black tracking-tight leading-none">Partido Popular Paniense</p>
+          <div className="flex items-baseline gap-x-3 md:gap-x-5">
+            {partido.logo_url && <img src={partido.logo_url} alt="" className="h-8 md:h-[3.9rem] w-auto shrink-0 object-contain object-bottom" />}
+            <p className="min-w-0 text-4xl md:text-7xl font-black tracking-tight leading-none" style={{ fontFamily: "inherit" }}>Partido Popular Paniense</p>
           </div>
           <div className="mt-8 flex flex-wrap justify-between gap-3 border-t border-white/10 pt-6 text-xs text-white/50">
             <p>© {new Date().getFullYear()} Partido Popular Paniense · Estado Paniense</p>
