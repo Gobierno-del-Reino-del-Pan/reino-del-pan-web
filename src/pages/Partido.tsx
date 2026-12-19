@@ -1,33 +1,41 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { supabase } from "../lib/supabaseClient";
 
 // Web propia de cada partido: /partidos/<siglas>.
-// De momento todas muestran una portada «en construcción» con la identidad del partido.
+// Los partidos con web propia están en WEBS; el resto muestra «en construcción».
 
 const GUILD_ID = "1559527103420965016";
 
-interface Partido {
+const WEBS: Record<string, LazyExoticComponent<ComponentType<{ partido: Partido }>>> = {
+  ppp: lazy(() => import("./partidos/PPP")),
+};
+
+export interface Partido {
   id: string;
   nombre: string;
   siglas: string;
   ideologia?: string;
   logo_url?: string;
   color_hex?: string;
+  lider_id?: string;
+  lider_username?: string;
+  creado_at?: string;
+  afiliaciones?: unknown[];
 }
 
 export function slugPartido(siglas: string) {
   return siglas.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
-function colorPartido(hex?: string) {
+export function colorPartido(hex?: string) {
   const limpio = (hex || "").trim().replace(/^#/, "");
   return /^[0-9a-fA-F]{6}$/.test(limpio) ? `#${limpio}` : "#8b8b8b";
 }
 
 // Texto blanco o negro según la luminosidad del color del partido.
-function tinta(hex: string) {
+export function tinta(hex: string) {
   const n = parseInt(hex.slice(1), 16);
   const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map(v => {
     const c = v / 255;
@@ -51,7 +59,7 @@ async function pedir<T>(url: string, init?: RequestInit): Promise<{ status: numb
 }
 
 // Alta y baja en el partido con la sesión de Discord de la web (las mismas reglas que /afiliarse-partido).
-function Afiliarse({ partido, color, texto }: { partido: Partido; color: string; texto: string }) {
+export function Afiliarse({ partido, color, texto }: { partido: Partido; color: string; texto: string }) {
   const [estado, setEstado] = useState<Afiliacion>({ tipo: "cargando" });
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -162,7 +170,7 @@ export default function PartidoPage({ params }: { params: { siglas: string } }) 
       if (!supabase) { setEstado("no"); return; }
       const { data } = await supabase
         .from("electa_partidos")
-        .select("id, nombre, siglas, ideologia, logo_url, color_hex")
+        .select("id, nombre, siglas, ideologia, logo_url, color_hex, lider_id, lider_username, creado_at, afiliaciones")
         .eq("guild_id", GUILD_ID)
         .eq("activo", true);
       if (!vivo) return;
@@ -175,7 +183,7 @@ export default function PartidoPage({ params }: { params: { siglas: string } }) 
   }, [params.siglas]);
 
   useEffect(() => {
-    if (partido) document.title = `${partido.nombre} (${partido.siglas}) · En construcción`;
+    if (partido) document.title = WEBS[slugPartido(partido.siglas)] ? `${partido.nombre} (${partido.siglas})` : `${partido.nombre} (${partido.siglas}) · En construcción`;
   }, [partido]);
 
   if (estado === "cargando") {
@@ -192,6 +200,11 @@ export default function PartidoPage({ params }: { params: { siglas: string } }) 
         </Link>
       </main>
     );
+  }
+
+  const Web = WEBS[slugPartido(partido.siglas)];
+  if (Web) {
+    return <Suspense fallback={<div className="min-h-screen bg-white" role="status" aria-label="Cargando" />}><Web partido={partido} /></Suspense>;
   }
 
   const color = colorPartido(partido.color_hex);
