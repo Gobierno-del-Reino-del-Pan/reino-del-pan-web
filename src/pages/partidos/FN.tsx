@@ -23,7 +23,7 @@ const CSS = `${fuentes("FN Sans", "barlow", [400, 500, 700])}${fuentes("FN Conde
 .fn-cinta { animation: fn-cinta 38s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .fn-cinta { animation: none; } }`;
 
-const LEMA = "Per un poble, fem junts Països Paniencs";
+const LEMA = "Por un pueblo, hagamos juntos Países Panienses";
 
 const MENU = [
   { titulo: "Propuestas", enlaces: [["#propuestas", "Las nueve propuestas"], ["#ludopata", "¿Qué rol te tocaría?"], ["#propuestas", "Eventos con premios"]] },
@@ -210,7 +210,7 @@ export default function FN({ partido }: { partido: Partido }) {
           <div className="pb-10 md:pb-20">
             <p className="fn-c text-lg font-extrabold uppercase tracking-[0.18em]">{partido.ideologia || "Anarquista"} · Estado Paniense</p>
             <h1 className="mt-4 text-[clamp(3.6rem,13vw,9.5rem)] font-black uppercase leading-[0.98]">
-              Per un poble,<br /><span style={{ color: HUESO, WebkitTextStroke: `2px ${NEGRO}` }}>fem junts</span><br />Països Paniencs
+              Por un pueblo,<br /><span style={{ color: HUESO, WebkitTextStroke: `2px ${NEGRO}` }}>hagamos juntos</span><br />Países Panienses
             </h1>
             <p className="mt-6 max-w-xl text-lg font-medium md:text-xl">
               Velamos por todos los ciudadanos. Apostamos por una libertad justa y sin diferencias entre miembros. Únete y hagamos el cambio.
