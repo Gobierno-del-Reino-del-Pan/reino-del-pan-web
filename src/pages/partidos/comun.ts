@@ -97,3 +97,15 @@ export function fuentes(familia: string, archivo: string, pesos: number[]) {
   return pesos.map(w => [["latin", latin], ["latin-ext", ext]].map(([sub, rango]) =>
     `@font-face{font-family:'${familia}';font-style:normal;font-weight:${w};font-display:swap;src:url(/fonts/${archivo}-${sub}-${w}-normal.woff2) format('woff2');unicode-range:${rango}}`).join("")).join("");
 }
+
+/** Nombre de usuario de Discord (para cuando el partido no tiene guardado el del líder). */
+export function useNombre(discordId?: string, guardado?: string) {
+  const limpio = limpiar(guardado);
+  const [nombre, setNombre] = useState(limpio);
+  useEffect(() => {
+    if (limpio || !discordId || !supabase) return;
+    supabase.from("usuarios").select("username").eq("discord_id", discordId).limit(1)
+      .then(({ data }) => { const u = limpiar((data?.[0] as { username?: string } | undefined)?.username); if (u) setNombre(u); });
+  }, [discordId, limpio]);
+  return nombre;
+}

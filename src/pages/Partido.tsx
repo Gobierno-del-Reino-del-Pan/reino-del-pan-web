@@ -12,6 +12,8 @@ const WEBS: Record<string, LazyExoticComponent<ComponentType<{ partido: Partido 
   ppp: lazy(() => import("./partidos/PPP")),
   fn: lazy(() => import("./partidos/FN")),
   nox: lazy(() => import("./partidos/NOX")),
+  erp: lazy(() => import("./partidos/ERP")),
+  psop: lazy(() => import("./partidos/PSOP")),
 };
 
 export interface Partido {
