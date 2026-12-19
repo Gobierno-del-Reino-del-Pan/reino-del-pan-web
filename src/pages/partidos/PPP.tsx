@@ -1,250 +1,492 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
-  ArrowRight, BadgeCheck, BadgePercent, Briefcase, Menu, RotateCcw, ShieldCheck,
-  TrainFront, TrendingUp, Trophy, Users, X, Landmark, CalendarDays, Compass,
+  ArrowRight, BadgeCheck, BadgePercent, Briefcase, ChevronLeft, ChevronRight, Menu, RotateCcw, ShieldCheck,
+  TrainFront, TrendingUp, Trophy, X, Landmark, HandCoins, UserPlus, BookOpen, Vote, Users, Home, Dices, HeartHandshake,
 } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { Afiliarse, type Partido } from "../Partido";
+import Donar, { pd, useRecaudado } from "./Donar";
 
 // Web oficial del Partido Popular Paniense (PPP). Su líder es el Presidente del
-// Estado Paniense. Nombre, logo, color, líder y afiliados salen de electa_partidos.
+// Estado Paniense. Nombre, logo, color, líder, afiliados y lo recaudado salen
+// de la base de datos; las noticias, de TVP.
 
 const AZUL = "#004C98";
-const AZUL_OSCURO = "#00305f";
-const AZUL_CLARO = "#e8f1fb";
-
-const PRIORIDADES = [
-  { icono: BadgePercent, titulo: "Menos impuestos", texto: "Que cada paniense se quede con más de lo que gana: rebaja de la carga fiscal para familias y comercios." },
-  { icono: ShieldCheck, titulo: "Seguridad ciudadana", texto: "Calles y servidores tranquilos, con una Policía Panacional bien dotada y leyes que se cumplan." },
-  { icono: TrendingUp, titulo: "Subida de sueldos", texto: "Que el trabajo se pague mejor y la economía del Reino crezca para todos." },
-  { icono: Briefcase, titulo: "Más trabajos", texto: "Nuevos oficios como el de veterinaria, para que cada ciudadano encuentre su sitio." },
-  { icono: RotateCcw, titulo: "Ley de segunda oportunidad", texto: "Quien se equivoca y cumple merece volver a empezar con las cuentas limpias." },
-  { icono: BadgeCheck, titulo: "DPI cuanto antes", texto: "Regularizar lo antes posible el DPI de los nuevos ciudadanos." },
-  { icono: TrainFront, titulo: "Viajar gratis entre regiones", texto: "Moverse por todo el territorio paniense sin pagar por ello." },
-  { icono: Trophy, titulo: "Liga Pokémon y liga de fútbol", texto: "Competiciones oficiales para que la comunidad tenga más vida." },
-];
-
-const TAMBIEN = ["Leyes antiokupa", "Apoyo al casino", "Alcohol y tabaco sin impuestos", "Atender cualquier necesidad de los ciudadanos"];
+const AZUL_OSCURO = "#002a55";
+const CELESTE = "#38a8ff";
+const NOCHE = "#0a0f1a";
+const DISPLAY = { fontFamily: "var(--display-font)" } as const;
 
 const SECCIONES = [
-  { id: "presidente", texto: "El Presidente" },
-  { id: "prioridades", texto: "Prioridades" },
-  { id: "partido", texto: "El partido" },
-  { id: "unete", texto: "Únete" },
+  { id: "presidente", texto: "Presidente" },
+  { id: "programa", texto: "Programa" },
+  { id: "afiliados", texto: "Afiliados" },
+  { id: "actualidad", texto: "Actualidad" },
+  { id: "dona", texto: "Dona" },
+  { id: "unete", texto: "Afíliate" },
 ];
 
-function fecha(iso?: string) {
-  if (!iso) return null;
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString("es-ES", { month: "long", year: "numeric" });
-}
+type Propuesta = { icono: typeof Landmark; titulo: string; texto: string };
+const EJES: { numero: string; titulo: string; lema: string; tarjetas: Propuesta[] }[] = [
+  {
+    numero: "01", titulo: "Economía que premia el esfuerzo", lema: "Que cada paniense se quede con más de lo que gana.",
+    tarjetas: [
+      { icono: BadgePercent, titulo: "Menos impuestos", texto: "Rebaja de la carga fiscal para familias y comercios del Estado Paniense." },
+      { icono: TrendingUp, titulo: "Subida de sueldos", texto: "Que el trabajo se pague mejor y la economía crezca para todos." },
+      { icono: Briefcase, titulo: "Más trabajos", texto: "Nuevos oficios, como el de veterinaria, para que cada ciudadano encuentre su sitio." },
+      { icono: Dices, titulo: "A favor del casino", texto: "Ocio y economía van de la mano: apoyo al casino y a quien lo mantiene vivo." },
+    ],
+  },
+  {
+    numero: "02", titulo: "Seguridad y segundas oportunidades", lema: "Ley y orden, pero también la oportunidad de volver a empezar.",
+    tarjetas: [
+      { icono: ShieldCheck, titulo: "Seguridad ciudadana", texto: "Una Policía Panacional bien dotada y leyes que se cumplan." },
+      { icono: RotateCcw, titulo: "Ley de segunda oportunidad", texto: "Quien se equivoca y cumple merece empezar de nuevo con las cuentas limpias." },
+      { icono: Home, titulo: "Leyes antiokupa", texto: "Tu casa es tuya: protección real de la propiedad." },
+    ],
+  },
+  {
+    numero: "03", titulo: "Un Estado al servicio de la gente", lema: "Resolver lo que de verdad importa a los panienses.",
+    tarjetas: [
+      { icono: BadgeCheck, titulo: "DPI cuanto antes", texto: "Regularizar lo antes posible el DPI de los nuevos ciudadanos." },
+      { icono: TrainFront, titulo: "Viajar gratis entre regiones", texto: "Moverse por todo el territorio paniense sin pagar por ello." },
+      { icono: Trophy, titulo: "Liga Pokémon y liga de fútbol", texto: "Competiciones oficiales para que la comunidad tenga más vida." },
+      { icono: HeartHandshake, titulo: "Atender cada necesidad", texto: "Un Gobierno que escucha y mantiene lo que los ciudadanos necesitan." },
+    ],
+  },
+];
 
-function useAvatar(id?: string) {
-  const [url, setUrl] = useState<string | null>(null);
+interface Noticia { id: string; title: string; summary?: string; img_url?: string; created_at: string; category?: string }
+interface Persona { id: string; avatar: string | null }
+
+// ── Datos ────────────────────────────────────────────────────────────────────
+function useGente(partido: Partido) {
+  const [lider, setLider] = useState<string | null>(null);
+  const [caras, setCaras] = useState<Persona[]>([]);
   useEffect(() => {
-    if (!supabase || !id) return;
-    supabase.from("usuarios").select("avatar_url").eq("discord_id", id).limit(1)
-      .then(({ data }) => setUrl((data?.[0] as { avatar_url?: string } | undefined)?.avatar_url || null));
-  }, [id]);
-  return url;
+    if (!supabase) return;
+    const ids = (Array.isArray(partido.afiliaciones) ? partido.afiliaciones : [])
+      .map(a => String((a as { user_id?: string })?.user_id || "")).filter(id => /^\d{15,22}$/.test(id));
+    const todos = Array.from(new Set([partido.lider_id, ...ids].filter(Boolean) as string[])).slice(0, 120);
+    if (!todos.length) return;
+    supabase.from("usuarios").select("discord_id, avatar_url").in("discord_id", todos).then(({ data }) => {
+      const m = new Map((data || []).map((u: { discord_id: string; avatar_url?: string }) => [String(u.discord_id), u.avatar_url || null]));
+      setLider(m.get(String(partido.lider_id)) || null);
+      setCaras(ids.filter(id => id !== partido.lider_id && m.get(id)).slice(0, 36).map(id => ({ id, avatar: m.get(id) || null })));
+    });
+  }, [partido.lider_id, partido.afiliaciones]);
+  return { lider, caras };
 }
 
+function useNoticias() {
+  const [noticias, setNoticias] = useState<Noticia[] | null>(null);
+  useEffect(() => {
+    if (!supabase) return setNoticias([]);
+    supabase.from("tvp_news").select("id, title, summary, img_url, created_at, category")
+      .not("title", "ilike", "%prueba%").order("created_at", { ascending: false }).limit(3)
+      .then(({ data }) => setNoticias((data as Noticia[]) || []));
+  }, []);
+  return noticias;
+}
+
+function useSeccionActiva() {
+  const [activa, setActiva] = useState<string | null>(null);
+  useEffect(() => {
+    const obs = new IntersectionObserver(entradas => {
+      const vis = entradas.filter(e => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (vis) setActiva(vis.target.id === "inicio" ? null : vis.target.id);
+    }, { rootMargin: "-40% 0px -50% 0px", threshold: [0, 0.25, 0.5] });
+    ["inicio", ...SECCIONES.map(s => s.id)].forEach(id => { const el = document.getElementById(id); if (el) obs.observe(el); });
+    return () => obs.disconnect();
+  }, []);
+  return activa;
+}
+
+const fechaCorta = (iso: string) => new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "numeric", year: "numeric" });
+
+// ── Piezas ───────────────────────────────────────────────────────────────────
 const aparecer = {
-  initial: { y: 24, opacity: 0 },
+  initial: { y: 28, opacity: 0 },
   whileInView: { y: 0, opacity: 1 },
   viewport: { once: true, margin: "-60px" },
-  transition: { duration: 0.5, ease: "easeOut" },
+  transition: { duration: 0.55, ease: "easeOut" },
 } as const;
 
-function Retrato({ url, className = "" }: { url: string | null; className?: string }) {
-  return url
-    ? <img src={url} alt="Martini, Presidente del Estado Paniense" className={`object-cover ${className}`} />
-    : <div className={`flex items-center justify-center font-black text-white ${className}`} style={{ backgroundColor: AZUL_OSCURO }} aria-hidden>M</div>;
+/** Titular en dos tonos: blanco/azul + celeste en cursiva. */
+function Titular({ a, b, claro = false, className = "" }: { a: string; b: string; claro?: boolean; className?: string }) {
+  return (
+    <h2 className={`uppercase leading-[1.15] ${className}`} style={DISPLAY}>
+      <span style={{ color: claro ? "#fff" : AZUL_OSCURO }}>{a} </span>
+      <span className="italic" style={{ color: CELESTE }}>{b}</span>
+    </h2>
+  );
 }
 
+/** Franja de texto en movimiento, alternando relleno y contorno. */
+function Cinta({ frases, oscuro = false }: { frases: string[]; oscuro?: boolean }) {
+  const color = oscuro ? "#fff" : AZUL;
+  const items = Array.from({ length: 8 }, (_, i) => frases[i % frases.length]);
+  const fila = (k: string) => (
+    <div className="flex shrink-0 items-center gap-10 pr-10" aria-hidden={k === "b"}>
+      {items.map((f, i) => (
+        <span key={`${k}${i}`} className="whitespace-nowrap text-lg md:text-xl font-extrabold uppercase tracking-wide"
+          style={i % 2 ? { color: "transparent", WebkitTextStroke: `1px ${color}` } : { color }}>{f}</span>
+      ))}
+    </div>
+  );
+  return (
+    <div className="ppp-cinta overflow-hidden py-4 select-none" role="marquee" aria-label={frases.join(" · ")}>
+      <div className="ppp-cinta-pista flex w-max">{fila("a")}{fila("b")}</div>
+    </div>
+  );
+}
+
+function Retrato({ url, className = "", gris = false }: { url: string | null; className?: string; gris?: boolean }) {
+  return url
+    ? <img src={url} alt="Martini, Presidente del Estado Paniense" loading="lazy" className={`object-cover ${gris ? "grayscale" : ""} ${className}`} />
+    : <div className={`flex items-center justify-center font-black text-white ${className}`} style={{ backgroundColor: AZUL_OSCURO, ...DISPLAY }} aria-hidden>M</div>;
+}
+
+/** Tarjetas apiladas que se pasan con flechas (como un mazo). */
+function Mazo({ tarjetas }: { tarjetas: Propuesta[] }) {
+  const [i, setI] = useState(0);
+  const n = tarjetas.length;
+  const fondos = [CELESTE, "#ffffff", AZUL, "#dfeeff"];
+  const tintas = ["#04121f", AZUL_OSCURO, "#ffffff", AZUL_OSCURO];
+  const t = tarjetas[i];
+  const k = i % fondos.length;
+  return (
+    <div>
+      <div className="relative h-72 md:h-80">
+        {[2, 1].map(capa => (
+          <div key={capa} aria-hidden className="absolute inset-0 rounded-[2rem]"
+            style={{ backgroundColor: fondos[(i + capa) % fondos.length], transform: `translate(${capa * 10}px, ${capa * 10}px) rotate(${capa * 1.5}deg)`, opacity: 0.9 }} />
+        ))}
+        <AnimatePresence mode="wait">
+          <motion.article key={i} initial={{ x: 40, opacity: 0, rotate: 2 }} animate={{ x: 0, opacity: 1, rotate: 0 }} exit={{ x: -40, opacity: 0, rotate: -2 }}
+            transition={{ duration: 0.3 }} className="absolute inset-0 rounded-[2rem] p-8 md:p-10 flex flex-col justify-between shadow-2xl"
+            style={{ backgroundColor: fondos[k], color: tintas[k] }}>
+            <div className="space-y-3">
+              <h4 className="text-3xl md:text-4xl font-bold leading-tight">{t.titulo}</h4>
+              <p className="text-base md:text-lg opacity-80 max-w-md">{t.texto}</p>
+            </div>
+            <div className="flex items-end justify-between">
+              <t.icono size={56} strokeWidth={1.6} aria-hidden />
+              <span className="text-sm font-semibold opacity-70">{i + 1} / {n}</span>
+            </div>
+          </motion.article>
+        </AnimatePresence>
+      </div>
+      <div className="mt-8 flex items-center justify-end gap-3 text-white">
+        <span className="text-sm font-semibold text-white/60 mr-2" aria-live="polite">{i + 1} / {n}</span>
+        <button type="button" onClick={() => setI((i - 1 + n) % n)} aria-label="Propuesta anterior" className="h-12 w-12 rounded-full border border-white/25 grid place-items-center hover:bg-white/10"><ChevronLeft /></button>
+        <button type="button" onClick={() => setI((i + 1) % n)} aria-label="Propuesta siguiente" className="h-12 w-12 rounded-full border border-white/25 grid place-items-center hover:bg-white/10"><ChevronRight /></button>
+      </div>
+    </div>
+  );
+}
+
+/** Urna con la papeleta: ilustración para «Preséntate». */
+function Urna() {
+  return (
+    <svg viewBox="0 0 320 260" className="w-full max-w-sm" role="img" aria-label="Urna electoral">
+      <rect x="2" y="2" width="316" height="256" fill="none" stroke={CELESTE} strokeWidth="3" />
+      <rect x="70" y="120" width="180" height="110" rx="10" fill={AZUL} />
+      <rect x="120" y="116" width="80" height="10" rx="4" fill={AZUL_OSCURO} />
+      <rect x="128" y="40" width="64" height="86" rx="6" fill="#fff" stroke={AZUL} strokeWidth="4" transform="rotate(-6 160 83)" />
+      <path d="M142 84l12 12 24-26" fill="none" stroke={CELESTE} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" transform="rotate(-6 160 83)" />
+      <text x="160" y="185" textAnchor="middle" fill="#fff" fontSize="30" fontWeight="800" fontFamily="var(--display-font)">PPP</text>
+      <rect x="236" y="54" width="20" height="96" rx="4" fill={CELESTE} transform="rotate(32 246 102)" />
+    </svg>
+  );
+}
+
+// ── Página ───────────────────────────────────────────────────────────────────
 export default function WebPPP({ partido }: { partido: Partido }) {
-  const avatar = useAvatar(partido.lider_id);
-  const afiliados = Array.isArray(partido.afiliaciones) ? partido.afiliaciones.length : null;
-  const fundado = fecha(partido.creado_at);
+  const { lider, caras } = useGente(partido);
+  const noticias = useNoticias();
+  const activa = useSeccionActiva();
+  const [recarga, setRecarga] = useState(0);
+  const recaudado = useRecaudado(partido.id, recarga);
   const [menu, setMenu] = useState(false);
+  const afiliados = Array.isArray(partido.afiliaciones) ? partido.afiliaciones.length : 0;
+  const [eje, setEje] = useState(0);
 
   return (
-    <div className="min-h-screen bg-white text-slate-900" style={{ fontFamily: "inherit" }}>
-      {/* ── Navegación ─────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="mx-auto max-w-6xl px-4 h-16 flex items-center justify-between gap-4">
-          <a href="#inicio" className="flex items-center gap-3 min-w-0">
-            {partido.logo_url && (
-              <img src={partido.logo_url} alt="" className="h-10 w-10 rounded-lg object-contain p-1" style={{ backgroundColor: AZUL }} />
-            )}
-            <span className="font-bold leading-tight truncate" style={{ color: AZUL }}>
-              <span className="hidden sm:inline">Partido Popular Paniense</span>
-              <span className="sm:hidden">PPP</span>
-            </span>
+    <div className="min-h-screen bg-white text-slate-900 overflow-x-clip">
+      <style>{`
+        @keyframes ppp-cinta { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+        .ppp-cinta-pista { animation: ppp-cinta 38s linear infinite }
+        .ppp-cinta:hover .ppp-cinta-pista { animation-play-state: paused }
+        @media (prefers-reduced-motion: reduce) { .ppp-cinta-pista { animation: none } }
+        html { scroll-behavior: smooth }
+      `}</style>
+
+      {/* ── Menú flotante en cápsula ─────────────────────────────────────── */}
+      <header className="fixed inset-x-0 top-3 z-50 px-3">
+        <div className="mx-auto max-w-5xl flex items-center gap-1 rounded-2xl border border-white/40 bg-white/85 p-1.5 shadow-lg backdrop-blur-md">
+          <a href="#inicio" className="flex items-center gap-2 rounded-xl px-2 py-1.5 shrink-0" style={{ backgroundColor: AZUL }}>
+            {partido.logo_url && <img src={partido.logo_url} alt="" className="h-7 w-7 object-contain" />}
+            <span className="font-extrabold text-white pr-1">PPP</span>
           </a>
-          <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-slate-600" aria-label="Secciones">
-            {SECCIONES.map(s => <a key={s.id} href={`#${s.id}`} className="hover:text-slate-900">{s.texto}</a>)}
+          <nav className="hidden md:flex flex-1 items-center justify-center gap-0.5" aria-label="Secciones">
+            {SECCIONES.map(s => (
+              <a key={s.id} href={`#${s.id}`} aria-current={activa === s.id ? "true" : undefined}
+                className="rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors"
+                style={activa === s.id ? { backgroundColor: AZUL, color: "#fff" } : { color: "#334155" }}>{s.texto}</a>
+            ))}
           </nav>
-          <div className="flex items-center gap-2">
-            <a href="#unete" className="rounded-full px-5 py-2 text-sm font-bold text-white shadow-sm hover:brightness-110" style={{ backgroundColor: AZUL }}>
-              Afíliate
-            </a>
-            <button type="button" className="md:hidden p-2 rounded-lg text-slate-700" aria-label={menu ? "Cerrar menú" : "Abrir menú"} aria-expanded={menu} onClick={() => setMenu(v => !v)}>
-              {menu ? <X size={22} /> : <Menu size={22} />}
-            </button>
-          </div>
+          <div className="flex-1 md:hidden" />
+          <button type="button" className="md:hidden rounded-xl p-2 text-slate-700" aria-label={menu ? "Cerrar menú" : "Abrir menú"} aria-expanded={menu} onClick={() => setMenu(v => !v)}>
+            {menu ? <X size={22} /> : <Menu size={22} />}
+          </button>
         </div>
         {menu && (
-          <nav className="md:hidden border-t border-slate-200 bg-white px-4 py-2" aria-label="Secciones">
-            {SECCIONES.map(s => (
-              <a key={s.id} href={`#${s.id}`} onClick={() => setMenu(false)} className="block py-3 font-semibold text-slate-700 border-b border-slate-100 last:border-0">{s.texto}</a>
-            ))}
+          <nav className="md:hidden mx-auto mt-2 max-w-5xl rounded-2xl bg-white p-2 shadow-lg" aria-label="Secciones">
+            {SECCIONES.map(s => <a key={s.id} href={`#${s.id}`} onClick={() => setMenu(false)} className="block rounded-xl px-4 py-3 font-semibold text-slate-700 hover:bg-slate-100">{s.texto}</a>)}
           </nav>
         )}
       </header>
 
-      <main>
-        {/* ── Portada ──────────────────────────────────────────────────── */}
-        <section id="inicio" className="relative overflow-hidden text-white" style={{ background: `linear-gradient(135deg, ${AZUL_OSCURO} 0%, ${AZUL} 55%, #0a63c2 100%)` }}>
-          <div aria-hidden className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-white/5" />
-          <div aria-hidden className="absolute right-40 bottom-[-120px] h-72 w-72 rounded-full bg-white/5" />
-          <div className="relative mx-auto max-w-6xl px-4 py-16 md:py-24 grid md:grid-cols-[1.25fr_1fr] gap-12 items-center">
-            <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.5 }} className="space-y-6">
-              <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em]">
-                <Landmark size={14} aria-hidden /> Partido del Gobierno
-              </p>
-              <h1 className="text-5xl md:text-7xl leading-[1.15] uppercase">
-                Todo lo posible.<br />Y un poco más.
-              </h1>
-              <p className="text-lg md:text-xl text-white/80 max-w-xl">
-                El Partido Popular Paniense trabaja por el bienestar y la prosperidad de todos los ciudadanos del Reino.
-              </p>
-              <div className="flex flex-wrap gap-3 pt-2">
-                <a href="#unete" className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 font-bold shadow-lg hover:bg-slate-100" style={{ color: AZUL }}>
-                  Afíliate al PPP <ArrowRight size={18} aria-hidden />
-                </a>
-                <a href="#prioridades" className="inline-flex items-center gap-2 rounded-full border-2 border-white/40 px-7 py-3.5 font-bold hover:bg-white/10">
-                  Nuestras prioridades
-                </a>
-              </div>
-            </motion.div>
+      {/* ── Botones flotantes Afíliate / Dona ───────────────────────────── */}
+      <div className="fixed bottom-4 right-4 z-50 flex gap-1.5 rounded-2xl bg-slate-900/85 p-1.5 shadow-xl backdrop-blur">
+        <a href="#unete" className="rounded-xl px-5 py-2.5 text-sm font-bold text-white" style={{ backgroundColor: AZUL }}>Afíliate</a>
+        <a href="#dona" className="rounded-xl border border-white/25 px-5 py-2.5 text-sm font-bold text-white hover:bg-white/10">Dona</a>
+      </div>
 
-            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.15, duration: 0.5 }} className="justify-self-center md:justify-self-end w-full max-w-[15rem] md:max-w-sm">
-              <div className="rounded-3xl bg-white p-3 shadow-2xl">
-                <div className="relative rounded-2xl overflow-hidden aspect-[4/5]" style={{ backgroundColor: AZUL_CLARO }}>
-                  <Retrato url={avatar} className="absolute inset-0 h-full w-full text-8xl" />
-                  <div className="absolute inset-x-0 bottom-0 p-5 text-white" style={{ background: `linear-gradient(transparent, ${AZUL_OSCURO}ee)` }}>
-                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/75">Presidente del Estado Paniense</p>
-                    <p className="text-3xl uppercase mt-1" style={{ fontFamily: "var(--display-font)" }}>Martini</p>
-                  </div>
-                </div>
-              </div>
+      <main>
+        {/* ── Portada a sangre, teñida de azul ──────────────────────────── */}
+        <section id="inicio" className="relative isolate min-h-[640px] md:min-h-[720px] flex items-end overflow-hidden text-white" style={{ backgroundColor: AZUL }}>
+          <div aria-hidden className="absolute inset-y-0 right-0 w-full md:w-[62%] -z-10">
+            <Retrato url={lider} gris className="h-full w-full text-[22rem] opacity-60 mix-blend-luminosity" />
+          </div>
+          <div aria-hidden className="absolute inset-0 -z-10" style={{ background: `linear-gradient(90deg, ${AZUL} 0%, ${AZUL} 45%, ${AZUL}b3 65%, ${AZUL}40 100%)` }} />
+          <div aria-hidden className="absolute inset-x-0 bottom-0 h-40 -z-10" style={{ background: `linear-gradient(transparent, ${AZUL_OSCURO})` }} />
+          <div className="mx-auto w-full max-w-6xl px-5 pb-24 pt-32">
+            <motion.div initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.6 }} className="max-w-xl space-y-6 [text-shadow:0_1px_12px_rgba(0,20,60,0.45)]">
+              <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em]">
+                <Landmark size={14} aria-hidden /> El partido del Presidente
+              </p>
+              <h1 className="text-6xl md:text-8xl uppercase leading-[1.05]" style={DISPLAY}>
+                Todo lo posible<br /><span className="italic" style={{ color: CELESTE }}>y un poco más</span>
+              </h1>
+              <p className="text-lg md:text-xl text-white/90 leading-relaxed">
+                Menos impuestos, más trabajo, seguridad en las calles y un Estado que resuelve los problemas de la gente.
+                El Partido Popular Paniense gobierna para todos los panienses, pero no podemos hacerlo sin ti:{" "}
+                <a href="#unete" className="font-bold underline underline-offset-4">afíliate</a> y hagámoslo posible.
+              </p>
             </motion.div>
           </div>
         </section>
 
-        {/* ── Cifras ───────────────────────────────────────────────────── */}
-        <section aria-label="El PPP en cifras" className="border-b border-slate-200" style={{ backgroundColor: AZUL_CLARO }}>
-          <div className="mx-auto max-w-6xl px-4 py-8 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+        {/* ── Dos tarjetas destacadas ───────────────────────────────────── */}
+        <section aria-label="Destacados" className="mx-auto max-w-6xl px-5 -mt-10 relative z-10 grid gap-6 md:grid-cols-2">
+          <motion.a {...aparecer} href="#presidente" className="group relative overflow-hidden rounded-3xl p-8 min-h-[220px] flex flex-col justify-end text-white shadow-xl"
+            style={{ background: `linear-gradient(135deg, ${NOCHE}, ${AZUL_OSCURO})` }}>
+            <div aria-hidden className="absolute right-0 bottom-0 h-full w-1/2"><Retrato url={lider} className="h-full w-full opacity-90 text-8xl" /></div>
+            <div aria-hidden className="absolute inset-0" style={{ background: `linear-gradient(90deg, ${NOCHE} 45%, transparent)` }} />
+            <div className="relative space-y-2 max-w-[60%]">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/60">Nuestro líder</p>
+              <p className="text-3xl md:text-4xl uppercase leading-[1.1]" style={DISPLAY}>El Presidente del Estado Paniense</p>
+              <span className="inline-flex items-center gap-1 rounded-md px-3 py-1 text-sm font-bold" style={{ backgroundColor: CELESTE, color: NOCHE }}>Conócelo <ArrowRight size={14} aria-hidden /></span>
+            </div>
+          </motion.a>
+          <motion.a {...aparecer} href="#programa" className="group relative overflow-hidden rounded-3xl p-8 min-h-[220px] flex flex-col justify-end text-white shadow-xl"
+            style={{ background: `linear-gradient(135deg, ${AZUL}, #2f7ee0)` }}>
+            {partido.logo_url && <img src={partido.logo_url} alt="" aria-hidden className="absolute -right-6 -top-6 h-48 w-48 object-contain opacity-20" />}
+            <div className="relative space-y-2">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/70">Nuestro programa</p>
+              <p className="text-3xl md:text-4xl leading-[1.15] font-bold">3 ejes y 11 propuestas para el Estado Paniense</p>
+              <span className="inline-flex items-center gap-1 rounded-md bg-white px-3 py-1 text-sm font-bold" style={{ color: AZUL }}>Léelo aquí <ArrowRight size={14} aria-hidden /></span>
+            </div>
+          </motion.a>
+        </section>
+
+        {/* ── Hazlo posible + cinta + baldosas ──────────────────────────── */}
+        <section className="pt-24 pb-20 text-center">
+          <Titular a="Hazlo" b="posible" className="text-6xl md:text-8xl px-5" />
+          <div className="mt-6"><Cinta frases={["Menos impuestos", "Más trabajo", "Más seguridad", "Más Estado Paniense"]} /></div>
+          <div className="mx-auto max-w-5xl px-5 mt-8 space-y-3">
+            <p className="text-2xl md:text-3xl font-extrabold uppercase" style={{ color: AZUL_OSCURO }}>
+              Lee nuestro programa <a href="#programa" className="underline underline-offset-4">aquí</a> <span aria-hidden>👉</span>
+            </p>
+            <p className="text-2xl md:text-3xl font-extrabold uppercase" style={{ color: AZUL_OSCURO }}>Ayúdanos a hacerlo realidad <span aria-hidden>👇</span></p>
+          </div>
+          <div className="mx-auto max-w-6xl px-5 mt-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
             {[
-              { icono: Users, valor: afiliados != null ? afiliados.toLocaleString("es-ES") : "—", texto: "afiliados" },
-              { icono: Landmark, valor: "Gobierno", texto: "preside el Estado" },
-              { icono: Compass, valor: partido.ideologia || "Centro derecha", texto: "ideología" },
-              { icono: CalendarDays, valor: fundado || "—", texto: "fundado" },
-            ].map(({ icono: Icono, valor, texto }) => (
-              <div key={texto} className="space-y-1">
-                <Icono size={22} className="mx-auto" style={{ color: AZUL }} aria-hidden />
-                <p className="text-xl md:text-2xl font-extrabold first-letter:uppercase" style={{ color: AZUL_OSCURO }}>{valor}</p>
-                <p className="text-xs uppercase tracking-wider font-semibold text-slate-500">{texto}</p>
-              </div>
+              { texto: "Dona", href: "#dona", icono: HandCoins },
+              { texto: "Afíliate", href: "#unete", icono: UserPlus },
+              { texto: "Programa", href: "#programa", icono: BookOpen },
+              { texto: "Candidaturas", href: "#candidatura", icono: Vote },
+              { texto: "Hemiciclo", href: "/Politics", icono: Users },
+            ].map(({ texto, href, icono: Icono }, i) => (
+              <motion.a key={texto} {...aparecer} transition={{ ...aparecer.transition, delay: i * 0.05 }} href={href}
+                className={`group relative aspect-[4/3] sm:aspect-[5/8] overflow-hidden flex items-center justify-center text-white ${i === 4 ? "col-span-2 sm:col-span-1 aspect-[8/3]" : ""}`}
+                style={{ backgroundColor: i % 2 ? AZUL_OSCURO : AZUL }}>
+                <Icono aria-hidden strokeWidth={1.2} className="absolute h-3/4 w-3/4 opacity-15 transition-transform duration-500 group-hover:scale-110" />
+                                <span className="relative text-5xl md:text-6xl uppercase italic leading-none" style={DISPLAY}>{texto}</span>
+              </motion.a>
             ))}
           </div>
         </section>
 
-        {/* ── El Presidente ────────────────────────────────────────────── */}
-        <section id="presidente" className="scroll-mt-16 mx-auto max-w-6xl px-4 py-20 grid md:grid-cols-[1fr_1.4fr] gap-12 items-center">
-          <motion.div {...aparecer} className="justify-self-center">
-            <div className="relative">
-              <div aria-hidden className="absolute -inset-3 rounded-full" style={{ backgroundColor: AZUL_CLARO }} />
-              <Retrato url={avatar} className="relative h-56 w-56 md:h-72 md:w-72 rounded-full border-8 border-white shadow-xl text-7xl" />
-            </div>
-          </motion.div>
-          <motion.div {...aparecer} className="space-y-5">
-            <p className="text-xs font-bold uppercase tracking-[0.25em]" style={{ color: AZUL }}>Nuestro líder</p>
-            <h2 className="text-4xl md:text-5xl uppercase leading-[1.2]" style={{ color: AZUL_OSCURO }}>Martini, Presidente del Estado Paniense</h2>
-            <p className="text-lg text-slate-600 leading-relaxed">
-              Fundador y líder del Partido Popular Paniense, Martini preside hoy el Estado Paniense y coordina sus reformas.
-              Con él, el PPP pasa de las propuestas a los hechos: gobernar para todos los panienses.
-            </p>
-            <blockquote className="border-l-4 pl-5 py-1 text-lg italic text-slate-700" style={{ borderColor: AZUL }}>
-              «Haremos todo lo que se pueda y un poco más de lo que se pueda, si es que eso es posible. Y haremos todo lo posible e incluso lo imposible, si es que lo imposible es posible.»
-            </blockquote>
-            <Link href="/gobierno" className="inline-flex items-center gap-2 font-bold hover:underline underline-offset-4" style={{ color: AZUL }}>
-              Conoce el Gobierno <ArrowRight size={18} aria-hidden />
-            </Link>
-          </motion.div>
-        </section>
-
-        {/* ── Prioridades ──────────────────────────────────────────────── */}
-        <section id="prioridades" className="scroll-mt-16 py-20" style={{ backgroundColor: "#f6f8fb" }}>
-          <div className="mx-auto max-w-6xl px-4 space-y-12">
-            <motion.div {...aparecer} className="max-w-2xl space-y-4">
-              <p className="text-xs font-bold uppercase tracking-[0.25em]" style={{ color: AZUL }}>Nuestro plan</p>
-              <h2 className="text-4xl md:text-5xl uppercase leading-[1.2]" style={{ color: AZUL_OSCURO }}>Prioridades para el Reino</h2>
-              <p className="text-lg text-slate-600">Lo que el PPP defiende en el Gobierno y en el Parlamento.</p>
+        {/* ── El Presidente ─────────────────────────────────────────────── */}
+        <section id="presidente" className="scroll-mt-24 bg-[#eef4fb] py-24">
+          <div className="mx-auto max-w-6xl px-5 grid md:grid-cols-[1fr_1.3fr] gap-12 items-center">
+            <motion.div {...aparecer} className="relative mx-auto w-full max-w-sm">
+              <div className="aspect-[4/5] overflow-hidden rounded-2xl shadow-2xl"><Retrato url={lider} className="h-full w-full text-9xl" /></div>
+              <div className="absolute -bottom-5 left-5 right-5 rounded-xl bg-white p-4 shadow-lg">
+                <p className="text-xl font-bold" style={{ color: AZUL_OSCURO }}>Martini</p>
+                <p className="text-sm text-slate-500">Presidente del Estado Paniense · Líder del PPP</p>
+              </div>
             </motion.div>
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {PRIORIDADES.map(({ icono: Icono, titulo, texto }, i) => (
-                <motion.article key={titulo} {...aparecer} transition={{ ...aparecer.transition, delay: (i % 4) * 0.06 }}
-                  className="group rounded-2xl bg-white p-6 border border-slate-200 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all space-y-4">
-                  <div className="h-12 w-12 rounded-xl flex items-center justify-center text-white" style={{ backgroundColor: AZUL }}>
-                    <Icono size={24} aria-hidden />
-                  </div>
-                  <h3 className="text-xl uppercase leading-[1.3]" style={{ color: AZUL_OSCURO }}>{titulo}</h3>
-                  <p className="text-sm text-slate-600 leading-relaxed">{texto}</p>
-                </motion.article>
-              ))}
-            </div>
-            <motion.p {...aparecer} className="text-sm text-slate-600">
-              <span className="font-bold" style={{ color: AZUL_OSCURO }}>Y además: </span>{TAMBIEN.join(" · ")}.
-            </motion.p>
+            <motion.div {...aparecer} className="space-y-6">
+              <Titular a="El" b="Presidente" className="text-5xl md:text-7xl" />
+              <p className="text-lg text-slate-600 leading-relaxed">
+                Fundador y líder del Partido Popular Paniense, Martini preside el Estado Paniense y coordina sus reformas.
+                Con él, el PPP ha pasado de las propuestas a los hechos: gobernar para todos los panienses.
+              </p>
+              <blockquote className="border-l-4 pl-5 text-xl italic text-slate-800" style={{ borderColor: AZUL }}>
+                «Haremos todo lo que se pueda y un poco más de lo que se pueda, si es que eso es posible. Y haremos todo lo posible e incluso lo imposible, si es que lo imposible es posible.»
+              </blockquote>
+              <Link href="/gobierno" className="inline-flex items-center gap-2 rounded-full border-2 px-6 py-2.5 font-bold hover:bg-white" style={{ borderColor: AZUL, color: AZUL }}>
+                Conoce el Gobierno <ArrowRight size={18} aria-hidden />
+              </Link>
+            </motion.div>
           </div>
         </section>
 
-        {/* ── El partido ───────────────────────────────────────────────── */}
-        <section id="partido" className="scroll-mt-16 mx-auto max-w-6xl px-4 py-20 grid md:grid-cols-2 gap-12 items-center">
-          <motion.div {...aparecer} className="space-y-5">
-            <p className="text-xs font-bold uppercase tracking-[0.25em]" style={{ color: AZUL }}>Quiénes somos</p>
-            <h2 className="text-4xl md:text-5xl uppercase leading-[1.2]" style={{ color: AZUL_OSCURO }}>Un partido para todos los panienses</h2>
-            <p className="text-lg text-slate-600 leading-relaxed">
-              Somos un partido que vela por el bienestar de todos los conciudadanos del Reino y por su prosperidad.
-              {partido.ideologia ? ` De ${partido.ideologia.toLowerCase()}, ` : " "}
-              creemos en menos impuestos, más trabajo y un Estado que resuelve los problemas de la gente.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Link href="/Politics" className="rounded-full border-2 px-5 py-2.5 text-sm font-bold hover:bg-slate-50" style={{ borderColor: AZUL, color: AZUL }}>Ver el hemiciclo</Link>
-              <Link href="/electa" className="rounded-full border-2 px-5 py-2.5 text-sm font-bold hover:bg-slate-50" style={{ borderColor: AZUL, color: AZUL }}>Elecciones en Electa</Link>
+        {/* ── Programa: números en contorno + mazo de tarjetas ─────────── */}
+        <section id="programa" className="scroll-mt-24 py-24 text-white" style={{ backgroundColor: NOCHE }}>
+          <div className="mx-auto max-w-6xl px-5">
+            <motion.div {...aparecer} className="space-y-3 mb-14">
+              <p className="text-sm font-bold uppercase tracking-[0.25em]" style={{ color: CELESTE }}>Programa · 3 ejes</p>
+              <h2 className="text-4xl md:text-6xl font-bold leading-[1.05] max-w-3xl">Un Estado que funciona <span style={{ color: CELESTE }}>para todos</span></h2>
+            </motion.div>
+            <div className="flex gap-2 mb-10" role="tablist" aria-label="Ejes del programa">
+              {EJES.map((e, k) => (
+                <button key={e.numero} type="button" role="tab" aria-selected={eje === k} onClick={() => setEje(k)}
+                  className="rounded-full px-4 py-2 text-sm font-bold border transition-colors"
+                  style={eje === k ? { backgroundColor: CELESTE, borderColor: CELESTE, color: NOCHE } : { borderColor: "#ffffff33", color: "#fff" }}>
+                  {e.numero}
+                </button>
+              ))}
             </div>
-          </motion.div>
-          <motion.div {...aparecer} className="justify-self-center">
-            <div className="rounded-[2.5rem] p-10 shadow-xl" style={{ backgroundColor: AZUL }}>
-              {partido.logo_url
-                ? <img src={partido.logo_url} alt="Logo del Partido Popular Paniense" className="h-56 w-56 md:h-64 md:w-64 object-contain" />
-                : <p className="text-white text-7xl font-black">PPP</p>}
-            </div>
-          </motion.div>
+            <AnimatePresence mode="wait">
+              <motion.div key={eje} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }} transition={{ duration: 0.3 }}
+                className="grid md:grid-cols-[0.8fr_1.4fr] gap-10 md:gap-16 items-start" role="tabpanel">
+                <div className="space-y-4">
+                  <p className="text-[9rem] md:text-[12rem] leading-none font-bold" aria-hidden style={{ color: "transparent", WebkitTextStroke: `2px ${CELESTE}` }}>{EJES[eje].numero}</p>
+                  <h3 className="text-2xl md:text-3xl font-bold">{EJES[eje].titulo}</h3>
+                  <p className="text-white/60">{EJES[eje].lema}</p>
+                </div>
+                <Mazo key={eje} tarjetas={EJES[eje].tarjetas} />
+              </motion.div>
+            </AnimatePresence>
+          </div>
         </section>
 
-        {/* ── Únete ────────────────────────────────────────────────────── */}
-        <section id="unete" className="scroll-mt-16 text-white" style={{ background: `linear-gradient(135deg, ${AZUL} 0%, ${AZUL_OSCURO} 100%)` }}>
-          <div className="mx-auto max-w-6xl px-4 py-20 grid md:grid-cols-2 gap-10 items-center">
-            <motion.div {...aparecer} className="space-y-4">
-              <h2 className="text-4xl md:text-6xl uppercase leading-[1.15]">Únete al PPP</h2>
-              <p className="text-lg text-white/80 max-w-md">
-                Afíliate con tu cuenta de Discord en un clic. Recibirás el rol del partido en el servidor y podrás participar en sus candidaturas.
+        {/* ── Afiliados ─────────────────────────────────────────────────── */}
+        <section id="afiliados" className="scroll-mt-24 py-24 overflow-hidden">
+          <div className="mx-auto max-w-6xl px-5">
+            <motion.h2 {...aparecer} className="text-[3.4rem] md:text-[8rem] font-black leading-[0.95] tracking-tight" style={{ color: AZUL_OSCURO }}>
+              {afiliados.toLocaleString("es-ES")} panienses,<br /><span style={{ color: CELESTE }}>un proyecto</span>
+            </motion.h2>
+            <div className="mt-14 grid md:grid-cols-[1fr_auto_1fr] gap-6 items-end">
+              <div className="hidden md:grid grid-cols-4 gap-2">
+                {caras.slice(0, 16).map(c => <img key={c.id} src={c.avatar || ""} alt="" loading="lazy" className="aspect-square w-full rounded-lg object-cover grayscale hover:grayscale-0 transition" />)}
+              </div>
+              <motion.figure {...aparecer} className="mx-auto w-64 md:w-80">
+                <div className="aspect-[3/4] overflow-hidden rounded-2xl shadow-2xl"><Retrato url={lider} gris className="h-full w-full text-9xl" /></div>
+                <figcaption className="mt-3">
+                  <p className="text-xl font-semibold">Martini</p>
+                  <p className="text-sm text-slate-500">Presidente del Estado Paniense y líder del PPP</p>
+                </figcaption>
+              </motion.figure>
+              <div className="grid grid-cols-6 md:grid-cols-4 gap-2">
+                {caras.slice(16, 36).map(c => <img key={c.id} src={c.avatar || ""} alt="" loading="lazy" className="aspect-square w-full rounded-lg object-cover grayscale hover:grayscale-0 transition" />)}
+              </div>
+            </div>
+            <p className="mt-8 text-center text-slate-500">Afiliados del PPP según el registro de Electa.</p>
+          </div>
+        </section>
+
+        {/* ── Actualidad (TVP) ──────────────────────────────────────────── */}
+        <section id="actualidad" className="scroll-mt-24 py-20 border-t border-slate-200">
+          <div className="text-center px-5"><Titular a="Última" b="hora" className="text-6xl md:text-8xl" /></div>
+          <div className="mt-4"><Cinta frases={["Léelo todo", "Actualidad del Estado Paniense"]} /></div>
+          <div className="mx-auto max-w-6xl px-5 mt-10 grid gap-10 md:grid-cols-3">
+            {noticias === null && <p className="md:col-span-3 text-center text-slate-500" role="status">Cargando noticias…</p>}
+            {noticias?.length === 0 && <p className="md:col-span-3 text-center text-slate-500">No hay noticias todavía.</p>}
+            {noticias?.map(n => (
+              <motion.article key={n.id} {...aparecer} className="space-y-3">
+                <Link href="/tvp" className="block group">
+                  <div className="aspect-[7/10] overflow-hidden" style={{ backgroundColor: AZUL }}>
+                    {n.img_url
+                      ? <img src={n.img_url} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                      : <div className="h-full w-full grid place-items-center text-white/30 text-7xl" style={DISPLAY}>TVP</div>}
+                  </div>
+                  <h3 className="mt-3 text-xl font-extrabold uppercase leading-tight group-hover:underline" style={{ color: AZUL_OSCURO }}>{n.title}</h3>
+                </Link>
+                {n.summary && <p className="text-slate-600 line-clamp-3">{n.summary}</p>}
+                <p className="text-sm text-slate-500">{fechaCorta(n.created_at)} · TVP</p>
+              </motion.article>
+            ))}
+          </div>
+        </section>
+
+        {/* ── Dona ──────────────────────────────────────────────────────── */}
+        <section id="dona" className="scroll-mt-24 py-20 bg-[#eef4fb]">
+          <div className="mx-auto max-w-6xl px-5 grid md:grid-cols-2 gap-12 items-center">
+            <motion.div {...aparecer} className="text-center md:text-left space-y-4">
+              <p className="text-4xl md:text-5xl font-light uppercase" style={{ color: AZUL_OSCURO }}>Apoya al PPP,</p>
+              <p className="text-7xl md:text-9xl uppercase leading-none" style={DISPLAY}>
+                <span style={{ color: AZUL_OSCURO }}>dona </span><span className="italic" style={{ color: CELESTE }}>Ᵽ</span>
               </p>
+              <p className="text-lg text-slate-600 max-w-md mx-auto md:mx-0">
+                Cada paneda cuenta. La mitad de tu donación va al partido y la otra mitad al Estado Paniense.
+              </p>
+              {recaudado && (
+                <div className="inline-flex gap-6 rounded-2xl bg-white px-6 py-4 shadow-sm">
+                  <div><p className="text-2xl font-extrabold" style={{ color: AZUL }}>{pd(recaudado.total)}</p><p className="text-xs uppercase tracking-wider text-slate-500">recaudado por el PPP</p></div>
+                  <div><p className="text-2xl font-extrabold" style={{ color: AZUL }}>{recaudado.donaciones.toLocaleString("es-ES")}</p><p className="text-xs uppercase tracking-wider text-slate-500">donaciones</p></div>
+                </div>
+              )}
+            </motion.div>
+            <motion.div {...aparecer} className="rounded-3xl bg-white p-6 md:p-8 shadow-xl">
+              <Donar siglas={partido.siglas} color={AZUL} onDonado={() => setRecarga(v => v + 1)} />
+            </motion.div>
+          </div>
+        </section>
+
+        {/* ── Preséntate ────────────────────────────────────────────────── */}
+        <section id="candidatura" className="scroll-mt-24 py-20">
+          <div className="mx-auto max-w-6xl px-5 grid md:grid-cols-2 gap-12 items-center">
+            <motion.div {...aparecer} className="text-center space-y-5">
+              <p className="text-4xl md:text-5xl font-light" style={{ color: AZUL_OSCURO }}>Preséntate como</p>
+              <p className="text-6xl md:text-8xl uppercase leading-none" style={DISPLAY}>
+                <span className="italic" style={{ color: CELESTE }}>candidato </span><span style={{ color: AZUL_OSCURO }}>PPP</span>
+              </p>
+              <p className="text-slate-600 max-w-md mx-auto">
+                Los afiliados pueden ir en las listas del partido a las elecciones generales y regionales de Electa.
+              </p>
+              <Link href="/electa" className="inline-block rounded-full border-2 px-10 py-3 font-bold uppercase text-sm hover:bg-slate-50" style={{ borderColor: AZUL_OSCURO, color: AZUL_OSCURO }}>
+                Ver elecciones
+              </Link>
+            </motion.div>
+            <motion.div {...aparecer} className="flex justify-center"><Urna /></motion.div>
+          </div>
+        </section>
+
+        {/* ── ¿Quieres formar parte? ────────────────────────────────────── */}
+        <section id="unete" className="scroll-mt-24 relative overflow-hidden py-24 text-white" style={{ background: `linear-gradient(135deg, ${AZUL} 0%, ${AZUL_OSCURO} 100%)` }}>
+          {partido.logo_url && <img src={partido.logo_url} alt="" aria-hidden className="absolute -right-20 -bottom-20 h-96 w-96 object-contain opacity-10" />}
+          <div className="relative mx-auto max-w-6xl px-5 grid md:grid-cols-2 gap-12 items-center">
+            <motion.div {...aparecer} className="space-y-5">
+              <h2 className="text-5xl md:text-7xl font-bold leading-[1.02]">¿Quieres formar parte de lo que viene?</h2>
+              <p className="text-xl text-white/80">Si has llegado hasta aquí, ya eres un poco del PPP. Afíliate con tu cuenta de Discord en un clic y recibirás el rol del partido en el servidor.</p>
             </motion.div>
             <div className="flex justify-center md:justify-end [&_section]:max-w-md">
               <Afiliarse partido={partido} color="#ffffff" texto={AZUL} />
@@ -253,25 +495,29 @@ export default function WebPPP({ partido }: { partido: Partido }) {
         </section>
       </main>
 
-      {/* ── Pie ────────────────────────────────────────────────────────── */}
-      <footer className="bg-slate-950 text-slate-400">
-        <div className="mx-auto max-w-6xl px-4 py-12 grid gap-8 md:grid-cols-3">
-          <div className="flex items-center gap-3">
-            {partido.logo_url && <img src={partido.logo_url} alt="" className="h-12 w-12 rounded-lg object-contain p-1" style={{ backgroundColor: AZUL }} />}
-            <div>
-              <p className="font-bold text-white">Partido Popular Paniense</p>
-              <p className="text-sm">Estado Paniense</p>
-            </div>
+      {/* ── Pie ──────────────────────────────────────────────────────────── */}
+      <footer className="text-white" style={{ backgroundColor: AZUL_OSCURO }}>
+        <div className="border-b border-white/10" style={{ backgroundColor: AZUL }}><Cinta oscuro frases={["El partido del Presidente", "Todo lo posible y un poco más"]} /></div>
+        <div className="mx-auto max-w-6xl px-5 py-14 grid gap-10 md:grid-cols-[1.2fr_1fr]">
+          <div className="space-y-4">
+            <p className="text-sm text-white/70 max-w-xs">El partido que gobierna el Estado Paniense. Hagámoslo posible juntos.</p>
+            <a href="#unete" className="inline-block rounded-lg px-5 py-2.5 text-sm font-bold" style={{ backgroundColor: CELESTE, color: NOCHE }}>Afíliate al PPP</a>
           </div>
-          <nav className="grid grid-cols-2 gap-2 text-sm" aria-label="Pie">
+          <nav className="grid grid-cols-2 gap-3 text-sm text-white/80" aria-label="Pie">
             {SECCIONES.map(s => <a key={s.id} href={`#${s.id}`} className="hover:text-white">{s.texto}</a>)}
             <Link href="/Politics" className="hover:text-white">Hemiciclo</Link>
             <Link href="/gobierno" className="hover:text-white">Gobierno</Link>
           </nav>
-          <p className="text-xs leading-relaxed md:text-right">
-            Web oficial del PPP dentro del Estado Paniense, comunidad de rol de Discord.
-            Datos del partido en tiempo real desde Electa.
-          </p>
+        </div>
+        <div className="mx-auto max-w-6xl px-5 pb-10">
+          <div className="flex items-center gap-4">
+            {partido.logo_url && <img src={partido.logo_url} alt="" className="h-16 w-16 md:h-24 md:w-24 object-contain" />}
+            <p className="text-4xl md:text-7xl font-black tracking-tight leading-none">Partido Popular Paniense</p>
+          </div>
+          <div className="mt-8 flex flex-wrap justify-between gap-3 border-t border-white/10 pt-6 text-xs text-white/50">
+            <p>© {new Date().getFullYear()} Partido Popular Paniense · Estado Paniense</p>
+            <p>Datos en tiempo real desde Electa y TVP</p>
+          </div>
         </div>
       </footer>
     </div>
