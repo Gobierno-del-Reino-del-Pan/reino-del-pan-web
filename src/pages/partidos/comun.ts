@@ -14,20 +14,37 @@ export function idsAfiliados(partido: Partido) {
     .map(a => String((a as { user_id?: string })?.user_id || "")).filter(id => /^\d{15,22}$/.test(id));
 }
 
-/** Avatar del líder y caras de afiliados (sin los avatares por defecto de Discord). */
+/** Comprueba que una imagen carga de verdad (los avatares de Discord caducan). */
+function carga(url: string, ms = 5000) {
+  return new Promise<boolean>(ok => {
+    const img = new Image();
+    const t = setTimeout(() => ok(false), ms);
+    img.onload = () => { clearTimeout(t); ok(img.naturalWidth > 0); };
+    img.onerror = () => { clearTimeout(t); ok(false); };
+    img.src = url;
+  });
+}
+
+/** Avatar del líder y caras de afiliados: solo las que cargan, sin los avatares por defecto de Discord. */
 export function useGente(partido: Partido, maximo = 32) {
   const [lider, setLider] = useState<string | null>(null);
   const [caras, setCaras] = useState<Persona[]>([]);
   useEffect(() => {
     if (!supabase) return;
+    let vivo = true;
     const ids = idsAfiliados(partido);
-    const todos = Array.from(new Set([partido.lider_id, ...ids].filter(Boolean) as string[])).slice(0, 120);
+    const todos = Array.from(new Set([partido.lider_id, ...ids].filter(Boolean) as string[])).slice(0, 150);
     if (!todos.length) return;
-    supabase.from("usuarios").select("discord_id, avatar_url").in("discord_id", todos).then(({ data }) => {
+    supabase.from("usuarios").select("discord_id, avatar_url").in("discord_id", todos).then(async ({ data }) => {
       const m = new Map((data || []).map((u: { discord_id: string; avatar_url?: string }) => [String(u.discord_id), u.avatar_url || null]));
-      setLider(m.get(String(partido.lider_id)) || null);
-      setCaras(ids.filter(id => id !== partido.lider_id && m.get(id) && !/\/embed\/avatars\//.test(String(m.get(id)))).slice(0, maximo).map(id => ({ id, avatar: m.get(id) || null })));
+      const urlLider = m.get(String(partido.lider_id));
+      if (urlLider) carga(urlLider).then(bien => { if (vivo && bien) setLider(urlLider); });
+      const candidatos = ids.filter(id => id !== partido.lider_id && m.get(id) && !/\/embed\/avatars\//.test(String(m.get(id))))
+        .map(id => ({ id, avatar: m.get(id) || null })).slice(0, maximo * 2);
+      const buenos = await Promise.all(candidatos.map(p => carga(String(p.avatar))));
+      if (vivo) setCaras(candidatos.filter((_, i) => buenos[i]).slice(0, maximo));
     });
+    return () => { vivo = false; };
   }, [partido.lider_id, partido.afiliaciones, maximo]);
   return { lider, caras };
 }
