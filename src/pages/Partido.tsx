@@ -10,6 +10,8 @@ const GUILD_ID = "1559527103420965016";
 
 const WEBS: Record<string, LazyExoticComponent<ComponentType<{ partido: Partido }>>> = {
   ppp: lazy(() => import("./partidos/PPP")),
+  fn: lazy(() => import("./partidos/FN")),
+  nox: lazy(() => import("./partidos/NOX")),
 };
 
 export interface Partido {
