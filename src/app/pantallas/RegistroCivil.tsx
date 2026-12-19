@@ -61,7 +61,7 @@ export function HojaPartidos() {
         </button>
       ))}
     </div>
-    <p style={{ fontSize: 12, color: "var(--tinta-3)", marginTop: 10, lineHeight: 1.5 }}>El alta y la baja son al momento. El rol del partido en Discord llega en unos minutos.</p>
+    <p style={{ fontSize: 12, color: "var(--tinta-3)", marginTop: 10, lineHeight: 1.5 }}>El alta y la baja son al momento, también el rol del partido en Discord.</p>
 
     <Hoja abierta={!!elegido} cerrar={() => setElegido(null)} titulo={elegido?.siglas}>
       {elegido && <>

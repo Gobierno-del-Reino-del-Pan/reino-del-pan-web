@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { supabase } from "../lib/supabaseClient";
@@ -34,6 +34,122 @@ function tinta(hex: string) {
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.35 ? "#111111" : "#ffffff";
+}
+
+type Afiliacion =
+  | { tipo: "cargando" }
+  | { tipo: "sin-sesion" }
+  | { tipo: "sin-dpi"; mensaje: string }
+  | { tipo: "libre" }
+  | { tipo: "aqui"; lider: boolean }
+  | { tipo: "otro"; siglas: string }
+  | { tipo: "error" };
+
+async function pedir<T>(url: string, init?: RequestInit): Promise<{ status: number; data: T & { error?: string } }> {
+  const r = await fetch(url, { credentials: "same-origin", ...init, headers: { "Content-Type": "application/json", ...(init?.headers || {}) } });
+  return { status: r.status, data: await r.json().catch(() => ({})) };
+}
+
+// Alta y baja en el partido con la sesión de Discord de la web (las mismas reglas que /afiliarse-partido).
+function Afiliarse({ partido, color, texto }: { partido: Partido; color: string; texto: string }) {
+  const [estado, setEstado] = useState<Afiliacion>({ tipo: "cargando" });
+  const [ocupado, setOcupado] = useState(false);
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [confirmarBaja, setConfirmarBaja] = useState(false);
+
+  async function cargar() {
+    try {
+      const { status, data } = await pedir<{ mio: { siglas: string; lider: boolean } | null }>("/api/citizen/aire/partidos");
+      if (status === 401) return setEstado({ tipo: "sin-sesion" });
+      if (status === 403) return setEstado({ tipo: "sin-dpi", mensaje: data.error || "Necesitas un DPI verificado." });
+      if (status !== 200) return setEstado({ tipo: "error" });
+      const mio = data.mio;
+      if (!mio) return setEstado({ tipo: "libre" });
+      if (mio.siglas.toUpperCase() === partido.siglas.toUpperCase()) return setEstado({ tipo: "aqui", lider: mio.lider });
+      setEstado({ tipo: "otro", siglas: mio.siglas });
+    } catch { setEstado({ tipo: "error" }); }
+  }
+  useEffect(() => { cargar(); }, [partido.siglas]);
+
+  async function accion(baja: boolean) {
+    setOcupado(true); setAviso(null);
+    try {
+      const { status, data } = await pedir<{ rol?: boolean }>(
+        baja ? "/api/citizen/aire/partidos/baja" : "/api/citizen/aire/partidos/afiliarme",
+        { method: "POST", body: baja ? "{}" : JSON.stringify({ siglas: partido.siglas }) },
+      );
+      if (status >= 400) { setAviso({ ok: false, texto: data.error || "No se pudo completar." }); }
+      else {
+        const base = baja ? `Te has dado de baja de ${partido.siglas}.` : `¡Ya formas parte de ${partido.siglas}!`;
+        const rol = data.rol
+          ? (baja ? " Se te ha quitado su rol en Discord." : " Ya tienes su rol en Discord.")
+          : " El rol de Discord se actualizará en unos minutos.";
+        setAviso({ ok: true, texto: base + rol });
+      }
+      setConfirmarBaja(false);
+      await cargar();
+    } finally { setOcupado(false); }
+  }
+
+  const volver = typeof window !== "undefined" ? window.location.pathname : `/partidos/${slugPartido(partido.siglas)}`;
+  const boton = "inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold transition-opacity disabled:opacity-50";
+  const caja = "rounded-2xl px-6 py-5 w-full max-w-md backdrop-blur-sm text-white space-y-3";
+
+  let cuerpo: ReactNode = null;
+  switch (estado.tipo) {
+    case "cargando":
+      cuerpo = <p className="text-sm text-white/60" role="status">Comprobando tu sesión…</p>; break;
+    case "sin-sesion":
+      cuerpo = <>
+        <p className="text-sm text-white/75">Inicia sesión con Discord para afiliarte a {partido.siglas}.</p>
+        <a href={`/auth/discord?next=${encodeURIComponent(volver)}`} className={boton} style={{ backgroundColor: "#5865F2", color: "#fff" }}>Iniciar sesión con Discord</a>
+      </>; break;
+    case "sin-dpi":
+      cuerpo = <>
+        <p className="text-sm text-white/75">Para afiliarte a un partido necesitas el DPI verificado. ({estado.mensaje})</p>
+        <a href="/dpi" className={boton} style={{ backgroundColor: "#fff", color: "#111" }}>Ir al DPI</a>
+      </>; break;
+    case "libre":
+      cuerpo = <>
+        <p className="text-sm text-white/75">Solo puedes pertenecer a un partido. Al afiliarte recibirás su rol en Discord.</p>
+        <button type="button" disabled={ocupado} onClick={() => accion(false)} className={boton} style={{ backgroundColor: color, color: texto, border: `1px solid ${texto}33` }}>
+          {ocupado ? "Afiliando…" : `Afiliarme a ${partido.siglas}`}
+        </button>
+      </>; break;
+    case "aqui":
+      cuerpo = <>
+        <p className="font-bold">✅ {estado.lider ? `Lideras ${partido.siglas}` : `Estás afiliado a ${partido.siglas}`}</p>
+        {estado.lider
+          ? <p className="text-xs text-white/60">Para salir, transfiere antes el liderazgo o disuelve el partido en Discord.</p>
+          : confirmarBaja
+            ? <div className="flex flex-wrap justify-center gap-2">
+                <button type="button" disabled={ocupado} onClick={() => accion(true)} className={boton} style={{ backgroundColor: "#c0392b", color: "#fff" }}>{ocupado ? "Dando de baja…" : "Sí, darme de baja"}</button>
+                <button type="button" disabled={ocupado} onClick={() => setConfirmarBaja(false)} className={boton} style={{ backgroundColor: "rgba(255,255,255,0.12)", color: "#fff" }}>Cancelar</button>
+              </div>
+            : <button type="button" onClick={() => setConfirmarBaja(true)} className="text-xs underline underline-offset-4 text-white/60 hover:text-white">Darme de baja</button>}
+      </>; break;
+    case "otro":
+      cuerpo = <>
+        <p className="text-sm text-white/75">Ya estás afiliado a <strong>{estado.siglas}</strong>. Solo se puede pertenecer a un partido: date de baja allí antes de afiliarte a {partido.siglas}.</p>
+        <a href={`/partidos/${slugPartido(estado.siglas)}`} className="text-xs underline underline-offset-4 text-white/70 hover:text-white">Ir a la web de {estado.siglas}</a>
+      </>; break;
+    case "error":
+      cuerpo = <p className="text-sm text-white/70">No se pudo comprobar tu afiliación. Recarga la página.</p>; break;
+  }
+
+  return (
+    <motion.section
+      initial={{ y: 16, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ delay: 0.4, duration: 0.45 }}
+      className={caja}
+      style={{ backgroundColor: "rgba(0,0,0,0.35)" }}
+      aria-label="Afiliación"
+    >
+      {cuerpo}
+      {aviso && <p role="status" className={`text-sm ${aviso.ok ? "text-emerald-300" : "text-red-300"}`}>{aviso.texto}</p>}
+    </motion.section>
+  );
 }
 
 export default function PartidoPage({ params }: { params: { siglas: string } }) {
@@ -133,6 +249,8 @@ export default function PartidoPage({ params }: { params: { siglas: string } }) 
             Estamos preparando la web oficial del partido. Vuelve pronto.
           </p>
         </motion.div>
+
+        <Afiliarse partido={partido} color={color} texto={texto} />
 
         <Link
           href="/Politics"
