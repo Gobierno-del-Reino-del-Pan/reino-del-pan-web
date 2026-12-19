@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, ChevronLeft, ChevronRight, Menu, X, ShieldCheck, Coins, Eye, Flag, Users, HandCoins, CalendarDays, Star } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Menu, X, ShieldCheck, TrendingUp, Scale, Flag, Users, HandCoins, CalendarDays, Star } from "lucide-react";
 import { Afiliarse, type Partido } from "../Partido";
 import Donar, { pd, useRecaudado } from "./Donar";
 import { fechaCorta, fechaLarga, fuentes, idsAfiliados, grande, limpiar, useGente, useNoticias, useSeccionActiva } from "./comun";
@@ -37,12 +37,186 @@ const SECCIONES = [
   { id: "afiliate", texto: "Afiliación" },
 ];
 
-const PILARES = [
-  { I: ShieldCheck, titulo: "Orden y seguridad", texto: "Más medios para la Policía y la Guardia Panadera, y normas claras que se cumplan." },
-  { I: Coins, titulo: "Economía libre", texto: "Menos impuestos y menos trabas para quien trabaja, ahorra y emprende." },
-  { I: Eye, titulo: "Un Estado que rinde cuentas", texto: "Menos cargos y más transparencia: cada paneda pública, a la vista de todos." },
-  { I: Flag, titulo: "Identidad paniense", texto: "Nuestras tradiciones, nuestra bandera y nuestros eventos nacionales, en el centro." },
+// Programa electoral de NOX, tal como lo ha enviado el partido.
+const PRINCIPIOS = [
+  { I: ShieldCheck, titulo: "Seguridad", texto: "Proteger a las personas y garantizar la convivencia." },
+  { I: TrendingUp, titulo: "Prosperidad", texto: "Crear empleo, apoyar a las familias y fortalecer la economía." },
+  { I: Scale, titulo: "Responsabilidad", texto: "Gestionar los recursos públicos con transparencia y rendición de cuentas." },
+  { I: Flag, titulo: "Unidad", texto: "Defender una identidad compartida y respetar la diversidad de la ciudadanía." },
 ];
+
+const AREAS: { titulo: string; medidas: string[] }[] = [
+  { titulo: "Sanidad y ayudas", medidas: [
+    "Distribución gratuita de compresas y otros productos básicos de higiene menstrual, para garantizar que nadie quede excluido por motivos económicos.",
+    "Refuerzo de la sanidad pública y mejora de la atención primaria.",
+    "Plan de reducción de las listas de espera y ampliación de horarios cuando sea necesario.",
+    "Ayudas para personas con discapacidad, mayores, dependientes y hogares en situación de vulnerabilidad.",
+    "Acceso a atención psicológica y programas de prevención y bienestar emocional.",
+  ] },
+  { titulo: "Justicia y seguridad", medidas: [
+    "Endurecimiento de las penas para los delitos de violación y asesinato, con especial atención a la protección de las víctimas.",
+    "Defensa de la prisión permanente revisable y apertura de un debate público sobre la pena de muerte para los delitos de máxima gravedad, sujeto a las garantías y reformas legales que correspondan.",
+    "Refuerzo de los cuerpos policiales y mejora de sus medios materiales y humanos.",
+    "Mayor asistencia jurídica, psicológica y económica a las víctimas de delitos.",
+    "Plan nacional contra el tráfico de drogas, las mafias y la violencia.",
+    "Endurecimiento de las sanciones por maltrato animal y mejora de los mecanismos de denuncia.",
+    "Programas de reinserción y prevención de la reincidencia cuando resulten adecuados.",
+  ] },
+  { titulo: "Inmigración y control fronterizo", medidas: [
+    "Fin de la inmigración irregular mediante el refuerzo de los controles fronterizos y la cooperación contra las mafias de tráfico de personas.",
+    "Acogida e integración de las personas extranjeras que lleguen legalmente, quieran trabajar, contribuir y respetar las leyes del país.",
+    "Orientación y apoyo administrativo para quienes cumplan los requisitos legales para solicitar la nacionalidad.",
+    "Aplicación de los procedimientos de expulsión previstos en la ley a extranjeros condenados por delitos graves, respetando las garantías jurídicas y las circunstancias individuales.",
+    "Medidas contra la explotación laboral y el empleo irregular.",
+    "Programas de integración lingüística, laboral y cívica para nuevos residentes.",
+  ] },
+  { titulo: "Símbolos e identidad nacional", medidas: [
+    "Respeto institucional a la bandera, el himno y los símbolos oficiales del Estado Paniense.",
+    "Protección de los símbolos nacionales y de los actos oficiales frente a conductas que constituyan infracciones conforme a la legislación.",
+    "Creación de un Día Nacional del Pan como jornada de celebración y convivencia.",
+    "Promoción de la historia, el patrimonio, las tradiciones y la cultura común.",
+    "Fomento de la unidad nacional y del respeto entre todos los ciudadanos.",
+  ] },
+  { titulo: "Economía y empleo", medidas: [
+    "Revisión de la carga fiscal para aliviar a trabajadores, autónomos y pequeñas empresas.",
+    "Programa de apoyo al emprendimiento juvenil y a la creación de nuevos negocios.",
+    "Incentivos a las empresas que generen empleo estable y de calidad dentro del país.",
+    "Plan de formación y recualificación profesional para personas desempleadas.",
+    "Protección del pequeño comercio y simplificación de trámites administrativos.",
+    "Diálogo con agentes sociales para mejorar salarios y condiciones laborales.",
+  ] },
+  { titulo: "Vivienda", medidas: [
+    "Impulso de la construcción y rehabilitación de vivienda pública y asequible.",
+    "Ayudas y avales para facilitar el acceso de los jóvenes a su primera vivienda.",
+    "Medidas contra la ocupación ilegal, con procedimientos ágiles y garantías judiciales.",
+    "Protección equilibrada de los derechos de propietarios e inquilinos.",
+    "Movilización de viviendas vacías mediante incentivos y acuerdos voluntarios.",
+  ] },
+  { titulo: "Educación", medidas: [
+    "Defensa de una educación pública accesible, exigente y de calidad.",
+    "Refuerzo de la autoridad del profesorado y protocolos eficaces contra el acoso escolar.",
+    "Ampliación de becas para estudiantes con dificultades económicas y buen rendimiento.",
+    "Impulso de la Formación Profesional y de las prácticas vinculadas al empleo.",
+    "Formación en educación financiera, competencias digitales y pensamiento crítico.",
+    "Colaboración con las familias y transparencia sobre los contenidos educativos.",
+  ] },
+  { titulo: "Familia, infancia y natalidad", medidas: [
+    "Apoyo a las familias mediante ayudas transparentes y criterios públicos.",
+    "Medidas de conciliación laboral y familiar para madres, padres y cuidadores.",
+    "Ampliación de plazas de educación infantil y apoyo a la crianza.",
+    "Protección reforzada de menores frente al abandono, el abuso y la explotación.",
+    "Programas de acompañamiento a familias en situación de vulnerabilidad.",
+  ] },
+  { titulo: "Agricultura, ganadería y alimentación", medidas: [
+    "Defensa de agricultores, ganaderos y productores nacionales.",
+    "Reducción de trabas burocráticas y apoyo a las explotaciones familiares.",
+    "Promoción del consumo de productos locales y de temporada.",
+    "Controles de calidad y seguridad alimentaria.",
+    "Plan de apoyo a panaderías, obradores y comercios tradicionales.",
+    "Creación de reservas estratégicas para responder a emergencias de abastecimiento.",
+  ] },
+  { titulo: "Defensa y soberanía nacional", medidas: [
+    "Protección de las fronteras, las infraestructuras críticas y los servicios esenciales.",
+    "Refuerzo de la ciberseguridad y de la capacidad de respuesta ante amenazas digitales.",
+    "Defensa de la autonomía institucional y de los intereses nacionales.",
+    "Planes de preparación y coordinación ante emergencias y catástrofes.",
+  ] },
+  { titulo: "Transporte e infraestructuras", medidas: [
+    "Modernización de carreteras, estaciones y redes de transporte público.",
+    "Mejora de la conexión entre zonas urbanas y rurales.",
+    "Bonificaciones de transporte para colectivos vulnerables y jóvenes, según disponibilidad presupuestaria.",
+    "Planes de mantenimiento de infraestructuras para mejorar la seguridad vial.",
+    "Apoyo a la movilidad sostenible y accesible.",
+  ] },
+  { titulo: "Transparencia y lucha contra la corrupción", medidas: [
+    "Publicación periódica y comprensible de los gastos y contratos públicos.",
+    "Auditorías independientes de las cuentas de las instituciones.",
+    "Códigos éticos para cargos públicos y mecanismos eficaces de denuncia protegida.",
+    "Exigencia de responsabilidades y recuperación de fondos cuando exista enriquecimiento ilícito acreditado.",
+    "Prohibición del uso de recursos públicos para fines personales o partidistas.",
+  ] },
+  { titulo: "Tecnología e innovación", medidas: [
+    "Digitalización de la administración para reducir esperas y trámites.",
+    "Acceso a internet de calidad en todo el territorio.",
+    "Ayudas a proyectos de investigación, innovación y emprendimiento tecnológico.",
+    "Programas de alfabetización digital para todas las edades.",
+    "Protección de los ciudadanos frente a fraudes, suplantaciones y delitos digitales.",
+  ] },
+  { titulo: "Deporte y juventud", medidas: [
+    "Renovación de instalaciones deportivas y creación de espacios públicos para practicar deporte.",
+    "Apoyo a clubes de barrio, escuelas deportivas y entidades sin ánimo de lucro.",
+    "Becas y ayudas para jóvenes deportistas.",
+    "Promoción de competiciones y eventos nacionales de fútbol, motociclismo, automovilismo y otras disciplinas.",
+    "Programas de ocio saludable, participación juvenil y voluntariado.",
+  ] },
+];
+
+const COMPROMISO = "NOX se compromete a someter sus propuestas al debate público, respetar las garantías jurídicas y explicar de forma transparente los recursos necesarios para llevarlas a cabo. Las medidas que requieran cambios normativos se tramitarán mediante los procedimientos legales e institucionales correspondientes.";
+
+const num = (i: number) => String(i + 1).padStart(2, "0");
+
+function Medidas({ area }: { area: (typeof AREAS)[number] }) {
+  return (
+    <ul className="space-y-3">
+      {area.medidas.map(m => (
+        <li key={m} className="flex gap-3 text-white/85">
+          <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: ORO }} />
+          <span>{m}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Las 14 áreas: lista y panel en escritorio, acordeón en móvil. */
+function Areas() {
+  const [activa, setActiva] = useState(0);
+  const area = AREAS[activa];
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
+      <ol className="space-y-1.5" aria-label="Áreas del programa">
+        {AREAS.map((a, i) => {
+          const sel = i === activa;
+          return (
+            <li key={a.titulo}>
+              <button type="button" onClick={() => setActiva(sel ? (typeof window !== "undefined" && window.innerWidth < 1024 ? -1 : i) : i)} aria-expanded={sel}
+                className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left transition-colors"
+                style={sel ? { backgroundColor: ORO, color: NOCHE } : { backgroundColor: `${NOCHE}55` }}>
+                <span className="text-sm font-black tabular-nums" style={{ color: sel ? NOCHE : ORO }}>{num(i)}</span>
+                <span className="flex-1 text-sm font-bold uppercase leading-tight tracking-wide">{a.titulo}</span>
+                <ChevronRight className={`h-4 w-4 shrink-0 transition-transform ${sel ? "rotate-90 lg:rotate-0" : ""}`} />
+              </button>
+              <AnimatePresence initial={false}>
+                {sel && (
+                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden lg:hidden">
+                    <div className="px-4 pb-2 pt-4"><Medidas area={a} /></div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="hidden lg:block">
+        {area && (
+          <AnimatePresence mode="wait">
+            <motion.div key={activa} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.25 }}
+              className="sticky top-24 rounded-3xl border border-white/15 p-8 xl:p-10" style={{ backgroundColor: `${NOCHE}66` }}>
+              <p className="text-6xl font-black tabular-nums" style={{ color: ORO }}>{num(activa)}</p>
+              <h3 className="mt-2 text-3xl font-black uppercase leading-tight">{area.titulo}</h3>
+              <div className="mt-6 text-lg"><Medidas area={area} /></div>
+              <div className="mt-8 flex items-center justify-between border-t border-white/10 pt-5 text-sm font-bold">
+                <button type="button" disabled={activa === 0} onClick={() => setActiva(activa - 1)} className="inline-flex items-center gap-1 text-white/70 hover:text-white disabled:opacity-30"><ChevronLeft className="h-4 w-4" />Anterior</button>
+                <span className="text-white/50">{activa + 1} de {AREAS.length}</span>
+                <button type="button" disabled={activa === AREAS.length - 1} onClick={() => setActiva(activa + 1)} className="inline-flex items-center gap-1 text-white/70 hover:text-white disabled:opacity-30">Siguiente<ChevronRight className="h-4 w-4" /></button>
+              </div>
+            </motion.div>
+          </AnimatePresence>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const RAPIDOS = [100, 500, 1000, 5000];
 
@@ -250,20 +424,30 @@ export default function NOX({ partido }: { partido: Partido }) {
       <section id="programa" className="scroll-mt-20" style={{ backgroundColor: PIZARRA }}>
         <div className="mx-auto max-w-7xl px-4 py-20 md:px-8 md:py-28">
           <motion.div {...aparecer} className="max-w-3xl">
-            <p className="text-xs font-bold uppercase tracking-[0.25em]" style={{ color: ORO }}>Programa</p>
-            <h2 className="mt-3 text-[clamp(2.4rem,6vw,4.8rem)] font-black uppercase leading-[0.95]">Cuatro pilares para el <Resaltado>Estado Paniense</Resaltado></h2>
+            <p className="text-xs font-bold uppercase tracking-[0.25em]" style={{ color: ORO }}>Programa electoral</p>
+            <h2 className="mt-3 text-[clamp(2.4rem,6vw,4.8rem)] font-black uppercase leading-[0.95]">Principios de <Resaltado>actuación</Resaltado></h2>
           </motion.div>
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {PILARES.map(({ I, titulo, texto }, i) => (
+            {PRINCIPIOS.map(({ I, titulo, texto }, i) => (
               <motion.article key={titulo} {...aparecer} transition={{ ...aparecer.transition, delay: i * 0.08 }}
-                className="group flex flex-col rounded-3xl border border-white/15 p-6 transition-colors hover:bg-white/10" style={{ backgroundColor: `${NOCHE}55` }}>
-                <span className="text-sm font-black tabular-nums" style={{ color: ORO }}>0{i + 1}</span>
-                <I className="mt-6 h-9 w-9" />
-                <h3 className="mt-4 text-xl font-black uppercase leading-tight">{titulo}</h3>
+                className="flex flex-col rounded-3xl border border-white/15 p-6 transition-colors hover:bg-white/10" style={{ backgroundColor: `${NOCHE}55` }}>
+                <I className="h-9 w-9" style={{ color: ORO }} />
+                <h3 className="mt-5 text-2xl font-black uppercase leading-tight">{titulo}</h3>
                 <p className="mt-3 text-white/75">{texto}</p>
               </motion.article>
             ))}
           </div>
+
+          <motion.div {...aparecer} className="mt-24 flex flex-wrap items-end justify-between gap-4">
+            <h2 className="text-[clamp(2.2rem,5vw,4rem)] font-black uppercase leading-[0.95]">Las <Resaltado>14 áreas</Resaltado> del programa</h2>
+            <p className="max-w-sm text-white/70">Elige un área para ver todas sus medidas.</p>
+          </motion.div>
+          <div className="mt-10"><Areas /></div>
+
+          <motion.aside {...aparecer} className="mt-16 rounded-3xl p-8 md:p-10" style={{ backgroundColor: NOCHE }}>
+            <p className="text-xs font-bold uppercase tracking-[0.25em]" style={{ color: ORO }}>Compromiso de NOX</p>
+            <p className="mt-4 max-w-4xl text-lg leading-relaxed text-white/85 md:text-xl">{COMPROMISO}</p>
+          </motion.aside>
         </div>
       </section>
 
