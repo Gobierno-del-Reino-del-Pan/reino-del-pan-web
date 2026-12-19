@@ -227,14 +227,11 @@ const aparecer = {
   transition: { duration: 0.6, ease: "easeOut" },
 } as const;
 
-function Logo({ partido, className = "h-10 w-10" }: { partido: Partido; className?: string }) {
-  return (
-    <span className={`grid shrink-0 place-items-center overflow-hidden rounded-full ring-1 ring-white/20 ${className}`} style={{ backgroundColor: NIEBLA }}>
-      {partido.logo_url
-        ? <img src={partido.logo_url} alt="" className="h-[84%] w-[84%] object-contain" />
-        : <span className="text-sm font-black" style={{ color: PIZARRA }}>NOX</span>}
-    </span>
-  );
+/** Logotipo tal cual, sin fondo ni marco. Es blanco: sobre fondo claro se pinta oscuro. */
+function Logo({ partido, className = "h-10", claro = false }: { partido: Partido; className?: string; claro?: boolean }) {
+  return partido.logo_url
+    ? <img src={partido.logo_url} alt="NOX" className={`w-auto shrink-0 object-contain ${className}`} style={claro ? { filter: "brightness(0)", opacity: 0.85 } : undefined} />
+    : <span className={`inline-flex items-center text-2xl font-black tracking-[0.2em] ${className}`}>NOX</span>;
 }
 
 function Resaltado({ children }: { children: React.ReactNode }) {
@@ -321,7 +318,7 @@ export default function NOX({ partido }: { partido: Partido }) {
       <header className="fixed inset-x-0 top-0 z-40 border-b border-white/10 backdrop-blur-md" style={{ backgroundColor: `${NOCHE}d9` }}>
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 md:px-8">
           <a href="#inicio" className="flex items-center gap-3" aria-label="NOX, inicio">
-            <Logo partido={partido} className="h-11 w-11" />
+            <Logo partido={partido} className="h-11 md:h-12" />
           </a>
           <nav className="ml-8 hidden items-center gap-7 text-[0.8rem] font-bold uppercase tracking-[0.14em] lg:flex" aria-label="Secciones">
             {SECCIONES.map(s => (
@@ -343,7 +340,7 @@ export default function NOX({ partido }: { partido: Partido }) {
         {menu && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex flex-col" style={{ backgroundColor: NIEBLA, color: NOCHE }} role="dialog" aria-label="Menú">
             <div className="flex items-center justify-between px-4 py-3">
-              <Logo partido={partido} className="h-11 w-11" />
+              <Logo partido={partido} className="h-11" claro />
               <button type="button" onClick={() => setMenu(false)} className="grid h-10 w-10 place-items-center rounded-full border" style={{ borderColor: `${NOCHE}33` }} aria-label="Cerrar menú"><X className="h-5 w-5" /></button>
             </div>
             <nav className="flex flex-1 flex-col justify-center gap-2 px-6" aria-label="Secciones">
@@ -385,10 +382,11 @@ export default function NOX({ partido }: { partido: Partido }) {
             <div className="relative aspect-[4/5] overflow-hidden rounded-[2rem] border border-white/15" style={{ backgroundColor: PIZARRA }}>
               {lider
                 ? <img src={grande(lider, 1024)} alt={nombreLider} className="h-full w-full object-cover" />
-                : <div className="grid h-full place-items-center"><Logo partido={partido} className="h-40 w-40" /></div>}
+                : <div className="grid h-full place-items-center"><Logo partido={partido} className="h-32" /></div>}
               <div className="absolute inset-x-0 bottom-0 p-5" style={{ background: `linear-gradient(transparent, ${NOCHE}f0)` }}>
-                <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: ORO }}>Líder</p>
+                <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: ORO }}>Líder de NOX</p>
                 <p className="text-2xl font-black">{nombreLider}</p>
+                <p className="mt-1 text-sm font-semibold text-white/80">Primer Ministro del Estado Paniense</p>
               </div>
             </div>
           </div>
@@ -467,6 +465,7 @@ export default function NOX({ partido }: { partido: Partido }) {
               <div className="absolute inset-x-0 bottom-0 p-6" style={{ background: `linear-gradient(transparent, ${NOCHE})` }}>
                 <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: ORO }}>Líder de NOX</p>
                 <p className="mt-1 text-3xl font-black">{nombreLider}</p>
+                <p className="mt-1 text-sm font-semibold text-white/80">Primer Ministro del Estado Paniense</p>
               </div>
             </article>
             {caras.map(c => (
@@ -550,7 +549,7 @@ export default function NOX({ partido }: { partido: Partido }) {
       <footer className={`border-t border-white/10 ${barra ? "pb-20" : ""}`} style={{ backgroundColor: NOCHE }}>
         <div className="mx-auto max-w-7xl px-4 py-16 md:px-8">
           <div className="flex flex-col items-center text-center">
-            <Logo partido={partido} className="h-20 w-20" />
+            <Logo partido={partido} className="h-24" />
             <p className="mt-4 text-6xl font-black tracking-[0.25em] md:text-8xl">NOX</p>
             <p className="mt-2 text-sm font-bold uppercase tracking-[0.2em] text-white/50">{partido.ideologia || "Partido político"} · Estado Paniense</p>
           </div>

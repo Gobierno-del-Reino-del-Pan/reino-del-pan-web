@@ -64,15 +64,11 @@ function Enlace({ to, children, className, onClick }: { to: string; children: Re
     : <Link href={to} className={className} onClick={onClick}>{children}</Link>;
 }
 
-/** Logo sobre una chapa clara: el logotipo del partido es oscuro. */
-function Chapa({ partido, className = "h-11 w-11" }: { partido: Partido; className?: string }) {
-  return (
-    <span className={`grid shrink-0 place-items-center overflow-hidden rounded-full ${className}`} style={{ backgroundColor: HUESO }}>
-      {partido.logo_url
-        ? <img src={partido.logo_url} alt="" className="h-[82%] w-[82%] object-contain" />
-        : <span className="fn-c text-lg font-black" style={{ color: NEGRO }}>FN</span>}
-    </span>
-  );
+/** Logotipo tal cual, sin fondo ni marco (es blanco sobre transparente). */
+function Chapa({ partido, className = "h-11" }: { partido: Partido; className?: string }) {
+  return partido.logo_url
+    ? <img src={partido.logo_url} alt="Frente Negro" className={`w-auto shrink-0 object-contain ${className}`} />
+    : <span className={`fn-c inline-flex items-center text-2xl font-black uppercase ${className}`}>FN</span>;
 }
 
 function Cinta({ texto, fondo, color }: { texto: string; fondo: string; color: string }) {
@@ -85,17 +81,6 @@ function Cinta({ texto, fondo, color }: { texto: string; fondo: string; color: s
     <div className="overflow-hidden whitespace-nowrap py-4" style={{ backgroundColor: fondo, color }} aria-hidden>
       <div className="fn-cinta inline-flex">{trozo}{trozo}</div>
     </div>
-  );
-}
-
-/** Bandera negra al viento, en contorno. */
-function Bandera({ className = "" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 220 240" className={className} fill="none" stroke="currentColor" strokeWidth="5" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
-      <path d="M30 230V12" />
-      <path d="M30 18c34-14 58 14 92 2s52-10 80 4v104c-28-14-46-16-80-4s-58-16-92-2z" />
-      <path d="M30 18l172 110" strokeDasharray="4 12" opacity=".6" />
-    </svg>
   );
 }
 
@@ -166,7 +151,7 @@ export default function FN({ partido }: { partido: Partido }) {
       <header className="sticky top-0 z-40 border-b border-white/10" style={{ backgroundColor: NEGRO }}>
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 md:px-8">
           <a href="#inicio" className="flex items-center gap-3" aria-label="Frente Negro, inicio">
-            <Chapa partido={partido} className="h-11 w-11" />
+            <Chapa partido={partido} className="h-11 md:h-12" />
           </a>
           <nav className="ml-6 hidden items-center gap-7 text-sm font-semibold lg:flex" aria-label="Secciones">
             {[["#propuestas", "Propuestas"], ["#ludopata", "Calculadora"], ["#frente", "El Frente"], ["#actualidad", "Actualidad"], ["#transparencia", "Transparencia"]].map(([h, t]) => (
@@ -225,11 +210,10 @@ export default function FN({ partido }: { partido: Partido }) {
             </div>
           </div>
           <div className="relative mx-auto w-full max-w-sm self-end md:max-w-none">
-            <Bandera className="absolute -right-10 -top-6 h-[120%] w-auto text-black/20" />
             <div className="relative aspect-[4/5] overflow-hidden rounded-t-[2.5rem] border-x-4 border-t-4" style={{ borderColor: NEGRO, backgroundColor: NEGRO }}>
               {lider
                 ? <img src={grande(lider, 1024)} alt={portavoz} className="h-full w-full object-cover grayscale contrast-125" />
-                : <div className="grid h-full place-items-center"><Chapa partido={partido} className="h-40 w-40" /></div>}
+                : <div className="grid h-full place-items-center"><Chapa partido={partido} className="h-32" /></div>}
               <div className="absolute inset-x-0 bottom-0 p-5" style={{ background: `linear-gradient(transparent, ${NEGRO})` }}>
                 <p className="text-xs font-bold uppercase tracking-widest text-white/60">Líder del Frente</p>
                 <p className="fn-c text-4xl font-black uppercase leading-none text-white">{portavoz}</p>
@@ -307,7 +291,7 @@ export default function FN({ partido }: { partido: Partido }) {
               <div className="aspect-[3/4] md:aspect-auto md:h-full">
                 {lider
                   ? <img src={grande(lider, 1024)} alt="" className="h-full w-full object-cover grayscale" />
-                  : <div className="grid h-full min-h-72 place-items-center"><Chapa partido={partido} className="h-32 w-32" /></div>}
+                  : <div className="grid h-full min-h-72 place-items-center"><Chapa partido={partido} className="h-28" /></div>}
               </div>
               <div className="absolute inset-x-0 bottom-0 p-6" style={{ background: "linear-gradient(transparent, rgba(0,0,0,.9))" }}>
                 <p className="fn-c text-[clamp(2.6rem,6vw,4.5rem)] font-black uppercase leading-[0.92]" style={{ color: HUESO }}>{portavoz}</p>
@@ -335,7 +319,6 @@ export default function FN({ partido }: { partido: Partido }) {
 
       {/* Militancia */}
       <section id="militancia" className="relative scroll-mt-20 overflow-hidden" style={{ backgroundColor: ROJO, color: NEGRO }}>
-        <Bandera className="pointer-events-none absolute -bottom-10 right-0 h-[115%] w-auto text-black/25 md:right-10" />
         <div className="relative mx-auto max-w-7xl px-4 py-16 md:px-8 md:py-24">
           <h2 className="max-w-4xl text-[clamp(3.2rem,10vw,8rem)] font-black uppercase leading-[0.98]">
             Ya somos {militantes}.<br /><span style={{ color: HUESO, WebkitTextStroke: `2px ${NEGRO}` }}>Contigo,</span> seremos más.
@@ -436,7 +419,7 @@ export default function FN({ partido }: { partido: Partido }) {
         <div className="mx-auto max-w-7xl px-4 py-12 md:px-8">
           <div className="flex flex-wrap items-center justify-between gap-6">
             <div className="flex items-center gap-4">
-              <Chapa partido={partido} className="h-16 w-16" />
+              <Chapa partido={partido} className="h-16" />
               <p className="fn-c text-5xl font-black uppercase leading-[0.92]">Frente<br />Negro</p>
             </div>
             <div className="flex flex-wrap gap-2">
