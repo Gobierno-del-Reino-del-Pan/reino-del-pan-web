@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight, BadgeCheck, BadgePercent, Briefcase, ChevronLeft, ChevronRight, Menu, RotateCcw, ShieldCheck,
   TrainFront, TrendingUp, Trophy, X, Landmark, HandCoins, UserPlus, BookOpen, Vote, Users, Home, Dices, HeartHandshake,
 } from "lucide-react";
-import { supabase } from "../../lib/supabaseClient";
 import { Afiliarse, type Partido } from "../Partido";
 import Donar, { pd, useRecaudado } from "./Donar";
+import { fechaCorta, useGente, useNoticias, useSeccionActiva } from "./comun";
 
 // Web oficial del Partido Popular Paniense (PPP). Su líder es el Presidente del
 // Estado Paniense. Nombre, logo, color, líder, afiliados y lo recaudado salen
@@ -57,54 +57,6 @@ const EJES: { numero: string; titulo: string; lema: string; tarjetas: Propuesta[
     ],
   },
 ];
-
-interface Noticia { id: string; title: string; summary?: string; img_url?: string; created_at: string; category?: string }
-interface Persona { id: string; avatar: string | null }
-
-// ── Datos ────────────────────────────────────────────────────────────────────
-function useGente(partido: Partido) {
-  const [lider, setLider] = useState<string | null>(null);
-  const [caras, setCaras] = useState<Persona[]>([]);
-  useEffect(() => {
-    if (!supabase) return;
-    const ids = (Array.isArray(partido.afiliaciones) ? partido.afiliaciones : [])
-      .map(a => String((a as { user_id?: string })?.user_id || "")).filter(id => /^\d{15,22}$/.test(id));
-    const todos = Array.from(new Set([partido.lider_id, ...ids].filter(Boolean) as string[])).slice(0, 120);
-    if (!todos.length) return;
-    supabase.from("usuarios").select("discord_id, avatar_url").in("discord_id", todos).then(({ data }) => {
-      const m = new Map((data || []).map((u: { discord_id: string; avatar_url?: string }) => [String(u.discord_id), u.avatar_url || null]));
-      setLider(m.get(String(partido.lider_id)) || null);
-      setCaras(ids.filter(id => id !== partido.lider_id && m.get(id) && !/\/embed\/avatars\//.test(String(m.get(id)))).slice(0, 32).map(id => ({ id, avatar: m.get(id) || null })));
-    });
-  }, [partido.lider_id, partido.afiliaciones]);
-  return { lider, caras };
-}
-
-function useNoticias() {
-  const [noticias, setNoticias] = useState<Noticia[] | null>(null);
-  useEffect(() => {
-    if (!supabase) return setNoticias([]);
-    supabase.from("tvp_news").select("id, title, summary, img_url, created_at, category")
-      .not("title", "ilike", "%prueba%").order("created_at", { ascending: false }).limit(3)
-      .then(({ data }) => setNoticias((data as Noticia[]) || []));
-  }, []);
-  return noticias;
-}
-
-function useSeccionActiva() {
-  const [activa, setActiva] = useState<string | null>(null);
-  useEffect(() => {
-    const obs = new IntersectionObserver(entradas => {
-      const vis = entradas.filter(e => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-      if (vis) setActiva(vis.target.id === "inicio" ? null : vis.target.id);
-    }, { rootMargin: "-40% 0px -50% 0px", threshold: [0, 0.25, 0.5] });
-    ["inicio", ...SECCIONES.map(s => s.id)].forEach(id => { const el = document.getElementById(id); if (el) obs.observe(el); });
-    return () => obs.disconnect();
-  }, []);
-  return activa;
-}
-
-const fechaCorta = (iso: string) => new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "numeric", year: "numeric" });
 
 // ── Piezas ───────────────────────────────────────────────────────────────────
 const aparecer = {
@@ -207,7 +159,7 @@ function Urna() {
 export default function WebPPP({ partido }: { partido: Partido }) {
   const { lider, caras } = useGente(partido);
   const noticias = useNoticias();
-  const activa = useSeccionActiva();
+  const activa = useSeccionActiva(SECCIONES.map(s => s.id));
   const [recarga, setRecarga] = useState(0);
   const recaudado = useRecaudado(partido.id, recarga);
   const [menu, setMenu] = useState(false);

@@ -25,8 +25,10 @@ export function useRecaudado(partidoId?: string, recarga = 0) {
   return datos;
 }
 
-export default function Donar({ siglas, color, onDonado }: { siglas: string; color: string; onDonado?: () => void }) {
-  const [importe, setImporte] = useState("500");
+export default function Donar({ siglas, color, onDonado, importeInicial }: { siglas: string; color: string; onDonado?: () => void; importeInicial?: number }) {
+  const [importe, setImporte] = useState(String(importeInicial || 500));
+  // Si otra parte de la página elige un importe (p. ej. una barra de donación), se aplica aquí.
+  useEffect(() => { if (importeInicial) setImporte(String(importeInicial)); }, [importeInicial]);
   const [pin, setPin] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string; login?: boolean } | null>(null);
