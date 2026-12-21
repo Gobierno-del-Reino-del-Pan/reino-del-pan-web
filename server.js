@@ -249,7 +249,9 @@ app.get("/auth/discord", (req, res) => {
 
 app.get("/auth/discord/callback", async (req, res) => {
   const { code } = req.query;
-  if (!code) return res.redirect("/?auth=error");
+  // ?auth=error&motivo=… para saber en qué paso falló (sin datos personales).
+  if (!code) return res.redirect(`/?auth=error&motivo=${req.query.error === "access_denied" ? "cancelado" : "sin_codigo"}`);
+  let paso = "token";
 
   try {
     const tokenRes = await fetch(`${DISCORD_API}/oauth2/token`, {
@@ -263,8 +265,12 @@ app.get("/auth/discord/callback", async (req, res) => {
         redirect_uri: redirectUriDe(req),
       }),
     });
-    const tokenData = await tokenRes.json();
-    if (!tokenData.access_token) throw new Error("Sin access_token");
+    const tokenData = await tokenRes.json().catch(() => ({}));
+    if (!tokenData.access_token) {
+      paso = tokenRes.status === 429 ? "limite_discord" : "token";
+      throw new Error(`Sin access_token (${tokenRes.status} ${tokenData.error ?? ""}) redirect_uri=${redirectUriDe(req)}`);
+    }
+    paso = "perfil";
 
     const accessToken = tokenData.access_token;
 
@@ -273,6 +279,7 @@ app.get("/auth/discord/callback", async (req, res) => {
     });
     const profile = await profileRes.json();
     if (!profile.id) throw new Error("No se pudo obtener perfil");
+    paso = "datos";
 
     const memberRes = await fetch(
       `${DISCORD_API}/users/@me/guilds/${GUILD_ID}/member`,
@@ -331,14 +338,15 @@ app.get("/auth/discord/callback", async (req, res) => {
       hijos: []
     };
 
+    paso = "sesion";
     setSessionCookie(res, userPayload);
     const destino = destinoTrasLogin(req.cookies?.auth_next) || (esDominioAire(req) ? "/app/" : "/carpeta");
     res.clearCookie("auth_next");
     res.redirect(destino);
 
   } catch (err) {
-    console.error("[/auth/discord/callback]", err);
-    res.redirect("/?auth=error");
+    console.error("[/auth/discord/callback]", paso, err);
+    res.redirect(`/?auth=error&motivo=${paso}`);
   }
 });
 
