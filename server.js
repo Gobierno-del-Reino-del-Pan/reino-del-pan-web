@@ -71,13 +71,26 @@ const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
 const DISCORD_TOKEN = process.env.DISCORD_TOKEN;
 const GUILD_ID = process.env.GUILD_ID;
 const PUBLIC_URL = process.env.PUBLIC_URL || "http://localhost:5174";
-const DISCORD_REDIRECT_URI = `${PUBLIC_URL}/auth/discord/callback`;
 // Dominio propio de la app Aiяǝ (opcional). Si se entra por él, el login de Discord vuelve a él
 // y la sesión queda en ese dominio. Su /auth/discord/callback debe estar en los Redirects de Discord.
 const AIRE_URL = (process.env.AIRE_URL || "").replace(/\/+$/, "");
 const AIRE_HOST = (() => { try { return AIRE_URL ? new URL(AIRE_URL).host : null; } catch { return null; } })();
 const esDominioAire = req => !!AIRE_HOST && String(req.get("x-forwarded-host") || req.get("host") || "").split(",")[0].trim().toLowerCase() === AIRE_HOST.toLowerCase();
-const redirectUriDe = req => (esDominioAire(req) ? `${AIRE_URL}/auth/discord/callback` : DISCORD_REDIRECT_URI);
+// Dominios propios de la web. Si se entra por uno de ellos, el login de Discord vuelve a ese
+// mismo dominio en vez de a PUBLIC_URL. Cada uno necesita sus callbacks en los Redirects de Discord.
+const hostDe = req => String(req.get("x-forwarded-host") || req.get("host") || "").split(",")[0].trim().toLowerCase();
+const DOMINIOS_PROPIOS = new Set(
+  (process.env.DOMINIOS_PROPIOS || "estado-paniense.eu,www.estado-paniense.eu")
+    .split(",").map(d => d.trim().toLowerCase()).filter(Boolean)
+);
+// Origen al que debe volver Discord según el dominio por el que se entró.
+const origenDe = req => {
+  if (esDominioAire(req)) return AIRE_URL;
+  const host = hostDe(req);
+  if (DOMINIOS_PROPIOS.has(host)) return `https://${host}`;
+  return PUBLIC_URL;
+};
+const redirectUriDe = req => `${origenDe(req)}/auth/discord/callback`;
 const DISCORD_API = "https://discord.com/api/v10";
 
 // ── JWT config ─────────────────────────────────────────────────────────────────
@@ -236,7 +249,9 @@ app.get("/auth/discord", (req, res) => {
 
 app.get("/auth/discord/callback", async (req, res) => {
   const { code } = req.query;
-  if (!code) return res.redirect("/?auth=error");
+  // ?auth=error&motivo=… para saber en qué paso falló (sin datos personales).
+  if (!code) return res.redirect(`/?auth=error&motivo=${req.query.error === "access_denied" ? "cancelado" : "sin_codigo"}`);
+  let paso = "token";
 
   try {
     const tokenRes = await fetch(`${DISCORD_API}/oauth2/token`, {
@@ -250,8 +265,12 @@ app.get("/auth/discord/callback", async (req, res) => {
         redirect_uri: redirectUriDe(req),
       }),
     });
-    const tokenData = await tokenRes.json();
-    if (!tokenData.access_token) throw new Error("Sin access_token");
+    const tokenData = await tokenRes.json().catch(() => ({}));
+    if (!tokenData.access_token) {
+      paso = tokenRes.status === 429 ? "limite_discord" : "token";
+      throw new Error(`Sin access_token (${tokenRes.status} ${tokenData.error ?? ""}) redirect_uri=${redirectUriDe(req)}`);
+    }
+    paso = "perfil";
 
     const accessToken = tokenData.access_token;
 
@@ -260,6 +279,7 @@ app.get("/auth/discord/callback", async (req, res) => {
     });
     const profile = await profileRes.json();
     if (!profile.id) throw new Error("No se pudo obtener perfil");
+    paso = "datos";
 
     const memberRes = await fetch(
       `${DISCORD_API}/users/@me/guilds/${GUILD_ID}/member`,
@@ -318,14 +338,15 @@ app.get("/auth/discord/callback", async (req, res) => {
       hijos: []
     };
 
+    paso = "sesion";
     setSessionCookie(res, userPayload);
     const destino = destinoTrasLogin(req.cookies?.auth_next) || (esDominioAire(req) ? "/app/" : "/carpeta");
     res.clearCookie("auth_next");
     res.redirect(destino);
 
   } catch (err) {
-    console.error("[/auth/discord/callback]", err);
-    res.redirect("/?auth=error");
+    console.error("[/auth/discord/callback]", paso, err);
+    res.redirect(`/?auth=error&motivo=${paso}`);
   }
 });
 
@@ -351,7 +372,7 @@ app.get("/auth/logout", (req, res) => {
 const ROLE_VISA_EMERALD = process.env.ROLE_VISA_EMERALD || "1579239528630329586";
 // Debe ser el token del bot de la MISMA aplicación que DISCORD_CLIENT_ID.
 const ACCESO_BOT_TOKEN = (process.env.ACCESO_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN || DISCORD_TOKEN || "").trim();
-const ACCESO_REDIRECT_URI = `${PUBLIC_URL}/auth/discord/acceso/callback`;
+const accesoRedirectUri = req => `${DOMINIOS_PROPIOS.has(hostDe(req)) ? origenDe(req) : PUBLIC_URL}/auth/discord/acceso/callback`;
 const ACCESO_STATE_COOKIE = "acceso_state";
 const ACCESO_ORIGEN_RE = /^[a-z0-9_-]{1,32}$/;
 
@@ -383,7 +404,7 @@ app.get("/auth/discord/acceso", (req, res) => {
 
   const params = new URLSearchParams({
     client_id: DISCORD_CLIENT_ID,
-    redirect_uri: ACCESO_REDIRECT_URI,
+    redirect_uri: accesoRedirectUri(req),
     response_type: "code",
     scope: "identify guilds.join",
     state: nonce,
@@ -417,7 +438,7 @@ app.get("/auth/discord/acceso/callback", async (req, res) => {
         client_secret: DISCORD_CLIENT_SECRET,
         grant_type: "authorization_code",
         code: String(code),
-        redirect_uri: ACCESO_REDIRECT_URI,
+        redirect_uri: accesoRedirectUri(req),
       }),
     });
     const tokenData = await tokenRes.json();
