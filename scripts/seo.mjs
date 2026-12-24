@@ -1,11 +1,12 @@
 // SEO estático tras `vite build`:
 //  · dist/seo/<ruta>.html → copia de index.html con el título, la descripción, el canonical,
 //    Open Graph y las migas de pan de cada página (vercel.json sirve cada ruta con su archivo).
-//  · dist/sitemap.xml y dist/robots.txt.
+//  · dist/sitemap.xml, dist/robots.txt y dist/errores/<código>.html.
 // Todo sale de seo/rutas.json, la misma tabla que usa el componente Seo en el navegador.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { paginaErrorHtml } from "../erroresHtml.js";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(raiz, "dist");
@@ -73,7 +74,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     mkdirSync(dirname(archivo), { recursive: true });
     writeFileSync(archivo, htmlDeRuta(base, r));
   }
+  // Páginas de error estáticas (dist/errores/500.html…), útiles si la web no puede cargar.
+  const codigos = Object.keys(JSON.parse(readFileSync(join(raiz, "compartido/errores.json"), "utf8")).errores);
+  mkdirSync(join(dist, "errores"), { recursive: true });
+  for (const c of codigos) writeFileSync(join(dist, "errores", `${c}.html`), paginaErrorHtml(Number(c)));
   writeFileSync(join(dist, "sitemap.xml"), sitemap(new Date().toISOString().slice(0, 10)));
   writeFileSync(join(dist, "robots.txt"), robots());
-  console.log(`SEO: ${rutas.length - 1} páginas, sitemap.xml y robots.txt`);
+  console.log(`SEO: ${rutas.length - 1} páginas, sitemap.xml, robots.txt y ${codigos.length} páginas de error`);
 }

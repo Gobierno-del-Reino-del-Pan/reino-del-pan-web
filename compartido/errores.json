@@ -1,0 +1,93 @@
+{
+  "errores": {
+    "400": {
+      "etiqueta": "Solicitud no válida",
+      "titulo": "No hemos entendido",
+      "destacado": "la petición.",
+      "texto": "La dirección o los datos enviados no tienen el formato correcto. Puede que el enlace esté incompleto o se haya copiado mal.",
+      "consejo": "Revisa el enlace o vuelve a la página anterior e inténtalo de nuevo.",
+      "tipo": "cliente"
+    },
+    "401": {
+      "etiqueta": "Inicia sesión",
+      "titulo": "Necesitas",
+      "destacado": "identificarte.",
+      "texto": "Esta sección es solo para ciudadanos del Estado Paniense. Inicia sesión con tu cuenta de Discord para continuar.",
+      "consejo": "Si ya habías iniciado sesión, puede que haya caducado: vuelve a entrar.",
+      "tipo": "sesion"
+    },
+    "403": {
+      "etiqueta": "Acceso restringido",
+      "titulo": "No tienes",
+      "destacado": "permiso.",
+      "texto": "Tu cuenta no tiene los permisos necesarios para ver esta página. Algunas secciones son solo para el Gobierno, el staff o cargos concretos.",
+      "consejo": "Si crees que deberías tener acceso, pide el rol correspondiente en el servidor de Discord.",
+      "tipo": "sesion"
+    },
+    "404": {
+      "etiqueta": "Página no encontrada",
+      "titulo": "Esta página",
+      "destacado": "no existe.",
+      "texto": "La dirección que buscas no está en la web del Estado Paniense. Puede que se haya movido, que haya cambiado de nombre o que el enlace tenga una errata.",
+      "consejo": "Usa el buscador de secciones o vuelve al inicio.",
+      "tipo": "cliente"
+    },
+    "408": {
+      "etiqueta": "Tiempo agotado",
+      "titulo": "La conexión",
+      "destacado": "ha tardado demasiado.",
+      "texto": "La petición no se completó a tiempo. Suele deberse a una conexión lenta o inestable.",
+      "consejo": "Comprueba tu conexión y vuelve a intentarlo.",
+      "tipo": "servidor"
+    },
+    "429": {
+      "etiqueta": "Demasiadas solicitudes",
+      "titulo": "Vas",
+      "destacado": "muy rápido.",
+      "texto": "Se han hecho demasiadas peticiones en poco tiempo desde tu conexión. Por seguridad, hemos pausado el acceso unos instantes.",
+      "consejo": "Espera un momento antes de volver a intentarlo.",
+      "tipo": "servidor"
+    },
+    "500": {
+      "etiqueta": "Error interno",
+      "titulo": "Algo ha fallado",
+      "destacado": "por nuestra parte.",
+      "texto": "Se ha producido un error inesperado en el servidor. No es culpa tuya y ya queda registrado para revisarlo.",
+      "consejo": "Vuelve a intentarlo en unos minutos. Si sigue pasando, avísanos en Discord.",
+      "tipo": "servidor"
+    },
+    "502": {
+      "etiqueta": "Puerta de enlace",
+      "titulo": "Un servicio",
+      "destacado": "no responde.",
+      "texto": "Uno de los servicios que usa la web ha devuelto una respuesta no válida. Suele arreglarse solo en poco tiempo.",
+      "consejo": "Recarga la página dentro de unos instantes.",
+      "tipo": "servidor"
+    },
+    "503": {
+      "etiqueta": "En mantenimiento",
+      "titulo": "Volvemos",
+      "destacado": "enseguida.",
+      "texto": "La web del Estado Paniense está en mantenimiento o recibe más visitas de las que puede atender ahora mismo.",
+      "consejo": "Inténtalo de nuevo en unos minutos. Los avisos se publican en Discord.",
+      "tipo": "servidor"
+    },
+    "504": {
+      "etiqueta": "Tiempo de espera",
+      "titulo": "El servidor",
+      "destacado": "no ha contestado a tiempo.",
+      "texto": "Un servicio interno ha tardado demasiado en responder y la petición se ha cancelado.",
+      "consejo": "Recarga la página dentro de unos instantes.",
+      "tipo": "servidor"
+    }
+  },
+  "motivosLogin": {
+    "cancelado": "Has cancelado el inicio de sesión en Discord.",
+    "sin_codigo": "Discord no ha devuelto el código de acceso.",
+    "token": "Discord ha rechazado el código de acceso. Vuelve a intentarlo desde el principio.",
+    "limite_discord": "Discord ha limitado los intentos durante unos minutos. Espera un poco y vuelve a probar.",
+    "perfil": "No hemos podido leer tu perfil de Discord.",
+    "datos": "No hemos podido cargar tus datos de ciudadano.",
+    "sesion": "No hemos podido guardar la sesión. Comprueba que tu navegador acepta cookies."
+  }
+}
