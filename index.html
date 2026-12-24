@@ -3,12 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Estado Paniense | Nuestra tierra. Nuestra gente.</title>
-    <meta
-      name="description"
-      content="El Estado Paniense es una nación digital dedicada a la paz, ecología activa, democracia directa y participación ciudadana."
-    />
-      <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- SEO: el build (scripts/seo.mjs) cambia estas etiquetas en el HTML de cada ruta. -->
+    <title>Estado Paniense · Portal oficial del Gobierno</title>
+    <meta name="description" content="Portal oficial del Estado Paniense: gobierno, partidos políticos, elecciones en Electa, TVP, Pokémon Pania, DPI, Paneda y servicios para la ciudadanía paniense." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://www.estado-paniense.eu/" />
+    <meta name="application-name" content="Estado Paniense" />
+    <meta name="author" content="Gobierno del Estado Paniense" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Estado Paniense" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:title" content="Estado Paniense · Portal oficial del Gobierno" />
+    <meta property="og:description" content="Portal oficial del Estado Paniense: gobierno, partidos políticos, elecciones en Electa, TVP, Pokémon Pania, DPI, Paneda y servicios para la ciudadanía paniense." />
+    <meta property="og:url" content="https://www.estado-paniense.eu/" />
+    <meta property="og:image" content="https://www.estado-paniense.eu/og-estado-paniense.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Escudo del Estado Paniense" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@gov_pan" />
+    <meta name="twitter:title" content="Estado Paniense · Portal oficial del Gobierno" />
+    <meta name="twitter:description" content="Portal oficial del Estado Paniense: gobierno, partidos políticos, elecciones en Electa, TVP, Pokémon Pania, DPI, Paneda y servicios para la ciudadanía paniense." />
+    <meta name="twitter:image" content="https://www.estado-paniense.eu/og-estado-paniense.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.estado-paniense.eu/#organizacion","name":"Estado Paniense","alternateName":["Gobierno del Estado Paniense","Estado Paniense · Artis Panis"],"url":"https://www.estado-paniense.eu/","logo":{"@type":"ImageObject","url":"https://www.estado-paniense.eu/logo.png"},"image":"https://www.estado-paniense.eu/og-estado-paniense.png","description":"El Estado Paniense es un estado digital y territorial dedicado a la paz, la ecología activa, la democracia directa y la participación ciudadana.","slogan":"Nuestra tierra. Nuestra gente.","sameAs":["https://www.youtube.com/@gov_pan","https://www.tiktok.com/@gov_pan","https://x.com/gov_pan","https://www.instagram.com/gov_pan","https://www.twitch.tv/televisionpaniense","https://discord.gg/RQE6DeqGcN"]},{"@type":"WebSite","@id":"https://www.estado-paniense.eu/#web","name":"Estado Paniense","alternateName":"estado-paniense.eu","url":"https://www.estado-paniense.eu/","inLanguage":"es","publisher":{"@id":"https://www.estado-paniense.eu/#organizacion"}},{"@type":"ItemList","@id":"https://www.estado-paniense.eu/#secciones","name":"Secciones del Estado Paniense","itemListElement":[{"@type":"SiteNavigationElement","position":1,"name":"Gobierno","url":"https://www.estado-paniense.eu/gobierno"},{"@type":"SiteNavigationElement","position":2,"name":"Partidos políticos","url":"https://www.estado-paniense.eu/partidos"},{"@type":"SiteNavigationElement","position":3,"name":"Electa","url":"https://www.estado-paniense.eu/electa"},{"@type":"SiteNavigationElement","position":4,"name":"TVP","url":"https://www.estado-paniense.eu/tvp"},{"@type":"SiteNavigationElement","position":5,"name":"Pokémon Pania","url":"https://www.estado-paniense.eu/pkmn"},{"@type":"SiteNavigationElement","position":6,"name":"DPI","url":"https://www.estado-paniense.eu/dpi"},{"@type":"SiteNavigationElement","position":7,"name":"Boletín Oficial","url":"https://www.estado-paniense.eu/borp"},{"@type":"SiteNavigationElement","position":8,"name":"Acerca del Estado Paniense","url":"https://www.estado-paniense.eu/about"}]}]}</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <link rel="alternate icon" type="image/png" href="/logo.png" />
     <!-- PWA: instalable en Android, iPhone/iPad (Safari → Compartir → Añadir a pantalla de inicio) y escritorio -->
@@ -22,6 +42,22 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>Estado Paniense · Portal oficial del Gobierno</h1>
+      <p>Portal oficial del Estado Paniense: gobierno, partidos políticos, elecciones en Electa, TVP, Pokémon Pania, DPI, Paneda y servicios para la ciudadanía paniense.</p>
+      <ul>
+        <li><a href="/about">Acerca del Estado Paniense</a></li>
+        <li><a href="/gobierno">Gobierno</a></li>
+        <li><a href="/partidos">Partidos políticos</a></li>
+        <li><a href="/electa">Electa: elecciones</a></li>
+        <li><a href="/tvp">TVP: Televisión Paniense</a></li>
+        <li><a href="/pkmn">Pokémon Pania</a></li>
+        <li><a href="/dpi">DPI</a></li>
+        <li><a href="/borp">Boletín Oficial</a></li>
+        <li><a href="/maps">Mapa</a></li>
+        <li><a href="/laliga">LaLiga Paniense</a></li>
+      </ul>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

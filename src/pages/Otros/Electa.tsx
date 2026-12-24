@@ -414,6 +414,7 @@ export default function Electa() {
     // Censo (DPI + región según roles de Discord, igual que el bot) y resultados oficiales
     const [censo, setCenso] = useState<Censo | null>(null);
     const [censoError, setCensoError] = useState<string | null>(null);
+    const [sinSesion, setSinSesion] = useState(false);
     const [vista, setVista] = useState<"votar" | "resultados">("votar");
     const [finalizados, setFinalizados] = useState<ProcesoFinalizado[]>([]);
     const [finalSeleccionado, setFinalSeleccionado] = useState<ProcesoFinalizado | null>(null);
@@ -422,8 +423,9 @@ export default function Electa() {
     useEffect(() => {
         fetch("/api/me")
             .then((r) => {
+                // Sin sesión: portada pública (antes se redirigía a Discord y Google no veía Electa).
                 if (r.status === 401) {
-                    window.location.href = "/auth/discord";
+                    setSinSesion(true);
                     return null;
                 }
                 return r.json();
@@ -574,6 +576,31 @@ export default function Electa() {
                 </main>
                 <Footer />
             </div>
+        );
+    }
+
+    if (sinSesion) {
+        return (
+            <PantallaAviso icono="🗳️" titulo="Electa · Elecciones del Estado Paniense">
+                <p className="text-foreground/60 text-sm leading-relaxed">
+                    Electa es el sistema electoral del Estado Paniense: elecciones generales y referéndums con voto directo,
+                    escrutinio público y reparto proporcional de escaños por el sistema D&apos;Hondt.
+                </p>
+                <p className="text-foreground/60 text-sm leading-relaxed">
+                    Para votar necesitas iniciar sesión con Discord, formar parte del servidor oficial y tener tu DPI.
+                </p>
+                <div className="space-y-3">
+                    <a
+                        href="/auth/discord?next=/electa"
+                        className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl font-bold text-sm text-white bg-[#5865F2] hover:brightness-110 transition"
+                    >
+                        Iniciar sesión con Discord
+                    </a>
+                    <Link href="/dpi" className="flex items-center justify-center w-full py-3 rounded-2xl border border-border text-foreground/70 text-sm hover:border-[#630B57]/40 transition">
+                        Obtener mi DPI
+                    </Link>
+                </div>
+            </PantallaAviso>
         );
     }
 

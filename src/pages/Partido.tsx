@@ -187,7 +187,8 @@ export default function PartidoPage({ params }: { params: { siglas: string } }) 
   }, [params.siglas]);
 
   useEffect(() => {
-    if (partido) document.title = WEBS[slugPartido(partido.siglas)] ? `${partido.nombre} (${partido.siglas})` : `${partido.nombre} (${partido.siglas}) · En construcción`;
+    // Los partidos con web tienen su título SEO en seo/rutas.json (componente Seo).
+    if (partido && !WEBS[slugPartido(partido.siglas)]) document.title = `${partido.nombre} (${partido.siglas}) · En construcción · Estado Paniense`;
   }, [partido]);
 
   if (estado === "cargando") {
