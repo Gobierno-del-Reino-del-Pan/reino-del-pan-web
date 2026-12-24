@@ -230,7 +230,7 @@ export default function TVPPortal() {
 
   useEffect(() => { setParentDomain(window.location.hostname || "localhost"); }, []);
   useEffect(() => {
-    const titles = { play: "TVP Play - Televisión Paniense", directo: "TVP En Directo - Emisión en Vivo", noticias: "TVP Noticias - Actualidad Paniense" };
+    const titles = { play: "TVP Play · Televisión Paniense del Estado Paniense", directo: "TVP En Directo · Televisión Paniense", noticias: "TVP Noticias · Actualidad del Estado Paniense" };
     const prevTitle = document.title;
     document.title = titles[activeTab];
     return () => { document.title = prevTitle; };

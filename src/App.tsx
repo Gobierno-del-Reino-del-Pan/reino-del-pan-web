@@ -5,6 +5,7 @@ import Home from "./pages/Home";
 import { TemaGlobalProvider } from "./theme/TemaGlobal";
 
 // El resto de páginas se descargan solo cuando se visitan.
+import Seo from "./components/Seo";
 const About = lazy(() => import("./pages/About"));
 const DPI = lazy(() => import("./pages/DPI"));
 const Gobierno = lazy(() => import("./pages/Gobierno"));
@@ -56,6 +57,7 @@ function App() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Router>
+        <Seo />
         <TemaGlobalProvider>
         <Suspense fallback={<div className="route-loading" role="status" aria-label="Cargando página" />}>
         <Switch>
