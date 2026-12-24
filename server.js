@@ -7,6 +7,7 @@ import { verificarCertificado } from "./estadoRoutes.js";
 import { createBetPanRouter } from "./BetPan.mjs";
 import { progresoNivel, temporadaActual, xpSiguiente } from "./nivelesCurva.js";
 import { leerCodigoQr, paginaQr } from "./dpiQr.js";
+import { paginaErrorHtml } from "./erroresHtml.js";
 import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -249,8 +250,8 @@ app.get("/auth/discord", (req, res) => {
 
 app.get("/auth/discord/callback", async (req, res) => {
   const { code } = req.query;
-  // ?auth=error&motivo=… para saber en qué paso falló (sin datos personales).
-  if (!code) return res.redirect(`/?auth=error&motivo=${req.query.error === "access_denied" ? "cancelado" : "sin_codigo"}`);
+  // /error/401?motivo=… explica en qué paso falló (sin datos personales).
+  if (!code) return res.redirect(`/error/401?motivo=${req.query.error === "access_denied" ? "cancelado" : "sin_codigo"}`);
   let paso = "token";
 
   try {
@@ -346,7 +347,7 @@ app.get("/auth/discord/callback", async (req, res) => {
 
   } catch (err) {
     console.error("[/auth/discord/callback]", paso, err);
-    res.redirect(`/?auth=error&motivo=${paso}`);
+    res.redirect(`/error/401?motivo=${paso}`);
   }
 });
 
@@ -1731,6 +1732,24 @@ app.get("/api/roles", async (req, res) => {
     console.error("❌ Error en el proxy /api/roles:", error);
     return res.status(500).json({ error: "Error interno al conectar con Discord." });
   }
+});
+
+// ── ERRORES ───────────────────────────────────────────────────────────────────
+// Rutas de /api y /auth que no existen: JSON en la API y página de error en el resto.
+const quiereJson = req => req.originalUrl.startsWith("/api/") || !req.accepts("html");
+app.use(["/api", "/auth"], (req, res) => {
+  if (quiereJson(req)) return res.status(404).json({ error: "No encontrado." });
+  res.status(404).type("html").send(paginaErrorHtml(404));
+});
+
+// Cualquier excepción no capturada: 500 (o el estado del error) sin mostrar detalles internos.
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, _next) => {
+  const estado = Number(err?.status || err?.statusCode) >= 400 ? Number(err.status || err.statusCode) : 500;
+  console.error(`[error ${estado}] ${req.method} ${req.originalUrl}`, err);
+  if (res.headersSent) return;
+  if (quiereJson(req)) return res.status(estado).json({ error: estado >= 500 ? "Error interno del servidor." : "Solicitud no válida." });
+  res.status(estado).type("html").send(paginaErrorHtml(estado));
 });
 
 // ── SERVIR ARCHIVOS ESTÁTICOS Y FALLBACK SPA (Al final de todas las rutas) ──────

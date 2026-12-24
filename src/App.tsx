@@ -14,6 +14,7 @@ const Partido = lazy(() => import("./pages/Partido"));
 const Donations = lazy(() => import("./pages/Donations"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Terms = lazy(() => import("./pages/Terms"));
+const PaginaError = lazy(() => import("./pages/errores/PaginaError"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Verificar = lazy(() => import("./pages/Verificar"));
 const RestoreDPI = lazy(() => import("./pages/RestoreDPI"));
@@ -108,6 +109,7 @@ function App() {
           <Route path="/privacy" component={Privacy} />
           <Route path="/terms" component={Terms} />
           <Route path="/404" component={NotFound} />
+          <Route path="/error/:codigo">{() => <PaginaError />}</Route>
           <Route path="/FTech" component={FuerzaTech} />
           <Route path="/ePAN" component={ePAN} />
           <Route path="/Pandora" component={Pandora} />
