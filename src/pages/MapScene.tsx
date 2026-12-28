@@ -27,6 +27,7 @@ import { seaRoutes } from "./atlasTransport";
 import { categories, categoryFor, destinations } from "./mapPlaces";
 import type { Place } from "./mapPlaces";
 import { useMapViewport } from "./mapRuntime";
+import { Infraestructuras } from "./Infraestructuras";
 import { CiudadCanvas } from "./CiudadCanvas";
 import { districts } from "./mapSearch";
 import { Colocador, anchoTexto } from "./mapLabels";
@@ -628,6 +629,7 @@ export const MapScene = memo(function MapScene({
             );
           })}
       {layers.Ciudades && <CiudadCanvas tone={tone} onError={onError} />}
+      {layers.Transportes && <Infraestructuras tone={tone} />}
       {seas.map((m) =>
         lado(`mar:${m.name}`) ? (
           <Marker

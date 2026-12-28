@@ -1412,3 +1412,16 @@
     display: none;
   }
 }
+
+.panmap-cabecera {
+  align-items: center;
+  gap: 8px;
+}
+.panmap-cabecera h1,
+.panmap-volver {
+  white-space: nowrap;
+}
+.panmap-cabecera h1 {
+  font-size: 18px;
+  flex: 1;
+}
