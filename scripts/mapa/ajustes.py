@@ -175,7 +175,8 @@ from skimage.graph import route_through_array as ruta
 pend = np.hypot(*np.gradient(A * 1000, 500))  # desnivel por metro
 orilla = ndi.distance_transform_edt(A > 0) * 0.5  # km hasta el mar
 NUEVAS_VIAS = [('AP', 'AP-7', ['sant-panet', 'latveria', 'pimbolandia']),
-               ('SA', 'SA-11', ['el-pistachar', 'torrehogaza'])]
+               ('SA', 'SA-11', ['el-pistachar', 'torrehogaza']),
+               ('N4', 'N4-53', ['el-pistachar', 'mendibollo'])]
 
 def tramo(p, q, peso):
     coste = np.where(A > 0, 1 + pend * peso + np.where(orilla < 1.5, 3, 0), 1e6)
@@ -195,7 +196,7 @@ for clase, ref, paradas in NUEVAS_VIAS:
     pos = [(ciudades[c]['position'][1], ciudades[c]['position'][0]) for c in paradas]
     pts = []
     for p, q in zip(pos, pos[1:]):
-        t = tramo(p, q, 25 if clase in ('AP', 'SV') else 40)
+        t = tramo(p, q, 25 if clase in ('AP', 'SV', 'N4') else 40)
         pts += t if not pts else t[1:]
     linea = LineString(suavizar(pts, 0.8))
     for g in fuera_de_ciudad(linea):
