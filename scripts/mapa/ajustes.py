@@ -84,7 +84,9 @@ vert_todas = []
 PRINCIPALES = ('motorway', 'trunk', 'primary')
 for c in d['ciudades']:
     f = os.path.join(RAIZ, 'public/mapa/ciudades', c['id'] + '.json')
-    if not os.path.exists(f):
+    # solo las capitales: los municipios también tienen plano (pueblos.py), pero sus
+    # carreteras los atraviesan enteras, sin cortarse al entrar
+    if not c.get('capital') or not os.path.exists(f):
         continue
     j = json.load(open(f)); cy, cx = j['centro']
     for clase, lista in j['calles'].items():
