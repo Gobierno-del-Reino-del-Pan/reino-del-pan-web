@@ -26,6 +26,12 @@ export const categories = [
     color: "#2f7a4c",
   },
   {
+    id: "campo",
+    name: "Industria y campo",
+    icono: "fabrica",
+    color: "#6f8a1f",
+  },
+  {
     id: "ciudad",
     name: "Plazas e instituciones",
     icono: "plaza",
@@ -49,7 +55,8 @@ export function categoryFor(kind: string): Category {
   if (kind.includes("Estación")) return "transporte";
   if (kind.includes("Estadio")) return "deporte";
   if (kind.includes("Monumento")) return "monumentos";
-  if (/Parque|Mirador|Reserva/.test(kind)) return "naturaleza";
+  if (/Parque|Mirador|Reserva|Bosque/.test(kind)) return "naturaleza";
+  if (/Industria|Fábrica|Cultivo/.test(kind)) return "campo";
   return "ciudad";
 }
 export type Place = {

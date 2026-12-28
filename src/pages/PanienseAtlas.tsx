@@ -178,6 +178,7 @@ function leerUrl() {
 
 const zoomLugar = (kind: string) => {
   const c = categoryFor(kind);
+  if (c === "campo" || kind.startsWith("Bosque")) return 5;
   return c === "aeropuertos" || c === "puertos"
     ? 4.5
     : c === "naturaleza"
