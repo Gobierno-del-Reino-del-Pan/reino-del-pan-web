@@ -23,7 +23,7 @@ def alt_en(x,y):
     r=(HK-y)/KM; c=x/KM
     return ndi.map_coordinates(A,[[r],[c]],order=1)[0]
 def tabla(tipo,k):
-    return pq.read_table(glob.glob(f'../geo/cache/{tipo}-{k}-[0-9a-f]*.parquet')[0]).to_pylist()
+    return pq.read_table(glob.glob(f'../geo/cache/{tipo}-{k}-'+'[0-9a-f]'*12+'.parquet')[0]).to_pylist()
 def tabla_extra(tipo,k,etiqueta):
     f=glob.glob(f'../geo/cache/{tipo}-{k}-{etiqueta}-*.parquet')
     return pq.read_table(f[0]).to_pylist() if f else []
@@ -95,6 +95,41 @@ def enc_linea(coords,cx,cy):
         X=int(round((x-cx)*1000)); Y=int(round((y-cy)*1000))
         out+= [X-px,Y-py]; px,py=X,Y
     return out
+import shapely
+from skimage.measure import find_contours
+MAYORES={'motorway','trunk','primary','secondary','tertiary'}
+MENORES={'unclassified','residential','living_street'}
+ZONA_DE={('residential','residential'):'residencial',('developed','industrial'):'industrial',('developed','works'):'industrial',
+         ('transportation','railway'):'industrial',('developed','commercial'):'comercial',('developed','retail'):'comercial'}
+def tierra_v(xs,ys):
+    xs=np.asarray(xs,float); ys=np.asarray(ys,float)
+    return ndi.map_coordinates(CAMPO,[(HK-ys)/(KM/2),xs/(KM/2)],order=1)>0.5
+def tierra_poligono(cx,cy,R):
+    """Tierra (costa suavizada) alrededor de la ciudad, como polígono en km."""
+    c0=max(0,int((cx-R)/(KM/2))); c1=int((cx+R)/(KM/2))+1
+    r0=max(0,int((HK-cy-R)/(KM/2))); r1=int((HK-cy+R)/(KM/2))+1
+    sub=np.pad(CAMPO[r0:r1,c0:c1],1,constant_values=0)
+    polys=[]
+    for cont in find_contours(sub,0.5):
+        if len(cont)<4: continue
+        pg=Polygon([((c0+c-1)*KM/2,HK-(r0+r-1)*KM/2) for r,c in cont]).buffer(0)
+        if pg.area>0.01: polys.append(pg)
+    # los contornos de islas dentro de lagos se restan por paridad
+    polys.sort(key=lambda g:-g.area); out=None
+    for g in polys:
+        out=g if out is None else (out.difference(g) if out.contains(g.representative_point()) and out.contains(g) else out.union(g))
+    return out if out is not None else Polygon()
+def tramos(coords,etiquetas):
+    """Corta una línea en tramos de etiqueta constante (None = descartar)."""
+    out=[]; act=None; buf=[]
+    for p,e in zip(coords,etiquetas):
+        if e!=act:
+            if act is not None and len(buf)>1: out.append((act,buf))
+            buf=[buf[-1]] if (act is not None and e is not None and buf) else []
+            act=e
+        buf.append(p)
+    if act is not None and len(buf)>1: out.append((act,buf))
+    return out
 def ciudad(cid):
     main,sec,dir_sec,sitios=CAPITALES[cid]
     cap=C[cid]; cx,cy=cap['x'],cap['y']
@@ -102,71 +137,141 @@ def ciudad(cid):
     rv=mar_real(main)
     th=0.0
     if mv[2]>6 and rv[2]>6: th=math.atan2(mv[1],mv[0])-math.atan2(rv[1],rv[0])
-    elif mv[2]>6: th=0.0
-    # dirección del barrio secundario: hacia el interior
     if dir_sec is None:
         dx,dy=(-mv[0],-mv[1]) if mv[2]>6 else (-1,-0.5)
     else: dx,dy=dir_sec
     L=math.hypot(dx,dy); dx,dy=dx/L,dy/L
     rM=URBES[main][2]; rS=URBES[sec][2]
-    piezas=[(main,cx,cy,th,rM),(sec,cx+dx*(rM*0.85+rS*0.8),cy+dy*(rM*0.85+rS*0.8),th,rS)]
-    calles={k:[] for k in CALLES}; agua=[]; verdes=[]; plazas=[]; lugares=[]
+    # Los centros de las piezas no cambian: solo crece el radio de recorte.
+    piezas=[(main,cx,cy,rM,AMPLIO[main]),(sec,cx+dx*(rM*0.85+rS*0.8),cy+dy*(rM*0.85+rS*0.8),rS,AMPLIO[sec])]
+    ct,st=math.cos(th),math.sin(th)
     rng=np.random.default_rng(sum(map(ord,cid)))
-    excl=None
-    for k,ox,oy,t,r in reversed(piezas):
+    nucleos=[]; anillos=[]
+    for k,ox,oy,r,R in piezas:
+        f=rng.uniform(0,6.3,5)
+        nucleos.append(Polygon([(ox+r*(1+0.12*math.sin(3*a+f[0])+0.07*math.sin(7*a+f[1]))*math.cos(a),
+                                 oy+r*(1+0.12*math.sin(3*a+f[0])+0.07*math.sin(7*a+f[1]))*math.sin(a)) for a in np.linspace(0,2*np.pi,90)]))
+        # borde exterior irregular: las afueras crecen más a lo largo de unos ejes que de otros
+        rr=lambda a: max(r*1.15,R*(0.8+0.16*math.sin(2*a+f[2])+0.1*math.sin(5*a+f[3])+0.05*math.sin(11*a+f[4])))
+        anillos.append(Polygon([(ox+rr(a)*math.cos(a),oy+rr(a)*math.sin(a)) for a in np.linspace(0,2*np.pi,160)]))
+    Rmax=max(math.hypot(o[1]-cx,o[2]-cy)+o[4]*1.2 for o in piezas)
+    tierra=tierra_poligono(cx,cy,Rmax+1)
+    def dueno(xs,ys):
+        xs=np.asarray(xs,float); ys=np.asarray(ys,float)
+        d=np.full(xs.shape,-1)
+        en=[shapely.contains_xy(a,xs,ys) for a in anillos]
+        rel=[np.hypot(xs-o[1],ys-o[2])/o[4] for o in piezas]
+        mejor=np.where(rel[1]<rel[0],1,0)
+        d=np.where(en[0]|en[1],np.where(en[0]&en[1],mejor,np.where(en[0],0,1)),-1)
+        n0=shapely.contains_xy(nucleos[0],xs,ys); n1=shapely.contains_xy(nucleos[1],xs,ys)
+        d=np.where(n0,0,d); d=np.where(n1,1,d)  # el núcleo secundario manda sobre el principal
+        return d,n0|n1
+    calles={k:[] for k in CALLES}; vias={k:[] for k in MAYORES}
+    zonas={'residencial':[],'industrial':[],'comercial':[]}
+    agua=[]; verdes=[]; plazas=[]; lugares=[]
+    for i,(k,ox,oy,r,R) in enumerate(piezas):
         lon,lat,_=URBES[k]; P=proy(lon,lat)
-        ct,st=math.cos(t),math.sin(t)
         def T(x,y,z=None):
             x=np.asarray(x); y=np.asarray(y)
             return ox+x*ct-y*st, oy+x*st+y*ct
-        fase=rng.uniform(0,6.3,3)
-        borde=Polygon([( (r*(1+0.12*math.sin(3*a+fase[0])+0.07*math.sin(7*a+fase[1])))*math.cos(a),(r*(1+0.12*math.sin(3*a+fase[0])+0.07*math.sin(7*a+fase[1])))*math.sin(a)) for a in np.linspace(0,2*np.pi,90)])
-        bp=prep(borde)
-        borde_final=transform(T,borde)
-        fuera=excl
-        def en_tierra(p):
-            return alt_en(*p)>0 and (fuera is None or not fuera.contains(Point(p)))
+        def local(g): return transform(T,transform(P,g))  # noqa
+        # barrios reales del anillo: donde haya calles de barrio
+        res=[local(wkb.loads(w['geometry'])) for w in tabla_extra('land_use',k,'amplio') if (w['subtype'],w['class'])==('residential','residential')]
+        barrios=unary_union([g.buffer(0.12) for g in res if g.geom_type in ('Polygon','MultiPolygon')]) if res else Polygon()
+        # y donde las calles son densas (pueblos y urbanizaciones sin uso del suelo cartografiado)
+        segs=[]
+        for s_ in tabla_extra('segment',k,'todas'):
+            if s_['class'] in MENORES or s_['class'] in MAYORES:
+                g=local(wkb.loads(s_['geometry']))
+                if g.geom_type=='LineString': segs.append((s_,g))
+        GD=0.25; x0b,y0b=ox-R*1.3,oy-R*1.3; nb=int(R*2.6/GD)+1
+        dens=np.zeros((nb,nb))
+        for s_,g in segs:
+            if s_['class'] not in MENORES: continue
+            c=np.asarray(g.coords); m=(c[1:]+c[:-1])/2; w=np.hypot(*(c[1:]-c[:-1]).T)
+            ix=((m[:,0]-x0b)/GD).astype(int); iy=((m[:,1]-y0b)/GD).astype(int)
+            ok=(ix>=0)&(ix<nb)&(iy>=0)&(iy<nb)
+            np.add.at(dens,(iy[ok],ix[ok]),w[ok])
+        denso=ndi.binary_fill_holes(ndi.binary_dilation(ndi.binary_closing(dens>0.45,iterations=1),iterations=1))
+        def en_barrio(xs,ys):
+            ix=((np.asarray(xs)-x0b)/GD).astype(int); iy=((np.asarray(ys)-y0b)/GD).astype(int)
+            ok=(ix>=0)&(ix<nb)&(iy>=0)&(iy<nb)
+            out=np.zeros(len(ix),bool); out[ok]=denso[iy[ok],ix[ok]]
+            return out|shapely.contains_xy(barrios,xs,ys)
+        def anadir(dest,clase,g,tol):
+            g=g.simplify(tol)
+            pts=np.asarray(g.coords)
+            ok=tierra_v(pts[:,0],pts[:,1])
+            d,_=dueno(pts[:,0],pts[:,1])
+            ok&=(d==i)
+            for _,t in tramos([tuple(p) for p in pts],[True if o else None for o in ok]):
+                dest[clase].append(enc_linea(t,cx,cy))
+        # 1) núcleo: todas las calles (incluidas peatonales)
+        nuc=nucleos[i]
         for s in tabla('segment',k):
             if s['class'] not in calles: continue
-            g=transform(P,wkb.loads(s['geometry']))
-            if not bp.intersects(g): continue
-            g=g.intersection(borde)
+            g=local(wkb.loads(s['geometry']))
+            if not g.intersects(nuc): continue
+            g=g.intersection(nuc)
             for l in getattr(g,'geoms',[g]):
-                if l.geom_type!='LineString' or l.length<0.005: continue
-                l=transform(T,l).simplify(0.004)
-                # recorta a nuestra tierra
-                pts=list(l.coords); tramo=[]
-                for p in pts:
-                    if en_tierra(p): tramo.append(p)
-                    else:
-                        if len(tramo)>1: calles[s['class']].append(enc_linea(tramo,cx,cy))
-                        tramo=[]
-                if len(tramo)>1: calles[s['class']].append(enc_linea(tramo,cx,cy))
+                if l.geom_type=='LineString' and l.length>=0.005: anadir(calles,s['class'],l,0.004)
+        # 2) afueras: vías principales hasta el borde; calles de barrio solo en los barrios
+        afuera=anillos[i].difference(nuc)
+        for s,g in segs:
+            cl=s['class']
+            if not g.intersects(afuera): continue
+            g=g.intersection(afuera)
+            for l in getattr(g,'geoms',[g]):
+                if l.geom_type!='LineString' or l.length<0.02: continue
+                if cl in MAYORES:
+                    pts=np.asarray(l.simplify(0.008).coords)
+                    enb=en_barrio(pts[:,0],pts[:,1])
+                    for e,t in tramos([tuple(p) for p in pts],['c' if b else 'v' for b in enb]):
+                        anadir(calles if e=='c' else vias,cl,LineString(t),0.008)
+                else:
+                    pts=np.asarray(l.simplify(0.008).coords)
+                    enb=en_barrio(pts[:,0],pts[:,1])
+                    for _,t in tramos([tuple(p) for p in pts],[True if b else None for b in enb]):
+                        if LineString(t).length>=0.03: anadir(calles,cl,LineString(t),0.008)
+        # 3) zonas de uso del suelo (residencial, industrial, comercial)
+        zona_i=anillos[i].intersection(tierra)
+        for w in tabla_extra('land_use',k,'amplio'):
+            z=ZONA_DE.get((w['subtype'],w['class']))
+            if not z: continue
+            g=local(wkb.loads(w['geometry']))
+            if g.geom_type not in ('Polygon','MultiPolygon') or g.area<0.003: continue
+            if not g.intersects(zona_i): continue
+            g=g.intersection(zona_i).simplify(0.01)
+            for q in getattr(g,'geoms',[g]):
+                if q.geom_type!='Polygon' or q.area<0.003: continue
+                c=q.representative_point()
+                if dueno([c.x],[c.y])[0][0]!=i: continue
+                zonas[z].append(enc_linea(list(q.exterior.coords),cx,cy))
+        # 4) agua, parques y plazas del núcleo
         def poligonos(filas,cond,dest,minarea):
             for w in filas:
                 if not cond(w): continue
                 g=wkb.loads(w['geometry'])
                 if g.geom_type not in ('Polygon','MultiPolygon'): continue
-                g=transform(P,g)
-                if not bp.intersects(g): continue
-                g=g.intersection(borde)
+                g=local(g)
+                if not g.intersects(nuc): continue
+                g=g.intersection(nuc).intersection(tierra)
                 if g.is_empty or g.area<minarea: continue
-                g=transform(T,g).simplify(0.006)
+                g=g.simplify(0.006)
                 for q in getattr(g,'geoms',[g]):
                     if q.geom_type!='Polygon' or q.area<minarea: continue
                     c=q.representative_point()
-                    if not en_tierra((c.x,c.y)): continue
+                    if dueno([c.x],[c.y])[0][0]!=i: continue
                     dest.append(enc_linea(list(q.exterior.coords),cx,cy))
         poligonos(tabla('water',k),lambda w: w['subtype'] in ('river','water','canal','reservoir','lake') and w['class'] not in ('wastewater','swimming_pool'),agua,0.002)
         poligonos(tabla('land_use',k),lambda w:(w['subtype'],w['class']) in {('park','park'),('managed','grass'),('recreation','pitch'),('golf','fairway'),('cemetery','grave_yard'),('cemetery','cemetery'),('horticulture','garden')} ,verdes,0.004)
         poligonos(tabla('land_use',k),lambda w:(w['subtype'],w['class']) in {('pedestrian','plaza'),('pedestrian','pedestrian')},plazas,0.0015)
-        excl=prep(borde_final.buffer(0.15)) if excl is None else excl
         for (kk,lo,la,nombre,tipo) in sitios:
             if kk!=k: continue
             x,y=P(lo,la); X,Y=T(x,y)
             lugares.append(dict(name=nombre,kind=tipo,y=round(float(Y),3),x=round(float(X),3)))
     n=sum(len(v) for v in calles.values())
-    return dict(id=cid,centro=[cy,cx],calles=calles,agua=agua,verdes=verdes,plazas=plazas,lugares=lugares,giro=round(math.degrees(th))),n
+    return dict(id=cid,centro=[cy,cx],radio=round(Rmax,1),calles=calles,vias=vias,zonas=zonas,agua=agua,verdes=verdes,plazas=plazas,lugares=lugares,giro=round(math.degrees(th))),n
 if __name__=='__main__':
     import os
     os.makedirs('ciudades',exist_ok=True)
@@ -175,4 +280,4 @@ if __name__=='__main__':
         d,n=ciudad(cid)
         s=json.dumps(d,separators=(',',':'))
         open(f'ciudades/{cid}.json','w').write(s)
-        print(cid,'calles',n,'agua',len(d['agua']),'verdes',len(d['verdes']),'giro',d['giro'],'kB',len(s)//1024, [l['name'] for l in d['lugares']][:3])
+        print(cid,'calles',n,'vías',sum(len(v) for v in d['vias'].values()),'zonas',{z:len(v) for z,v in d['zonas'].items()},'agua',len(d['agua']),'verdes',len(d['verdes']),'giro',d['giro'],'kB',len(s)//1024, [l['name'] for l in d['lugares']][:3])
