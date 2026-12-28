@@ -20,6 +20,20 @@ import type { Vista } from "./mapRuntime";
 import { MapScene } from "./MapScene";
 import type { Layers } from "./MapScene";
 import { MapBoundary } from "./MapBoundary";
+import {
+  CapaHerramientas,
+  MenuMapa,
+  PanelHerramientas,
+  calcularRuta,
+  extremoDe,
+  extremoDePunto,
+  formatoCoord,
+  guardadoDe,
+  useGuardado,
+} from "./Herramientas";
+import type { Guardado, Medicion } from "./Herramientas";
+import type { Extremo } from "./mapRutas";
+import type { XY } from "./atlasData";
 import { buscar, districts } from "./mapSearch";
 import type { Resultado } from "./mapSearch";
 import {
@@ -137,6 +151,7 @@ const seleccionDe = (clave: string): Seleccion => {
     ? { tipo, id: resto.join(":") }
     : { tipo: "entidad", clave };
 };
+const nada = () => {};
 const MOVIL =
   "(max-width: 900px), (max-width: 1100px) and (orientation: portrait)";
 
@@ -164,9 +179,9 @@ export default function PanienseAtlas() {
   const inicio = useMemo(leerUrl, []);
   const [tone, setTone] = useState<MapTone>("day");
   const [mode, setMode] = useState<"terreno" | "politico">("terreno");
-  const [pestana, setPestana] = useState<"explorar" | "capas" | "exploracion">(
-    "explorar",
-  );
+  const [pestana, setPestana] = useState<
+    "explorar" | "capas" | "rutas" | "exploracion"
+  >("explorar");
   const [hoja, setHoja] = useState<"min" | "medio" | "max">("min");
   const [categoryFilters, setCategoryFilters] = useState(() =>
     allCategories(true),
@@ -214,6 +229,49 @@ export default function PanienseAtlas() {
     setVista(v);
     setReset((n) => n + 1);
   }, []);
+
+  // ——— Herramientas: ruta, medición, menú del mapa, favoritos e historial ———
+  const [desde, setDesde] = useState<Extremo | undefined>();
+  const [hasta, setHasta] = useState<Extremo | undefined>();
+  const [medicion, setMedicion] = useState<Medicion | undefined>();
+  const [menu, setMenu] = useState<
+    { punto: XY; pantalla: { x: number; y: number } } | undefined
+  >();
+  const [cursor, setCursor] = useState<XY | undefined>();
+  const [favoritos, setFavoritos] = useGuardado("panmap-favoritos");
+  const [historial, setHistorial] = useGuardado("panmap-historial");
+  const ruta = useMemo(
+    () => (desde && hasta ? (calcularRuta(desde, hasta) ?? null) : undefined),
+    [desde, hasta],
+  );
+  const verRuta = useCallback(() => {
+    if (ruta) ir({ tipo: "area", puntos: ruta.puntos, maxZoom: 6 });
+  }, [ruta, ir]);
+  useEffect(verRuta, [verRuta]);
+  const medirPunto = useCallback(
+    (p: XY) => setMedicion((m) => (m ? { ...m, puntos: [...m.puntos, p] } : m)),
+    [],
+  );
+  const abrirMenu = useCallback(
+    (punto: XY, pantalla: { x: number; y: number }) =>
+      setMenu({ punto, pantalla }),
+    [],
+  );
+  const cerrarMenu = useCallback(() => setMenu(undefined), []);
+  useEffect(() => {
+    if (!seleccion) return;
+    const g = guardadoDe(claveDe(seleccion));
+    if (g)
+      setHistorial((h) =>
+        [g, ...h.filter((x) => x.clave !== g.clave)].slice(0, 10),
+      );
+  }, [seleccion, setHistorial]);
+  const abrirGuardado = (g: Guardado) => {
+    const [tipo, ...resto] = g.clave.split(":");
+    if (tipo === "region") elegirRegion(resto.join(":"));
+    else if (tipo === "lugar") elegirLugar(resto.join(":"), true);
+    else elegirEntidad(g.clave);
+  };
 
   // ——— Pantalla completa: la página no se desplaza ———
   useEffect(() => {
@@ -309,6 +367,16 @@ export default function PanienseAtlas() {
     window.setTimeout(() => setAviso(""), 2500);
   }, []);
 
+  const copiarTexto = useCallback(async (texto: string, ok: string) => {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setAviso(ok);
+    } catch {
+      setAviso(texto);
+    }
+    window.setTimeout(() => setAviso(""), 2500);
+  }, []);
+
   // ——— Acciones ———
   const nacional = useCallback(() => {
     setSeleccion(undefined);
@@ -377,12 +445,13 @@ export default function PanienseAtlas() {
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (query) setQuery("");
+      if (medicion) setMedicion(undefined);
+      else if (query) setQuery("");
       else if (seleccion) setSeleccion(undefined);
     };
     window.addEventListener("keydown", f);
     return () => window.removeEventListener("keydown", f);
-  }, [query, seleccion]);
+  }, [query, seleccion, medicion]);
 
   // ——— Buscador ———
   const resultados = useMemo(() => buscar(query, 30), [query]);
@@ -438,14 +507,50 @@ export default function PanienseAtlas() {
             : provinciaSel
               ? regions.find((r) => r.id === provinciaSel.region)
               : undefined;
+  const claveActual = seleccion ? claveDe(seleccion) : "";
+  const esFavorito = favoritos.some((f) => f.clave === claveActual);
+  const destinoActual = claveActual ? extremoDe(claveActual) : undefined;
   const cerrar = (
-    <button
-      className="panmap-icono-boton"
-      onClick={() => setSeleccion(undefined)}
-      aria-label="Cerrar"
-    >
-      <Ico n="cerrar" />
-    </button>
+    <span className="panmap-acciones">
+      {destinoActual && (
+        <button
+          className="panmap-icono-boton"
+          onClick={() => {
+            setHasta(destinoActual);
+            setPestana("rutas");
+            setHoja("max");
+          }}
+          aria-label={`Cómo llegar a ${destinoActual.nombre}`}
+          title="Cómo llegar"
+        >
+          <Ico n="ruta" />
+        </button>
+      )}
+      {claveActual && (
+        <button
+          className="panmap-icono-boton"
+          aria-pressed={esFavorito}
+          onClick={() => {
+            const g = guardadoDe(claveActual);
+            if (!g) return;
+            setFavoritos((f) =>
+              esFavorito ? f.filter((x) => x.clave !== claveActual) : [g, ...f],
+            );
+          }}
+          aria-label={esFavorito ? "Quitar de favoritos" : "Añadir a favoritos"}
+          title={esFavorito ? "Quitar de favoritos" : "Añadir a favoritos"}
+        >
+          <Ico n="estrella" />
+        </button>
+      )}
+      <button
+        className="panmap-icono-boton"
+        onClick={() => setSeleccion(undefined)}
+        aria-label="Cerrar"
+      >
+        <Ico n="cerrar" />
+      </button>
+    </span>
   );
 
   // ——— Tarjeta de la selección ———
@@ -970,6 +1075,30 @@ export default function PanienseAtlas() {
       );
     }
 
+  const listaGuardados = (lista: Guardado[], quitar?: (c: string) => void) => (
+    <ul className="panmap-guardados">
+      {lista.map((g) => {
+        const r = guardadoDe(g.clave);
+        return (
+          <li key={g.clave}>
+            <button onClick={() => abrirGuardado(g)}>
+              <strong>{r?.nombre ?? g.nombre}</strong>
+              <small>{r?.tipo ?? g.tipo}</small>
+            </button>
+            {quitar && (
+              <button
+                className="panmap-icono-boton"
+                aria-label={`Quitar ${g.nombre} de favoritos`}
+                onClick={() => quitar(g.clave)}
+              >
+                <Ico n="cerrar" t={14} />
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
   const porCategoria = (c: Category) =>
     destinations.filter((p) => categoryFor(p.kind) === c);
 
@@ -982,6 +1111,7 @@ export default function PanienseAtlas() {
       data-panel-ancho={panelAncho}
       data-panel-alto={panelAlto}
       data-plegado={plegado && !movil ? "si" : undefined}
+      data-midiendo={medicion ? "si" : undefined}
       className={`panmap${urbano ? " panmap-urbano" : ""}`}
     >
       <aside className="panmap-panel" aria-label="Explorador del mapa">
@@ -1097,7 +1227,8 @@ export default function PanienseAtlas() {
                   [
                     ["explorar", "Explorar", "explorar"],
                     ["capas", "Capas", "capas"],
-                    ["exploracion", "Mi progreso", "monumento"],
+                    ["rutas", "Rutas", "ruta"],
+                    ["exploracion", "Mis sitios", "estrella"],
                   ] as const
                 ).map(([id, nombre, icono]) => (
                   <button
@@ -1268,12 +1399,53 @@ export default function PanienseAtlas() {
                   ))}
                 </section>
               )}
+              {pestana === "rutas" && (
+                <PanelHerramientas
+                  desde={desde}
+                  hasta={hasta}
+                  ruta={ruta}
+                  setDesde={setDesde}
+                  setHasta={setHasta}
+                  medicion={medicion}
+                  setMedicion={setMedicion}
+                  onVerRuta={verRuta}
+                />
+              )}
               {pestana === "exploracion" && (
                 <section
                   role="tabpanel"
-                  aria-label="Mi exploración"
+                  aria-label="Mis sitios"
                   className="panmap-exploracion"
                 >
+                  <h2>
+                    <Ico n="estrella" /> Favoritos
+                  </h2>
+                  {favoritos.length ? (
+                    listaGuardados(favoritos, (c) =>
+                      setFavoritos((f) => f.filter((x) => x.clave !== c)),
+                    )
+                  ) : (
+                    <p className="panmap-nota">
+                      Pulsa la estrella de cualquier ficha para guardarla aquí.
+                    </p>
+                  )}
+                  {historial.length > 0 && (
+                    <>
+                      <h2>
+                        <Ico n="historial" /> Vistos hace poco
+                        <button
+                          className="panmap-enlace-texto"
+                          onClick={() => setHistorial([])}
+                        >
+                          Borrar
+                        </button>
+                      </h2>
+                      {listaGuardados(historial)}
+                    </>
+                  )}
+                  <h2>
+                    <Ico n="monumento" /> Mi exploración
+                  </h2>
                   <p className="panmap-progreso-texto" aria-live="polite">
                     <strong>Mi exploración:</strong> {descubiertos} de{" "}
                     {destinations.length} lugares descubiertos
@@ -1384,6 +1556,7 @@ export default function PanienseAtlas() {
             inertiaMaxSpeed={1600}
             touchZoom
             keyboard
+            tapHold
             maxBounds={[
               [-560, -900],
               [1328, 2052],
@@ -1415,12 +1588,54 @@ export default function PanienseAtlas() {
               selected={region?.id}
               selectedPlace={lugar?.id}
               selectedDistrict={distritoSel?.nombre}
-              onRegion={onRegion}
-              onCity={elegirCiudad}
-              onPlace={onPlace}
+              onRegion={medicion ? nada : onRegion}
+              onCity={medicion ? nada : elegirCiudad}
+              onPlace={medicion ? nada : onPlace}
+            />
+            <CapaHerramientas
+              ruta={ruta ?? undefined}
+              desde={desde}
+              hasta={hasta}
+              medicion={medicion}
+              onMedir={medirPunto}
+              onMenu={abrirMenu}
+              onCursor={setCursor}
             />
           </MapContainer>
         </MapBoundary>
+        {menu && (
+          <MenuMapa
+            punto={menu.punto}
+            pantalla={menu.pantalla}
+            onCerrar={cerrarMenu}
+            onDesde={() => {
+              setDesde(extremoDePunto(menu.punto));
+              setPestana("rutas");
+              setPlegado(false);
+              setHoja("medio");
+            }}
+            onHasta={() => {
+              setHasta(extremoDePunto(menu.punto));
+              setPestana("rutas");
+              setPlegado(false);
+              setHoja("medio");
+            }}
+            onMedir={() =>
+              setMedicion({ tipo: "distancia", puntos: [menu.punto] })
+            }
+            onCopiar={() =>
+              copiarTexto(formatoCoord(menu.punto), "Coordenadas copiadas")
+            }
+          />
+        )}
+        {medicion && (
+          <div className="panmap-midiendo" role="status">
+            {medicion.tipo === "distancia"
+              ? "Midiendo distancia: toca el mapa para añadir puntos"
+              : "Midiendo superficie: toca el mapa para marcar el contorno"}
+            <button onClick={() => setMedicion(undefined)}>Terminar</button>
+          </div>
+        )}
         {plegado && !movil && (
           <button
             className="panmap-desplegar"
@@ -1446,6 +1661,18 @@ export default function PanienseAtlas() {
             <Ico n="enlace" t={18} />
           </button>
           <button
+            onClick={() =>
+              setMedicion((m) =>
+                m ? undefined : { tipo: "distancia", puntos: [] },
+              )
+            }
+            aria-pressed={Boolean(medicion)}
+            title="Medir distancias"
+            aria-label="Medir distancias"
+          >
+            <Ico n="regla" t={18} />
+          </button>
+          <button
             onClick={() => setTone((t) => (t === "day" ? "night" : "day"))}
             title={tone === "day" ? "Modo noche" : "Modo día"}
             aria-label={
@@ -1457,6 +1684,11 @@ export default function PanienseAtlas() {
         </div>
         <div className="panmap-pie">
           <Escala zoom={zoom} />
+          {cursor && !movil && (
+            <span className="panmap-coord" aria-hidden="true">
+              {formatoCoord(cursor)}
+            </span>
+          )}
           <div className="panmap-leyenda">
             <button
               aria-expanded={leyenda}

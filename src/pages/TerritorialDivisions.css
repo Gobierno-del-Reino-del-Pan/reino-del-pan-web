@@ -408,7 +408,7 @@
   top: 0;
   z-index: 1;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   margin: 0 -12px 10px;
   padding: 0 12px 8px;
@@ -1455,4 +1455,373 @@
 .panmap-puente svg {
   overflow: visible;
   display: block;
+}
+
+/* ——— Fase V: herramientas (rutas, medir, coordenadas, favoritos) ——— */
+.panmap-acciones {
+  display: flex;
+  flex: none;
+  margin: -6px -6px 0 0;
+}
+.panmap-acciones button[aria-pressed="true"] {
+  color: #d39b00;
+}
+.panmap-acciones button[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.panmap-herramientas h2,
+.panmap-exploracion h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 4px 8px;
+  font-size: 15px;
+}
+.panmap-herramientas h2:first-child,
+.panmap-exploracion h2:first-child {
+  margin-top: 4px;
+}
+.panmap-ruta-campos {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding-right: 40px;
+}
+.panmap-intercambiar {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.panmap-campo {
+  position: relative;
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  align-items: center;
+  gap: 6px;
+}
+.panmap-campo label {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--texto-2);
+}
+.panmap-campo input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: var(--fondo);
+  color: var(--texto);
+  font: inherit;
+}
+.panmap-campo input:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 1px;
+}
+.panmap-sugerencias {
+  position: absolute;
+  z-index: 5;
+  top: 42px;
+  left: 58px;
+  right: 0;
+  padding: 4px;
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+  background: var(--fondo);
+  box-shadow: var(--sombra);
+}
+.panmap-ruta {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--linea);
+  border-radius: 14px;
+  background: var(--fondo-2);
+}
+.panmap-ruta-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 8px;
+}
+.panmap-ruta-resumen strong {
+  font-size: 22px;
+  color: #0e7490;
+}
+.panmap[data-tone="night"] .panmap-ruta-resumen strong {
+  color: #7fb0ff;
+}
+.panmap-etiqueta {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--linea);
+  font-size: 12px;
+  font-weight: 650;
+}
+.panmap-itinerario {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  counter-reset: paso;
+}
+.panmap-itinerario li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0 5px 26px;
+  border-top: 1px solid var(--linea);
+  position: relative;
+  counter-increment: paso;
+}
+.panmap-itinerario li::before {
+  content: counter(paso);
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #0e7490;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 18px;
+}
+.panmap-itinerario span {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.panmap-itinerario small {
+  flex: none;
+  color: var(--texto-2);
+}
+.panmap-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.panmap-botones button,
+.panmap-segmento button,
+.panmap-midiendo button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  background: var(--fondo);
+  color: var(--texto);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.panmap-botones button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.panmap-segmento {
+  display: flex;
+  gap: 6px;
+}
+.panmap-segmento button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.panmap-segmento button[aria-pressed="true"] {
+  border-color: #c2185b;
+  background: #c2185b;
+  color: #fff;
+}
+.panmap-medicion {
+  margin-top: 10px;
+}
+.panmap-medicion p {
+  margin: 0 4px 8px;
+}
+.panmap-medicion strong {
+  font-size: 18px;
+}
+.panmap-guardados {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.panmap-guardados li {
+  display: flex;
+  align-items: center;
+}
+.panmap-guardados li > button:first-child {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.panmap-guardados li > button:first-child:hover {
+  background: var(--fondo-2);
+}
+.panmap-guardados strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panmap-guardados small {
+  font-size: 12.5px;
+  color: var(--texto-2);
+}
+.panmap-enlace-texto {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--acento);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.panmap-pin {
+  display: grid;
+  place-items: center;
+}
+.panmap-pin span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2.5px solid #fff;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+}
+.panmap-pin-a span {
+  background: #1a8f4a;
+}
+.panmap-pin-b span {
+  background: #d1352b;
+}
+.panmap .leaflet-tooltip.panmap-medida {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: #c2185b;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
+.panmap .leaflet-tooltip.panmap-medida::before {
+  display: none;
+}
+.panmap[data-midiendo] .leaflet-container,
+.panmap[data-midiendo] .leaflet-interactive {
+  cursor: crosshair !important;
+}
+.panmap-midiendo {
+  position: absolute;
+  z-index: 950;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 140px);
+  padding: 6px 6px 6px 14px;
+  border-radius: 999px;
+  background: var(--fondo);
+  box-shadow: var(--sombra);
+  font-weight: 600;
+}
+.panmap[data-panel-ancho="352"] .panmap-midiendo {
+  left: calc(50% + 176px);
+  max-width: calc(100% - 500px);
+}
+.panmap-controles button[aria-pressed="true"] {
+  background: #c2185b;
+  color: #fff;
+}
+.panmap-coord {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fondo) 88%, transparent);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.panmap-menu {
+  position: absolute;
+  z-index: 1000;
+  display: grid;
+  min-width: 220px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--fondo);
+  box-shadow: var(--sombra);
+  transform: translate(4px, 4px);
+}
+.panmap-menu p {
+  display: grid;
+  margin: 2px 8px 6px;
+  font-size: 13px;
+}
+.panmap-menu p small {
+  color: var(--texto-2);
+}
+.panmap-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.panmap-menu button:hover,
+.panmap-menu button:focus-visible {
+  background: var(--fondo-2);
+  outline: none;
+}
+@media (max-width: 900px), (max-width: 1100px) and (orientation: portrait) {
+  .panmap-coord {
+    display: none;
+  }
+  .panmap-midiendo {
+    top: 64px;
+    max-width: calc(100% - 24px);
+    font-size: 13px;
+  }
+}
+
+/* Cuatro pestañas: el icono va encima del nombre. */
+.panmap-pestanas button {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 48px;
+  padding: 4px 2px;
+  font-size: 12.5px;
+}
+@media (max-width: 360px) {
+  .panmap-pestanas .panmap-ico {
+    display: inline-flex;
+  }
+}
+/* Al hacer clic en una región con el ratón, Chrome enmarcaba todo el polígono. */
+.panmap path.leaflet-interactive:focus:not(:focus-visible) {
+  outline: none;
 }

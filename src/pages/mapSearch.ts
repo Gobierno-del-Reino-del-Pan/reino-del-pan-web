@@ -294,3 +294,7 @@ export function buscar(consulta: string, limite = 40): Resultado[] {
     .slice(0, limite)
     .map((x) => x.r);
 }
+
+/** El resultado del buscador para una clave (nombre, tipo e icono), si existe. */
+export const resultadoDe = (clave: string): Resultado | undefined =>
+  indice.find((e) => e.r.clave === clave)?.r;
