@@ -1605,7 +1605,6 @@
   gap: 6px;
 }
 .panmap-botones button,
-.panmap-segmento button,
 .panmap-midiendo button {
   min-height: 34px;
   padding: 0 12px;
@@ -1620,20 +1619,6 @@
 .panmap-botones button:disabled {
   opacity: 0.5;
   cursor: default;
-}
-.panmap-segmento {
-  display: flex;
-  gap: 6px;
-}
-.panmap-segmento button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.panmap-segmento button[aria-pressed="true"] {
-  border-color: #c2185b;
-  background: #c2185b;
-  color: #fff;
 }
 .panmap-medicion {
   margin-top: 10px;
@@ -1824,4 +1809,258 @@
 /* Al hacer clic en una región con el ratón, Chrome enmarcaba todo el polígono. */
 .panmap path.leaflet-interactive:focus:not(:focus-visible) {
   outline: none;
+}
+
+/* ——— Fase V-b: vistas temáticas y DPI ——— */
+.panmap-tematica {
+  margin-bottom: 14px;
+}
+.panmap-etiqueta-grupo,
+.panmap-tematica h3 {
+  margin: 4px 4px 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--texto-2);
+}
+.panmap-segmento-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+.panmap-segmento-4 button {
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 12.5px;
+}
+.panmap-lineas,
+.panmap-partidos,
+.panmap-circunscripciones {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.panmap-lineas button,
+.panmap-circunscripciones button {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.panmap-circunscripciones button {
+  display: grid;
+  gap: 0;
+}
+.panmap-lineas button:hover,
+.panmap-circunscripciones button:hover {
+  background: var(--fondo-2);
+}
+.panmap-lineas i {
+  flex: none;
+  width: 22px;
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 3px;
+}
+.panmap-lineas i.panmap-linea-ferri {
+  background: repeating-linear-gradient(90deg, #0a6c8f 0 4px, transparent 4px 8px);
+}
+.panmap-lineas span {
+  display: grid;
+  min-width: 0;
+}
+.panmap-lineas small,
+.panmap-circunscripciones small {
+  font-size: 12.5px;
+  color: var(--texto-2);
+}
+.panmap .leaflet-tooltip.panmap-estacion {
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--fondo) 92%, transparent);
+  color: var(--texto);
+  font-size: 11.5px;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+.panmap .leaflet-tooltip.panmap-estacion::before {
+  display: none;
+}
+.panmap-selector {
+  display: grid;
+  gap: 4px;
+  margin: 8px 4px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--texto-2);
+}
+.panmap-selector select {
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: var(--fondo);
+  color: var(--texto);
+  font: inherit;
+}
+.panmap-escala-color {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin: 6px 4px 10px;
+  row-gap: 2px;
+}
+.panmap-escala-color i {
+  height: 10px;
+}
+.panmap-escala-color i:first-child {
+  border-radius: 5px 0 0 5px;
+}
+.panmap-escala-color i:nth-child(5) {
+  border-radius: 0 5px 5px 0;
+}
+.panmap-escala-color small {
+  grid-column: 1 / 3;
+  font-size: 12px;
+  color: var(--texto-2);
+}
+.panmap-escala-color small:last-child {
+  grid-column: 4 / 6;
+  text-align: right;
+}
+.panmap-tabla-envoltorio {
+  overflow-x: auto;
+}
+.panmap-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.panmap-tabla th,
+.panmap-tabla td {
+  padding: 6px 3px;
+  border-bottom: 1px solid var(--linea);
+  text-align: right;
+  white-space: nowrap;
+}
+.panmap-tabla thead th {
+  font-size: 12px;
+  color: var(--texto-2);
+}
+.panmap-tabla th[scope="row"],
+.panmap-tabla thead th:first-child {
+  text-align: left;
+}
+.panmap-tabla th[scope="row"] button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.panmap-tabla th[scope="row"] i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.panmap-tabla tfoot th,
+.panmap-tabla tfoot td {
+  font-weight: 700;
+  border-bottom: 0;
+}
+.panmap-tabla tr[data-mia] th[scope="row"] button::after,
+.panmap-circunscripciones li[data-mia] strong::after,
+.panmap-regiones li[data-mia] strong::after {
+  content: "Tu DPI";
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--acento);
+  color: var(--acento-texto);
+  font-size: 10.5px;
+  font-weight: 700;
+  vertical-align: 1px;
+}
+.panmap-electoral-titulo {
+  display: grid;
+  margin: 8px 4px;
+}
+.panmap-electoral-titulo small {
+  color: var(--texto-2);
+}
+.panmap-barra {
+  display: flex;
+  height: 14px;
+  margin: 0 4px 8px;
+  overflow: hidden;
+  border-radius: 7px;
+  gap: 2px;
+}
+.panmap-partidos li {
+  display: grid;
+  grid-template-columns: 12px auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+}
+.panmap-partidos i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.panmap-partidos span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--texto-2);
+}
+.panmap[data-tematica] .panmap-relieve {
+  filter: saturate(0.3) brightness(1.06);
+  opacity: 0.75;
+}
+.panmap-dpi {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+  background: var(--fondo-2);
+  font-size: 13px;
+}
+.panmap-dpi a {
+  color: var(--acento);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.panmap-tabla abbr {
+  text-decoration: none;
+}
+.panmap-enciclopan {
+  margin: -6px 4px 12px;
+  font-size: 13px;
+  color: var(--texto-2);
+}
+.panmap-enciclopan a {
+  color: var(--acento);
+  font-weight: 650;
+}
+.panmap-acciones .panmap-icono-boton {
+  width: 30px;
+  height: 30px;
 }

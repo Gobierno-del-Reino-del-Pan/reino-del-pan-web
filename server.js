@@ -4,6 +4,7 @@ import { createCitizenRouter } from "./citizenRoutes.js";
 import { createAdminRouter } from "./adminRoutes.js";
 import { createRegistroRouter, createTramitacionRouter } from "./registroRoutes.js";
 import { verificarCertificado } from "./estadoRoutes.js";
+import { montarMapa } from "./mapaRoutes.js";
 import { createBetPanRouter } from "./BetPan.mjs";
 import { progresoNivel, temporadaActual, xpSiguiente } from "./nivelesCurva.js";
 import { leerCodigoQr, paginaQr } from "./dpiQr.js";
@@ -212,6 +213,18 @@ app.use("/api/citizen", (req, res, next) => {
 
 // ── VERIFICACIÓN PÚBLICA DE CERTIFICADOS (QR del papel) ──────────────────────
 app.get("/api/verificar/:codigo", verificarCertificado(supabase));
+montarMapa(app, {
+  supabase,
+  guildId: GUILD_ID,
+  leerSesion: req => {
+    try {
+      const token = req.cookies?.[COOKIE_NAME];
+      return token ? jwt.verify(token, JWT_SECRET) : null;
+    } catch {
+      return null;
+    }
+  },
+});
 
 // ── REGISTRO GENERAL (ciudadanos) Y SEDE DE TRAMITACIÓN (staff/funcionarios/admin) ──
 const exigirJwt = (req, res, next) => (process.env.JWT_SECRET ? next() : res.status(503).json({ error: "Falta JWT_SECRET seguro en el servidor." }));

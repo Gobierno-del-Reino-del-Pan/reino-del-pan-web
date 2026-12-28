@@ -33,6 +33,16 @@ import {
 } from "./Herramientas";
 import type { Guardado, Medicion } from "./Herramientas";
 import type { Extremo } from "./mapRutas";
+import {
+  CapaTransporte,
+  EnlaceEnciclopan,
+  PanelTematico,
+  rellenoElectoral,
+  rellenoEstadistica,
+  useDatosMapa,
+  useMiRegion,
+} from "./mapTematica";
+import type { Medida, Tematica } from "./mapTematica";
 import type { XY } from "./atlasData";
 import { buscar, districts } from "./mapSearch";
 import type { Resultado } from "./mapSearch";
@@ -238,6 +248,28 @@ export default function PanienseAtlas() {
     { punto: XY; pantalla: { x: number; y: number } } | undefined
   >();
   const [cursor, setCursor] = useState<XY | undefined>();
+  // ——— Vistas temáticas y DPI ———
+  const [tematica, setTematica] = useState<Tematica>("ninguna");
+  const [medida, setMedida] = useState<Medida>("dpis");
+  const datosMapa = useDatosMapa(
+    tematica === "estadistica" || tematica === "electoral",
+  );
+  const miDpi = useMiRegion();
+  // En la vista de transporte público no se dibujan las carreteras.
+  const capasVisibles = useMemo(
+    () =>
+      tematica === "transporte" ? { ...layers, Carreteras: false } : layers,
+    [tematica, layers],
+  );
+  const relleno = useMemo(
+    () =>
+      tematica === "estadistica"
+        ? rellenoEstadistica(medida, datosMapa.datos)
+        : tematica === "electoral"
+          ? rellenoElectoral(datosMapa.datos)
+          : undefined,
+    [tematica, medida, datosMapa.datos],
+  );
   const [favoritos, setFavoritos] = useGuardado("panmap-favoritos");
   const [historial, setHistorial] = useGuardado("panmap-historial");
   const ruta = useMemo(
@@ -1112,6 +1144,7 @@ export default function PanienseAtlas() {
       data-panel-alto={panelAlto}
       data-plegado={plegado && !movil ? "si" : undefined}
       data-midiendo={medicion ? "si" : undefined}
+      data-tematica={tematica !== "ninguna" ? tematica : undefined}
       className={`panmap${urbano ? " panmap-urbano" : ""}`}
     >
       <aside className="panmap-panel" aria-label="Explorador del mapa">
@@ -1218,6 +1251,9 @@ export default function PanienseAtlas() {
           ) : (
             <>
               {tarjeta}
+              {tarjeta && claveActual && guardadoDe(claveActual) && (
+                <EnlaceEnciclopan titulo={guardadoDe(claveActual)!.nombre} />
+              )}
               <div
                 className="panmap-pestanas"
                 role="tablist"
@@ -1252,9 +1288,33 @@ export default function PanienseAtlas() {
                       Elige una o busca cualquier sitio.
                     </p>
                   )}
+                  {miDpi?.sesion && (
+                    <p className="panmap-dpi">
+                      {miDpi.region ? (
+                        <>
+                          <span>
+                            Tu DPI está expedido en{" "}
+                            <strong>
+                              {regions.find((r) => r.id === miDpi.region)?.name}
+                            </strong>
+                            .
+                          </span>
+                          <a href="/cartera">Ver mi DPI</a>
+                        </>
+                      ) : (
+                        <>
+                          <span>Todavía no tienes DPI.</span>
+                          <a href="/dpi/create">Solicitarlo</a>
+                        </>
+                      )}
+                    </p>
+                  )}
                   <ul className="panmap-regiones">
                     {regions.map((r) => (
-                      <li key={r.id}>
+                      <li
+                        key={r.id}
+                        data-mia={miDpi?.region === r.id ? "si" : undefined}
+                      >
                         <button
                           aria-pressed={
                             region?.id === r.id && seleccion?.tipo === "region"
@@ -1282,6 +1342,19 @@ export default function PanienseAtlas() {
                   aria-label="Capas"
                   className="panmap-capas"
                 >
+                  <PanelTematico
+                    tematica={tematica}
+                    setTematica={setTematica}
+                    medida={medida}
+                    setMedida={setMedida}
+                    datos={datosMapa.datos}
+                    error={datosMapa.error}
+                    miRegion={miDpi?.region}
+                    onRegion={(id) => elegirRegion(id)}
+                    onLinea={(puntos) =>
+                      ir({ tipo: "area", puntos, maxZoom: 4 })
+                    }
+                  />
                   <h3>Estilo</h3>
                   <div
                     className="panmap-segmento"
@@ -1582,8 +1655,9 @@ export default function PanienseAtlas() {
               tone={tone}
               placeVisible={placeVisible}
               found={found}
-              layers={layers}
+              layers={capasVisibles}
               roadFilters={roadFilters}
+              relleno={relleno}
               mode={mode}
               selected={region?.id}
               selectedPlace={lugar?.id}
@@ -1592,6 +1666,7 @@ export default function PanienseAtlas() {
               onCity={medicion ? nada : elegirCiudad}
               onPlace={medicion ? nada : onPlace}
             />
+            {tematica === "transporte" && <CapaTransporte zoom={zoom} />}
             <CapaHerramientas
               ruta={ruta ?? undefined}
               desde={desde}
