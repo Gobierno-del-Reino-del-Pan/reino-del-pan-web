@@ -9,9 +9,9 @@ import {
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import L from "leaflet";
 import { MapContainer, useMap, ZoomControl } from "react-leaflet";
-import { WORLD, provinces, regions } from "./atlasData";
+import { WORLD, cities, provinces, regions } from "./atlasData";
 import { identities, stadium } from "./atlasCities";
-import { roadOrder, roadStyles } from "./atlasRoads";
+import { network, roadOrder, roadStyles } from "./atlasRoads";
 import type { RoadClass } from "./atlasRoads";
 import { terminals } from "./atlasTransport";
 import martiniLogo from "./martini-city.png";
@@ -20,8 +20,21 @@ import type { Vista } from "./mapRuntime";
 import { MapScene } from "./MapScene";
 import type { Layers } from "./MapScene";
 import { MapBoundary } from "./MapBoundary";
-import { buscar } from "./mapSearch";
+import { buscar, districts } from "./mapSearch";
 import type { Resultado } from "./mapSearch";
+import {
+  claveDeUrl,
+  esCapital,
+  longitudKm,
+  lugaresCerca,
+  lugaresDe,
+  paramDeClave,
+  provinciaDe,
+  regionDeCapital,
+  tramosDeRio,
+  tramosDeVia,
+  vistaDe,
+} from "./mapEntidades";
 import { svg } from "./mapIcons";
 import type { Icono } from "./mapIcons";
 import {
@@ -97,16 +110,6 @@ function Escala({ zoom }: { zoom: number }) {
   );
 }
 
-/** Al abrir un enlace con ?z&x&y, el mapa empieza exactamente ahí. */
-function VistaInicial({ z, x, y }: { z?: number; x?: number; y?: number }) {
-  const map = useMap();
-  useEffect(() => {
-    if (z !== undefined && x !== undefined && y !== undefined)
-      map.setView([y, x], z, { animate: false });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return null;
-}
 /** Avisa de cada encuadre nuevo, para guardarlo en la URL. */
 function VistaEnUrl({
   escribir,
@@ -123,13 +126,19 @@ function VistaEnUrl({
 type Seleccion =
   | { tipo: "region"; id: string }
   | { tipo: "lugar"; id: string }
-  | {
-      tipo: "otro";
-      nombre: string;
-      tipoNombre: string;
-      detalle?: string;
-      icono: Icono;
-    };
+  /** Ciudad, municipio, provincia, distrito, vía, río, pico o mar (clave del buscador). */
+  | { tipo: "entidad"; clave: string };
+
+const claveDe = (s: Seleccion) =>
+  s.tipo === "entidad" ? s.clave : `${s.tipo}:${s.id}`;
+const seleccionDe = (clave: string): Seleccion => {
+  const [tipo, ...resto] = clave.split(":");
+  return tipo === "region" || tipo === "lugar"
+    ? { tipo, id: resto.join(":") }
+    : { tipo: "entidad", clave };
+};
+const MOVIL =
+  "(max-width: 900px), (max-width: 1100px) and (orientation: portrait)";
 
 function leerUrl() {
   const q = new URLSearchParams(window.location.search);
@@ -139,17 +148,7 @@ function leerUrl() {
       ? Number(v)
       : undefined;
   };
-  const region = q.get("region") ?? undefined;
-  const ciudad = q.get("ciudad") ?? undefined;
-  const lugar = q.get("lugar") ?? undefined;
-  return {
-    region: regions.some((r) => r.id === region) ? region : undefined,
-    ciudad: regions.some((r) => r.id === ciudad) ? ciudad : undefined,
-    lugar: destinations.some((p) => p.id === lugar) ? lugar : undefined,
-    z: num("z"),
-    x: num("x"),
-    y: num("y"),
-  };
+  return { clave: claveDeUrl(q), z: num("z"), x: num("x"), y: num("y") };
 }
 
 const zoomLugar = (kind: string) => {
@@ -197,24 +196,19 @@ export default function PanienseAtlas() {
     Transportes: true,
   });
   const [seleccion, setSeleccion] = useState<Seleccion | undefined>(() =>
-    inicio.lugar
-      ? { tipo: "lugar", id: inicio.lugar }
-      : inicio.ciudad || inicio.region
-        ? { tipo: "region", id: (inicio.ciudad ?? inicio.region)! }
-        : undefined,
+    inicio.clave ? seleccionDe(inicio.clave) : undefined,
   );
   const [vista, setVista] = useState<Vista>(() => {
-    const lugar = destinations.find((p) => p.id === inicio.lugar);
-    if (lugar)
-      return {
-        tipo: "punto",
-        position: lugar.position,
-        zoom: zoomLugar(lugar.kind),
-      };
-    if (inicio.ciudad) return { tipo: "ciudad", id: inicio.ciudad };
-    if (inicio.region) return { tipo: "region", id: inicio.region };
-    return { tipo: "nacional" };
+    // Un enlace con z, x e y abre exactamente ese encuadre.
+    if (
+      inicio.z !== undefined &&
+      inicio.x !== undefined &&
+      inicio.y !== undefined
+    )
+      return { tipo: "centro", position: [inicio.y, inicio.x], zoom: inicio.z };
+    return (inicio.clave && vistaDe(inicio.clave)) || { tipo: "nacional" };
   });
+  const [plegado, setPlegado] = useState(false);
   const [reset, setReset] = useState(0);
   const ir = useCallback((v: Vista) => {
     setVista(v);
@@ -252,11 +246,9 @@ export default function PanienseAtlas() {
 
   // ——— Lo que tapa el panel: el mapa encuadra en la parte libre ———
   const raiz = useRef<HTMLElement>(null);
-  const [movil, setMovil] = useState(
-    () => window.matchMedia("(max-width: 760px)").matches,
-  );
+  const [movil, setMovil] = useState(() => window.matchMedia(MOVIL).matches);
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 760px)");
+    const mq = window.matchMedia(MOVIL);
     const f = () => setMovil(mq.matches);
     mq.addEventListener("change", f);
     return () => mq.removeEventListener("change", f);
@@ -269,7 +261,7 @@ export default function PanienseAtlas() {
     window.addEventListener("resize", f);
     return () => window.removeEventListener("resize", f);
   }, []);
-  const panelAncho = movil ? 0 : 372;
+  const panelAncho = movil || plegado ? 0 : 352;
   const panelAlto = !movil
     ? 0
     : hoja === "min"
@@ -284,9 +276,8 @@ export default function PanienseAtlas() {
   );
   const escribirUrl = useCallback(() => {
     const q = new URLSearchParams();
-    if (seleccion?.tipo === "region")
-      q.set(vista.tipo === "ciudad" ? "ciudad" : "region", seleccion.id);
-    if (seleccion?.tipo === "lugar") q.set("lugar", seleccion.id);
+    const par = seleccion && paramDeClave(claveDe(seleccion));
+    if (par) q.set(par[0], par[1]);
     const v = vistaUrl.current;
     if (v) {
       q.set("z", String(v.z));
@@ -299,7 +290,7 @@ export default function PanienseAtlas() {
       "",
       `${window.location.pathname}${texto ? `?${texto}` : ""}`,
     );
-  }, [seleccion, vista.tipo]);
+  }, [seleccion]);
   useEffect(escribirUrl, [escribirUrl]);
   const alMover = useCallback(
     (z: number, x: number, y: number) => {
@@ -334,14 +325,23 @@ export default function PanienseAtlas() {
     },
     [ir],
   );
-  const elegirCiudad = useCallback(
-    (id: string) => {
-      setSeleccion({ tipo: "region", id });
+  const elegirEntidad = useCallback(
+    (clave: string, mover = true) => {
+      setSeleccion(seleccionDe(clave));
       setPestana("explorar");
-      ir({ tipo: "ciudad", id });
+      const v = mover && vistaDe(clave);
+      if (v) ir(v);
       setHoja("medio");
     },
     [ir],
+  );
+  /** Desde el mapa: el id es el de la región de esa capital. */
+  const elegirCiudad = useCallback(
+    (regionId: string) => {
+      const r = regions.find((x) => x.id === regionId);
+      if (r) elegirEntidad(`ciudad:${r.capitalId}`);
+    },
+    [elegirEntidad],
   );
   const elegirLugar = useCallback(
     (id: string, mover: boolean) => {
@@ -369,19 +369,8 @@ export default function PanienseAtlas() {
     const d = r.destino;
     setQuery("");
     if (d.tipo === "region") elegirRegion(d.id);
-    else if (d.tipo === "ciudad") elegirCiudad(d.id);
     else if (d.tipo === "lugar") elegirLugar(d.id, true);
-    else {
-      setSeleccion({
-        tipo: "otro",
-        nombre: r.nombre,
-        tipoNombre: r.tipo,
-        detalle: r.detalle,
-        icono: r.icono,
-      });
-      ir({ tipo: "punto", position: d.position, zoom: d.zoom });
-      setHoja("medio");
-    }
+    else elegirEntidad(r.clave);
   };
 
   // Escape: primero borra la búsqueda y después la selección.
@@ -418,12 +407,37 @@ export default function PanienseAtlas() {
     seleccion?.tipo === "lugar"
       ? destinations.find((p) => p.id === seleccion.id)
       : undefined;
+  const claveSel = seleccion?.tipo === "entidad" ? seleccion.clave : "";
+  const [tipoSel, ...restoSel] = claveSel.split(":");
+  const valorSel = restoSel.join(":");
+  const ciudadSel =
+    tipoSel === "ciudad" || tipoSel === "municipio"
+      ? cities.find((c) => c.id === valorSel)
+      : undefined;
+  const distritoSel =
+    tipoSel === "distrito"
+      ? districts.find(
+          (d) =>
+            d.regionId === restoSel[0] &&
+            d.nombre === restoSel.slice(1).join(":"),
+        )
+      : undefined;
+  const provinciaSel =
+    tipoSel === "provincia"
+      ? provinces.find((p) => p.id === valorSel)
+      : undefined;
   const region =
     seleccion?.tipo === "region"
       ? regions.find((r) => r.id === seleccion.id)
       : lugar
         ? regions.find((r) => r.id === lugar.regionId)
-        : undefined;
+        : ciudadSel
+          ? regions.find((r) => r.id === ciudadSel.region)
+          : distritoSel
+            ? regions.find((r) => r.id === distritoSel.regionId)
+            : provinciaSel
+              ? regions.find((r) => r.id === provinciaSel.region)
+              : undefined;
   const cerrar = (
     <button
       className="panmap-icono-boton"
@@ -453,23 +467,49 @@ export default function PanienseAtlas() {
         <p>{region.description}</p>
         <dl>
           <dt>Capital</dt>
-          <dd>{region.capital}</dd>
-          <dt>Provincias</dt>
           <dd>
+            <button
+              className="panmap-enlace"
+              onClick={() => elegirEntidad(`ciudad:${region.capitalId}`)}
+            >
+              {region.capital}
+            </button>
+          </dd>
+          <dt>Provincias</dt>
+          <dd className="panmap-lista-enlaces">
             {provinces
               .filter((p) => p.region === region.id)
-              .map((p) => `${p.name} (${p.code})`)
-              .join(" · ")}
+              .map((p) => (
+                <button
+                  key={p.id}
+                  className="panmap-enlace"
+                  onClick={() => elegirEntidad(`provincia:${p.id}`)}
+                >
+                  {p.name} ({p.code})
+                </button>
+              ))}
           </dd>
-          <dt>Distritos</dt>
-          <dd>{identities[region.id]?.districts.join(" · ")}</dd>
+          <dt>Municipios</dt>
+          <dd className="panmap-lista-enlaces">
+            {cities
+              .filter((c) => c.region === region.id && !esCapital(c.id))
+              .map((c) => (
+                <button
+                  key={c.id}
+                  className="panmap-enlace"
+                  onClick={() => elegirEntidad(`municipio:${c.id}`)}
+                >
+                  {c.name}
+                </button>
+              ))}
+          </dd>
         </dl>
         <div className="panmap-acciones">
           <button
             className="panmap-principal"
-            onClick={() => elegirCiudad(region.id)}
+            onClick={() => elegirEntidad(`ciudad:${region.capitalId}`)}
           >
-            <Ico n="ciudad" /> Explorar {region.capital}
+            <Ico n="ciudad" /> {region.capital}
           </button>
           <button onClick={() => ir({ tipo: "region", id: region.id })}>
             <Ico n="region" /> Ver región
@@ -483,21 +523,6 @@ export default function PanienseAtlas() {
             <Ico n="enlace" /> Copiar enlace
           </button>
         </div>
-        {region.id === "baguette" && (
-          <div className="panmap-club">
-            <img
-              onError={(e) => {
-                e.currentTarget.hidden = true;
-              }}
-              src={martiniLogo}
-              alt="Escudo del Martini City FC"
-            />
-            <div>
-              <strong>{stadium.name}</strong>
-              <small>Martini City FC · Distrito Martini, Pantopía</small>
-            </div>
-          </div>
-        )}
       </article>
     );
   } else if (lugar) {
@@ -540,7 +565,7 @@ export default function PanienseAtlas() {
               })
             }
           >
-            <Ico n="explorar" /> Acercar
+            <Ico n="explorar" /> Acercar al lugar
           </button>
           {region && (
             <button onClick={() => elegirRegion(region.id)}>
@@ -553,21 +578,260 @@ export default function PanienseAtlas() {
         </div>
       </article>
     );
-  } else if (seleccion?.tipo === "otro") {
+  } else if (ciudadSel) {
+    const capitalDe = regionDeCapital(ciudadSel.id);
+    const prov = provinciaDe(ciudadSel.position);
+    const suyos = lugaresDe(ciudadSel.id);
+    const distritos = capitalDe
+      ? districts.filter((d) => d.regionId === capitalDe.id)
+      : [];
     tarjeta = (
       <article className="panmap-tarjeta" aria-live="polite">
         <header>
           <i className="panmap-muestra panmap-muestra-icono">
-            <Ico n={seleccion.icono} />
+            <Ico n={capitalDe ? "ciudad" : "pueblo"} />
           </i>
           <div>
-            <small>{seleccion.tipoNombre}</small>
-            <h2>{seleccion.nombre}</h2>
+            <small>
+              {ciudadSel.id === "pantopia"
+                ? "Capital del Estado"
+                : capitalDe
+                  ? "Capital regional"
+                  : "Municipio"}
+            </small>
+            <h2>{ciudadSel.name}</h2>
           </div>
           {cerrar}
         </header>
-        {seleccion.detalle && <p>{seleccion.detalle}</p>}
+        {capitalDe && <p>{identities[capitalDe.id]?.character}</p>}
+        <dl>
+          <dt>Región</dt>
+          <dd>
+            {region && (
+              <button
+                className="panmap-enlace"
+                onClick={() => elegirRegion(region.id)}
+              >
+                {region.name}
+              </button>
+            )}
+          </dd>
+          <dt>Provincia</dt>
+          <dd>
+            <button
+              className="panmap-enlace"
+              onClick={() => elegirEntidad(`provincia:${prov.id}`)}
+            >
+              {prov.name} ({prov.code})
+            </button>
+          </dd>
+          {distritos.length > 0 && (
+            <>
+              <dt>Distritos</dt>
+              <dd className="panmap-lista-enlaces">
+                {distritos.map((d) => (
+                  <button
+                    key={d.nombre}
+                    className="panmap-enlace"
+                    onClick={() =>
+                      elegirEntidad(`distrito:${d.regionId}:${d.nombre}`)
+                    }
+                  >
+                    {d.nombre}
+                  </button>
+                ))}
+              </dd>
+            </>
+          )}
+          {suyos.length > 0 && (
+            <>
+              <dt>Lugares</dt>
+              <dd className="panmap-lista-enlaces">
+                {suyos.map((d) => (
+                  <button
+                    key={d.id}
+                    className="panmap-enlace"
+                    onClick={() => elegirLugar(d.id, true)}
+                  >
+                    {d.name}
+                  </button>
+                ))}
+              </dd>
+            </>
+          )}
+        </dl>
         <div className="panmap-acciones">
+          <button
+            className="panmap-principal"
+            onClick={() => {
+              const v = vistaDe(claveSel);
+              if (v) ir(v);
+            }}
+          >
+            <Ico n="explorar" /> Ver {ciudadSel.name}
+          </button>
+          <button onClick={copiarEnlace}>
+            <Ico n="enlace" /> Copiar enlace
+          </button>
+        </div>
+        {ciudadSel.id === "pantopia" && (
+          <div className="panmap-club">
+            <img
+              onError={(e) => {
+                e.currentTarget.hidden = true;
+              }}
+              src={martiniLogo}
+              alt="Escudo del Martini City FC"
+            />
+            <div>
+              <strong>{stadium.name}</strong>
+              <small>Martini City FC · Distrito Martini, Pantopía</small>
+            </div>
+          </div>
+        )}
+      </article>
+    );
+  } else if (seleccion?.tipo === "entidad") {
+    const volverA = distritoSel
+      ? {
+          texto: distritoSel.capital,
+          ir: () =>
+            elegirEntidad(
+              `ciudad:${regions.find((x) => x.id === distritoSel.regionId)!.capitalId}`,
+            ),
+        }
+      : region
+        ? { texto: region.name, ir: () => elegirRegion(region.id) }
+        : undefined;
+    let titulo = valorSel;
+    let tipoNombre = "";
+    let icono: Icono = "region";
+    let cuerpo: ReactNode = null;
+    if (provinciaSel) {
+      titulo = provinciaSel.name;
+      tipoNombre = `Provincia · ${provinciaSel.code}`;
+      const capital = cities.find((c) => c.id === provinciaSel.capital);
+      const muns = cities.filter(
+        (c) => provinciaDe(c.position).id === provinciaSel.id,
+      );
+      cuerpo = (
+        <dl>
+          <dt>Capital</dt>
+          <dd>
+            {capital && (
+              <button
+                className="panmap-enlace"
+                onClick={() =>
+                  elegirEntidad(
+                    `${esCapital(capital.id) ? "ciudad" : "municipio"}:${capital.id}`,
+                  )
+                }
+              >
+                {capital.name}
+              </button>
+            )}
+          </dd>
+          <dt>Municipios</dt>
+          <dd className="panmap-lista-enlaces">
+            {muns.map((c) => (
+              <button
+                key={c.id}
+                className="panmap-enlace"
+                onClick={() =>
+                  elegirEntidad(
+                    `${esCapital(c.id) ? "ciudad" : "municipio"}:${c.id}`,
+                  )
+                }
+              >
+                {c.name}
+              </button>
+            ))}
+          </dd>
+          <dt>Vías provinciales</dt>
+          <dd>
+            {Array.from(
+              new Set(
+                network
+                  .filter((v) => v.ref.startsWith(`${provinciaSel.code}-`))
+                  .map((v) => v.ref),
+              ),
+            ).join(" · ") || "—"}
+          </dd>
+        </dl>
+      );
+    } else if (distritoSel) {
+      titulo = distritoSel.nombre;
+      tipoNombre = `Distrito de ${distritoSel.capital}`;
+      icono = "distrito";
+      const cerca = lugaresCerca(distritoSel.position, 1.5);
+      cuerpo = (
+        <dl>
+          <dt>Ciudad</dt>
+          <dd>{distritoSel.capital}</dd>
+          {cerca.length > 0 && (
+            <>
+              <dt>Lugares</dt>
+              <dd className="panmap-lista-enlaces">
+                {cerca.map((d) => (
+                  <button
+                    key={d.id}
+                    className="panmap-enlace"
+                    onClick={() => elegirLugar(d.id, true)}
+                  >
+                    {d.name}
+                  </button>
+                ))}
+              </dd>
+            </>
+          )}
+        </dl>
+      );
+    } else if (tipoSel === "via") {
+      const tramos = tramosDeVia(valorSel);
+      const tipoVia = network.find((v) => v.ref === valorSel)?.kind;
+      tipoNombre = tipoVia ? roadStyles[tipoVia].name : "Carretera";
+      icono = "carretera";
+      cuerpo = (
+        <dl>
+          <dt>Longitud</dt>
+          <dd>unos {longitudKm(tramos)} km</dd>
+        </dl>
+      );
+    } else if (tipoSel === "rio") {
+      tipoNombre = "Río";
+      icono = "rio";
+      cuerpo = (
+        <dl>
+          <dt>Longitud</dt>
+          <dd>unos {longitudKm(tramosDeRio(valorSel))} km</dd>
+        </dl>
+      );
+    } else if (tipoSel === "pico") {
+      tipoNombre = "Pico";
+      icono = "pico";
+    } else if (tipoSel === "mar") {
+      tipoNombre = "Mar";
+      icono = "mar";
+    }
+    tarjeta = (
+      <article className="panmap-tarjeta" aria-live="polite">
+        <header>
+          <i className="panmap-muestra panmap-muestra-icono">
+            <Ico n={icono} />
+          </i>
+          <div>
+            <small>{tipoNombre}</small>
+            <h2>{titulo}</h2>
+          </div>
+          {cerrar}
+        </header>
+        {cuerpo}
+        <div className="panmap-acciones">
+          {volverA && (
+            <button onClick={volverA.ir}>
+              <Ico n="volver" /> {volverA.texto}
+            </button>
+          )}
           <button onClick={copiarEnlace}>
             <Ico n="enlace" /> Copiar enlace
           </button>
@@ -699,6 +963,7 @@ export default function PanienseAtlas() {
       data-hoja={hoja}
       data-panel-ancho={panelAncho}
       data-panel-alto={panelAlto}
+      data-plegado={plegado && !movil ? "si" : undefined}
       className={`panmap${urbano ? " panmap-urbano" : ""}`}
     >
       <aside className="panmap-panel" aria-label="Explorador del mapa">
@@ -718,6 +983,14 @@ export default function PanienseAtlas() {
             <Ico n="volver" t={14} /> Estado Paniense
           </a>
           <h1>Mapa Nacional</h1>
+          <button
+            className="panmap-icono-boton panmap-plegar"
+            onClick={() => setPlegado(true)}
+            aria-label="Ocultar el panel"
+            title="Ocultar el panel"
+          >
+            <Ico n="volver" />
+          </button>
         </div>
         <div className="panmap-buscador">
           <label htmlFor={`${idLista}-q`} className="panmap-sr">
@@ -806,7 +1079,7 @@ export default function PanienseAtlas() {
                   [
                     ["explorar", "Explorar", "explorar"],
                     ["capas", "Capas", "capas"],
-                    ["exploracion", "Mi exploración", "monumento"],
+                    ["exploracion", "Mi progreso", "monumento"],
                   ] as const
                 ).map(([id, nombre, icono]) => (
                   <button
@@ -1094,22 +1367,25 @@ export default function PanienseAtlas() {
             touchZoom
             keyboard
             maxBounds={[
-              [-160, -260],
-              [928, 1412],
+              [-560, -900],
+              [1328, 2052],
             ]}
             maxBoundsViscosity={0.8}
             zoomControl={false}
             attributionControl={false}
           >
             <div className="panmap-fondo" aria-hidden="true" />
-            <Camera vista={vista} reset={reset} />
-            <VistaInicial z={inicio.z} x={inicio.x} y={inicio.y} />
+            <Camera
+              vista={vista}
+              reset={reset}
+              panel={`${panelAncho}x${panelAlto}`}
+            />
             <VistaEnUrl escribir={alMover} />
             <Zoom onZoom={setZoom} />
             <ZoomControl
               position="topright"
-              zoomInTitle="Acercar"
-              zoomOutTitle="Alejar"
+              zoomInTitle="Acercar el mapa"
+              zoomOutTitle="Alejar el mapa"
             />
             <MapScene
               tone={tone}
@@ -1126,6 +1402,15 @@ export default function PanienseAtlas() {
             />
           </MapContainer>
         </MapBoundary>
+        {plegado && !movil && (
+          <button
+            className="panmap-desplegar"
+            onClick={() => setPlegado(false)}
+            aria-label="Mostrar el panel y el buscador"
+          >
+            <Ico n="buscar" /> Buscar y explorar
+          </button>
+        )}
         <div className="panmap-controles">
           <button
             onClick={nacional}

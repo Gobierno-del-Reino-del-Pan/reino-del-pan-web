@@ -49,6 +49,13 @@ type Datos = {
     polygons: number[][][][];
   }[];
   limites_provinciales: number[][][];
+  infraestructuras: {
+    id: string;
+    tipo: "aeropuerto" | "puerto";
+    categoria: string;
+    piezas: { c: string; p: number[][] }[];
+    acceso: number[][];
+  }[];
 };
 export const datos = territorio as unknown as Datos;
 const xy = (p: number[]): XY => [p[0], p[1]];
@@ -134,6 +141,11 @@ export const provinces = datos.provincias.map((p) => ({
     datos.ciudades.find((c) => c.id === p.capital)?.name ?? p.capital,
 }));
 export const provinceBorders = datos.limites_provinciales.map((l) => l.map(xy));
+export const infraestructuras = datos.infraestructuras.map((i) => ({
+  ...i,
+  piezas: i.piezas.map((p) => ({ c: p.c, p: p.p.map(xy) })),
+  acceso: i.acceso.map(xy),
+}));
 export const peaks = datos.picos.map((p) => ({
   ...p,
   position: xy(p.position),

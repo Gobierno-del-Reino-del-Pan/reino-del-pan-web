@@ -19,7 +19,7 @@ export const roadStyles: Record<
 > = {
   SV: { name: "SuperVías", etiqueta: "SV", shield: "#4b2ef0", text: "#fff", line: "#6a4df5", width: 4.2, minZoom: -9 },
   AP: { name: "Autovías", etiqueta: "AP", shield: "#0d2f86", text: "#fff", line: "#2b56c9", width: 4, minZoom: -9 },
-  N4: { name: "Nacionales 2+2", etiqueta: "N", shield: "#f0284a", text: "#fff", line: "#f0284a", width: 3.2, minZoom: -0.5 },
+  N4: { name: "Nacionales 2+2", etiqueta: "N4", shield: "#f0284a", text: "#fff", line: "#f0284a", width: 3.2, minZoom: -0.5 },
   N: { name: "Nacionales", etiqueta: "N", shield: "#b01c1c", text: "#fff", line: "#d23a2a", width: 2.8, minZoom: -0.5 },
   CL: { name: "Regionales", etiqueta: "R", shield: "#f4512c", text: "#fff", line: "#f27a3a", width: 2.4, minZoom: 0 },
   SA: { name: "Provinciales", etiqueta: "P", shield: "#0b6b4f", text: "#fff", line: "#e9c96a", width: 2, minZoom: 0.5 },

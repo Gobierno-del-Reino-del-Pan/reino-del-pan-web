@@ -27,6 +27,7 @@ import { seaRoutes } from "./atlasTransport";
 import { categories, categoryFor, destinations } from "./mapPlaces";
 import type { Place } from "./mapPlaces";
 import { useMapViewport } from "./mapRuntime";
+import { Infraestructuras } from "./Infraestructuras";
 import { CiudadCanvas } from "./CiudadCanvas";
 import { districts } from "./mapSearch";
 import { Colocador, anchoTexto } from "./mapLabels";
@@ -318,7 +319,7 @@ export const MapScene = memo(function MapScene({
           const minimo = enCiudad
             ? 3.5
             : cat === "puertos"
-              ? 1
+              ? 3
               : cat === "naturaleza"
                 ? 0.5
                 : 0;
@@ -333,7 +334,7 @@ export const MapScene = memo(function MapScene({
           );
         })
       : [];
-    const iconosLugar = col.separar(lugares);
+    const iconosLugar = col.separar(lugares, 32);
     // Segunda tanda: distritos, mares, picos, ríos y placas.
     const cand2: Candidato[] = [];
     if (z >= 4.5 && layers.Ciudades)
@@ -628,6 +629,7 @@ export const MapScene = memo(function MapScene({
             );
           })}
       {layers.Ciudades && <CiudadCanvas tone={tone} onError={onError} />}
+      {layers.Transportes && <Infraestructuras tone={tone} />}
       {seas.map((m) =>
         lado(`mar:${m.name}`) ? (
           <Marker

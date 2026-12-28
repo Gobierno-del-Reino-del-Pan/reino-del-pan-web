@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMap } from "react-leaflet";
 import L from "leaflet";
 import type { XY } from "./atlasData";
@@ -67,7 +67,10 @@ export type Vista =
   | { tipo: "nacional" }
   | { tipo: "region"; id: string }
   | { tipo: "ciudad"; id: string }
-  | { tipo: "punto"; position: XY; zoom: number };
+  | { tipo: "punto"; position: XY; zoom: number }
+  | { tipo: "area"; puntos: XY[]; maxZoom: number }
+  /** Encuadre exacto (enlaces con z, x e y): el centro del mapa entero. */
+  | { tipo: "centro"; position: XY; zoom: number };
 
 /** Hueco que tapan el panel (izquierda en escritorio) o la hoja (abajo en móvil). */
 export function margenes(map: L.Map) {
@@ -80,8 +83,60 @@ export function margenes(map: L.Map) {
   };
 }
 
-export function Camera({ vista, reset }: { vista: Vista; reset: number }) {
+/** Encuadra la vista en la parte del mapa que no tapan el panel ni los controles. */
+function encuadrar(map: L.Map, vista: Vista, animate: boolean) {
+  map.stop();
+  const m = margenes(map);
+  if (vista.tipo === "centro") {
+    map.setView(vista.position as L.LatLngExpression, vista.zoom, {
+      animate: false,
+    });
+    return;
+  }
+  if (vista.tipo === "punto") {
+    const z = vista.zoom;
+    const centro = map
+      .project(vista.position as L.LatLngExpression, z)
+      .subtract(m.paddingTopLeft.subtract(m.paddingBottomRight).divideBy(2));
+    map.setView(map.unproject(centro, z), z, { animate });
+    return;
+  }
+  const city =
+    vista.tipo === "ciudad"
+      ? cityPlans.find((c) => c.id === vista.id)
+      : undefined;
+  const region =
+    vista.tipo === "region"
+      ? regions.find((r) => r.id === vista.id)
+      : undefined;
+  const bounds =
+    vista.tipo === "area"
+      ? L.latLngBounds(vista.puntos)
+      : city
+        ? L.latLngBounds(city.footprint)
+        : region
+          ? L.latLngBounds(region.polygons.flat(2))
+          : L.latLngBounds(regions.flatMap((r) => r.polygons.flat(2)));
+  const maxZoom = vista.tipo === "area" ? vista.maxZoom : city ? 5 : 2;
+  map.fitBounds(bounds, { ...m, maxZoom, animate });
+}
+
+export function Camera({
+  vista,
+  reset,
+  panel,
+}: {
+  vista: Vista;
+  reset: number;
+  /** Medidas del panel: si cambian, se vuelve a encuadrar. */
+  panel: string;
+}) {
   const map = useMap();
+  // Mientras la persona no mueva el mapa, el encuadre se rehace al cambiar el
+  // tamaño de la ventana, la orientación o el panel.
+  const tocado = useRef(false);
+  const actual = useRef(vista);
+  actual.current = vista;
   useEffect(() => {
     const container = map.getContainer();
     container.setAttribute("role", "application");
@@ -95,8 +150,14 @@ export function Camera({ vista, reset }: { vista: Vista; reset: number }) {
         frame = requestAnimationFrame(() => {
           frame = 0;
           map.invalidateSize({ pan: false, debounceMoveend: true });
+          if (!tocado.current) encuadrar(map, actual.current, false);
         });
     };
+    const toca = () => {
+      tocado.current = true;
+    };
+    for (const e of ["wheel", "pointerdown", "keydown", "touchstart"])
+      container.addEventListener(e, toca, { passive: true });
     const observer =
       typeof ResizeObserver !== "undefined"
         ? new ResizeObserver(resize)
@@ -109,40 +170,29 @@ export function Camera({ vista, reset }: { vista: Vista; reset: number }) {
     applyMotion();
     observer?.observe(container);
     return () => {
+      for (const e of ["wheel", "pointerdown", "keydown", "touchstart"])
+        container.removeEventListener(e, toca);
       observer?.disconnect();
       motion.removeEventListener("change", applyMotion);
       if (frame) cancelAnimationFrame(frame);
     };
   }, [map]);
   useEffect(() => {
-    const animate = !window.matchMedia("(prefers-reduced-motion: reduce)")
-      .matches;
-    map.stop();
-    const m = margenes(map);
-    if (vista.tipo === "punto") {
-      // Centra el punto en la parte del mapa que no tapa el panel.
-      const z = vista.zoom;
-      const centro = map
-        .project(vista.position as L.LatLngExpression, z)
-        .subtract(m.paddingTopLeft.subtract(m.paddingBottomRight).divideBy(2));
-      map.setView(map.unproject(centro, z), z, { animate });
-      return;
-    }
-    const city =
-      vista.tipo === "ciudad"
-        ? cityPlans.find((c) => c.id === vista.id)
-        : undefined;
-    const region =
-      vista.tipo === "region"
-        ? regions.find((r) => r.id === vista.id)
-        : undefined;
-    const bounds = city
-      ? L.latLngBounds(city.footprint)
-      : region
-        ? L.latLngBounds(region.polygons.flat(2))
-        : L.latLngBounds(regions.flatMap((r) => r.polygons.flat(2)));
-    map.fitBounds(bounds, { ...m, maxZoom: city ? 5 : 2, animate });
+    tocado.current = false;
+    const animate =
+      reset > 0 &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Espera a que el mapa tenga su tamaño real antes del primer encuadre.
+    const f = requestAnimationFrame(() => {
+      map.invalidateSize({ pan: false });
+      encuadrar(map, actual.current, animate);
+    });
+    return () => cancelAnimationFrame(f);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, reset]);
+  useEffect(() => {
+    if (!tocado.current) encuadrar(map, actual.current, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panel]);
   return null;
 }
