@@ -357,7 +357,9 @@ export const MapScene = memo(function MapScene({
           ancho: anchoTexto(d.nombre, t(13), t(2.5)),
           alto: t(18),
           lados: ["abajo", "arriba", "centro"],
-          margen: 18,
+          // el barrio suele tener su lugar señalado justo en su punto: el rótulo
+          // va debajo del icono con aire, sin rozarlo
+          margen: 25,
         });
     if (layers.Fronteras && z >= (politico ? 0.5 : 1) && z < 3)
       for (const p of provinces)

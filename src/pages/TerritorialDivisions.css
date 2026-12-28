@@ -992,10 +992,10 @@
     0 0 6px #fff;
 }
 .panmap-texto-distrito.panmap-lado-abajo > span {
-  transform: translate(-50%, 18px);
+  transform: translate(-50%, 25px);
 }
 .panmap-texto-distrito.panmap-lado-arriba > span {
-  transform: translate(-50%, calc(-100% - 18px));
+  transform: translate(-50%, calc(-100% - 25px));
 }
 .panmap[data-tone="night"] .panmap-texto-distrito > span {
   color: #e3c9ea;
