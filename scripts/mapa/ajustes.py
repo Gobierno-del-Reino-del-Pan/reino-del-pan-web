@@ -2,7 +2,7 @@
 
 - Puertos sobre la línea de costa (la misma, suavizada, que pintan los mosaicos).
 - Pueblos con puerto a unos 800 m del mar.
-Se ejecuta una sola vez sobre la salida de datos.py (parte de las posiciones originales).
+Uso: python3 ajustes.py territorio_base.json (se puede repetir: siempre parte de la base).
 - Carreteras que llegan hasta su pueblo y entran hasta el borde de cada capital.
 - Rutas de ferri que salen de su puerto.
 Se ejecuta desde scripts/mapa, después de datos.py y urbano.py.
@@ -14,7 +14,10 @@ from base import *
 
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 T = os.path.join(RAIZ, 'src/pages/mapa/territorio.json')
-d = json.load(open(T))
+import sys
+# Base: el territorio tal como lo dejó la composición inicial (commit 66a39a7).
+BASE = sys.argv[1] if len(sys.argv) > 1 else 'territorio_base.json'
+d = json.load(open(BASE))
 A = np.load('A.npy')
 K = 0.25  # km por píxel de los mosaicos
 campo = ndi.zoom(ndi.gaussian_filter((A > 0).astype(np.float32), 0.9), 2, order=3)
@@ -63,33 +66,67 @@ for l in d['lugares']:
 from skimage.draw import line as trazo
 G = 0.05
 huella = np.zeros((int(768 / G), int(1152 / G)), bool)
+mayor = np.zeros_like(huella)
+vert_mayor = []
+vert_todas = []
+PRINCIPALES = ('motorway', 'trunk', 'primary')
 for c in d['ciudades']:
     f = os.path.join(RAIZ, 'public/mapa/ciudades', c['id'] + '.json')
     if not os.path.exists(f):
         continue
     j = json.load(open(f)); cy, cx = j['centro']
-    for lista in j['calles'].values():
+    for clase, lista in j['calles'].items():
         for delta in lista:
             a = np.cumsum(np.array(delta, float).reshape(-1, 2), axis=0) / 1000 + [cx, cy]
             fil = ((768 - a[:, 1]) / G).astype(int); col = (a[:, 0] / G).astype(int)
+            vert_todas.append(a)
+            if clase in PRINCIPALES: vert_mayor.append(a)
             for i in range(len(a) - 1):
                 rr, cc_ = trazo(fil[i], col[i], fil[i + 1], col[i + 1]); huella[rr, cc_] = True
+                if clase in PRINCIPALES: mayor[rr, cc_] = True
 huella = ndi.binary_closing(ndi.binary_dilation(huella, iterations=1), iterations=4)
 huella = ndi.binary_fill_holes(huella)
+cerca_mayor = ndi.binary_dilation(mayor, iterations=2)  # a 100 m de una vía principal
+from scipy.spatial import cKDTree
+arbol_mayor = cKDTree(np.vstack(vert_mayor))
+arbol_todas = cKDTree(np.vstack(vert_todas))
+def celda(x, y):
+    return (min(max(int((768 - y) / G), 0), huella.shape[0] - 1), min(max(int(x / G), 0), huella.shape[1] - 1))
 
 def fuera_de_ciudad(linea):
-    """Trozos de la línea fuera de la huella urbana (muestreo cada 50 m)."""
+    """Trozos de la carretera fuera de las capitales. Al entrar en una, la
+    carretera sigue por dentro hasta enlazar con la primera vía principal
+    real (autovía, vía rápida o avenida) y termina exactamente sobre ella."""
     n = max(2, int(linea.length / G))
     pts = [linea.interpolate(i / n, normalized=True).coords[0] for i in range(n + 1)]
-    dentro = [huella[min(max(int((768 - y) / G), 0), huella.shape[0] - 1),
-                     min(max(int(x / G), 0), huella.shape[1] - 1)] for x, y in pts]
-    trozos, actual = [], []
-    for p, den in zip(pts, dentro):
-        if den:
-            if len(actual) > 1: trozos.append(LineString(actual))
+    dentro = [huella[celda(x, y)] for x, y in pts]
+    enlace = [cerca_mayor[celda(x, y)] for x, y in pts]
+    MAX = int(4 / G)  # como mucho 4 km de entrada
+    def entrar(desde, paso):
+        """Desde el primer punto dentro, avanza hasta enlazar; da el índice y el vértice."""
+        j = desde
+        for _ in range(MAX):
+            if not (0 <= j < len(pts)) or not dentro[j]: break
+            if enlace[j]:
+                _, k = arbol_mayor.query(pts[j]); return j, tuple(arbol_mayor.data[k])
+            j += paso
+        return None, None
+    trozos, actual, i = [], [], 0
+    while i < len(pts):
+        if not dentro[i]:
+            if not actual and i > 0 and dentro[i - 1]:
+                # salida de una ciudad: el trozo empieza en el enlace hacia atrás
+                j, v = entrar(i - 1, -1)
+                if v: actual.append(v)
+            actual.append(pts[i]); i += 1; continue
+        # entrada en una ciudad
+        if actual:
+            j, v = entrar(i, 1)
+            if v:
+                actual.extend(pts[i:j]); actual.append(v)
+            trozos.append(LineString(actual)) if len(actual) > 1 else None
             actual = []
-        else:
-            actual.append(p)
+        while i < len(pts) and dentro[i]: i += 1
     if len(actual) > 1: trozos.append(LineString(actual))
     return [t.simplify(0.02) for t in trozos]
 
@@ -122,18 +159,60 @@ for r in orig:
                            pts=[[round(y, 3), round(x, 3)] for x, y in g.coords]))
 d['carreteras'] = nuevas
 
-# 4) Ferris: salen y llegan a los puertos nuevos.
+# 4) Ferris: rumbo calculado por el agua (malla de 0,5 km) entre los dos puertos.
+from skimage.graph import route_through_array
+agua = ~ndi.binary_dilation(tierra[::2, ::2], iterations=1)  # 0,5 km, con margen
+coste = np.where(agua, 1.0, 1e6) + np.where(agua & ~ndi.binary_erosion(agua, iterations=3), 2.0, 0)
+def a_celda05(x, y): return int((768 - y) / 0.5), int(x / 0.5)
+def agua_cerca(x, y):
+    r0, c0 = a_celda05(x, y)
+    rr, cc_ = np.nonzero(agua[r0 - 12:r0 + 13, c0 - 12:c0 + 13])
+    i = np.argmin((rr - 12) ** 2 + (cc_ - 12) ** 2); return r0 - 12 + rr[i], c0 - 12 + cc_[i]
+def chaikin(p, n):
+    p = np.array(p, float)
+    for _ in range(n):
+        q = 0.75 * p[:-1] + 0.25 * p[1:]; r = 0.25 * p[:-1] + 0.75 * p[1:]
+        p = np.vstack([p[:1], np.column_stack([q, r]).reshape(-1, 2), p[-1:]])
+    return p
 puertos = [(l['position'][1], l['position'][0]) for l in d['lugares'] if l['kind'] == 'Puerto']
 for ruta in d['rutas']:
+    ext = []
     for idx in (0, -1):
         y, x = ruta['pts'][idx]
-        px, py = min(puertos, key=lambda p: (p[0] - x) ** 2 + (p[1] - y) ** 2)
-        ruta['pts'][idx] = [round(py, 2), round(px, 2)]
-    # fuera los vértices que quedan en tierra junto a los extremos
-    medio = [p for p in ruta['pts'][1:-1]
-             if not tierra[min(max(int((768 - p[0]) / K), 0), tierra.shape[0] - 1),
-                           min(max(int(p[1] / K), 0), tierra.shape[1] - 1)]]
-    ruta['pts'] = [ruta['pts'][0]] + medio + [ruta['pts'][-1]]
+        ext.append(min(puertos, key=lambda p: (p[0] - x) ** 2 + (p[1] - y) ** 2))
+    (ax, ay), (bx, by) = ext
+    camino, _ = route_through_array(coste, agua_cerca(ax, ay), agua_cerca(bx, by), fully_connected=True, geometric=True)
+    medio = [(c * 0.5, 768 - r * 0.5) for r, c in camino]
+    medio = list(LineString(medio).simplify(1.0).coords)
+    linea = chaikin([(ax, ay)] + medio + [(bx, by)], 3)
+    ruta['pts'] = [[round(y, 2), round(x, 2)] for x, y in LineString(linea).simplify(0.05).coords]
+
+# 5) Lugares: los de las capitales sobre su trama urbana; los naturales, en tierra.
+URBANOS = ('Monumento', 'Plaza', 'Estación', 'Hospital', 'Parque urbano', 'Instituciones', 'Estadio')
+for l in d['lugares']:
+    y, x = l['position']
+    if l['kind'] in ('Puerto', 'Aeropuerto', 'Aeródromo'):
+        continue
+    r, c = int((768 - y) / K), int(x / K)
+    en_tierra = tierra[min(max(r, 0), tierra.shape[0] - 1), min(max(c, 0), tierra.shape[1] - 1)]
+    if 'lago' in l['kind'].lower():
+        continue  # está en un lago interior a propósito
+    urbano = l['kind'].startswith(URBANOS)
+    if en_tierra and (not urbano or huella[celda(x, y)]):
+        continue
+    dist, k = arbol_todas.query((x, y))
+    if urbano and dist < 8:  # sobre la calle más cercana de su capital
+        nx, ny = arbol_todas.data[k]
+    elif not en_tierra:
+        nx, ny = tierra_adentro(*en_costa(x, y), 600)
+    else:
+        continue
+    l['position'] = [round(float(ny), 3), round(float(nx), 3)]
+
+# 6) Rótulos del mar en aguas abiertas, lejos de nombres de la costa.
+MARES = {'Océano Paniense': [300, 70], 'Estrecho de Arroz': [452, 742]}
+for m_ in d['mares']:
+    if m_['name'] in MARES: m_['position'] = MARES[m_['name']]
 
 json.dump(d, open(T, 'w'), ensure_ascii=False, separators=(',', ':'))
 print(len(nuevas), 'tramos de carretera')

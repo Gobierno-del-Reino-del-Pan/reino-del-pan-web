@@ -215,11 +215,9 @@ class CapaCiudades extends L.Layer {
       const m = escala / 1000; // píxeles por metro
       // 1) mancha urbana: calles muy anchas forman el suelo edificado
       const todas = ORDEN.flatMap((k) => plano.calles[k] ?? []);
-      // borde difuminado: dos franjas más anchas y translúcidas alrededor
-      ctx.globalAlpha = alfa * 0.25;
-      lineas(todas, pal.urbano, Math.max(10, 260 * m));
-      ctx.globalAlpha = alfa * 0.45;
-      lineas(todas, pal.urbano, Math.max(8, 160 * m));
+      // transición suave al campo: una sola franja estrecha y tenue
+      ctx.globalAlpha = alfa * 0.3;
+      lineas(todas, pal.urbano, Math.max(8, 140 * m));
       ctx.globalAlpha = alfa;
       lineas(todas, pal.urbano, Math.max(6, 90 * m));
       rellenar(plano.verdes, pal.verde);

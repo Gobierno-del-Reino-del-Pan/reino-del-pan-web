@@ -1,16 +1,42 @@
 import { datos } from "./atlasData";
 import type { XY } from "./atlasData";
+import type { Icono } from "./mapIcons";
 
 export const categories = [
-  { id: "monumentos", name: "Monumentos", icon: "♜", color: "#f0b35b" },
-  { id: "aeropuertos", name: "Aeropuertos", icon: "✈", color: "#62bee7" },
-  { id: "puertos", name: "Puertos", icon: "⚓", color: "#7ddac8" },
-  { id: "salud", name: "Hospitales", icon: "+", color: "#ef8398" },
-  { id: "transporte", name: "Estaciones", icon: "▣", color: "#bb9aee" },
-  { id: "deporte", name: "Estadios", icon: "◈", color: "#f3bd69" },
-  { id: "naturaleza", name: "Naturaleza y parques", icon: "♧", color: "#93cc89" },
-  { id: "ciudad", name: "Plazas e instituciones", icon: "◇", color: "#dce7cb" },
-] as const;
+  {
+    id: "monumentos",
+    name: "Monumentos",
+    icono: "monumento",
+    color: "#a8661c",
+  },
+  {
+    id: "aeropuertos",
+    name: "Aeropuertos",
+    icono: "aeropuerto",
+    color: "#2563a8",
+  },
+  { id: "puertos", name: "Puertos", icono: "puerto", color: "#1d7471" },
+  { id: "salud", name: "Hospitales", icono: "hospital", color: "#b8323b" },
+  { id: "transporte", name: "Estaciones", icono: "estacion", color: "#6646b8" },
+  { id: "deporte", name: "Estadios", icono: "estadio", color: "#b4531d" },
+  {
+    id: "naturaleza",
+    name: "Naturaleza y parques",
+    icono: "naturaleza",
+    color: "#2f7a4c",
+  },
+  {
+    id: "ciudad",
+    name: "Plazas e instituciones",
+    icono: "plaza",
+    color: "#4b5565",
+  },
+] as const satisfies readonly {
+  id: string;
+  name: string;
+  icono: Icono;
+  color: string;
+}[];
 export type Category = (typeof categories)[number]["id"];
 export type CategoryFilter = Record<Category, boolean>;
 export const allCategories = (enabled: boolean): CategoryFilter =>
