@@ -1,7 +1,14 @@
 import { memo, useEffect, useRef } from "react";
 import L from "leaflet";
 import { useMap } from "react-leaflet";
-import { cityPlans } from "./atlasCities";
+import { cities } from "./atlasData";
+
+/** Núcleos con plano: las capitales (plano real) y los municipios (plano propio). */
+const NUCLEOS = cities.map((c) => ({
+  cityId: c.id,
+  position: c.position,
+  capital: c.capital,
+}));
 import type { MapTone } from "./mapPalette";
 
 /** Calles, agua y parques de una capital, en km relativos a su centro. */
@@ -18,6 +25,9 @@ type Plano = {
   plazas: Float32Array[];
   distritos: { nombre: string; anillos: Float32Array[] }[];
   nombres: { n: string; x: number; y: number; a: number; k: string }[];
+  parcelas: Float32Array[];
+  cultivos: number[];
+  pueblo: boolean;
 };
 type Json = {
   centro: [number, number];
@@ -30,6 +40,9 @@ type Json = {
   plazas: number[][];
   distritos?: { nombre: string; anillos: number[][] }[];
   nombres?: { n: string; x: number; y: number; a: number; k: string }[];
+  parcelas?: number[][];
+  cultivos?: number[];
+  pueblo?: boolean;
 };
 // Coordenadas en metros con codificación delta: x, y, dx, dy, …
 function decodificar(delta: number[]) {
@@ -80,6 +93,9 @@ function cargar(cityId: string) {
           x: n.x / 1000,
           y: n.y / 1000,
         })),
+        parcelas: (j.parcelas ?? []).map(decodificar),
+        cultivos: j.cultivos ?? [],
+        pueblo: Boolean(j.pueblo),
       }));
     p.catch(() => cache.delete(cityId));
     cache.set(cityId, p);
@@ -132,6 +148,16 @@ const PALETAS = {
     distritoRelleno: "rgba(107,43,102,0.10)",
     nombre: "#4a3f35",
     halo: "rgba(255,255,255,0.92)",
+    // trigo, cebada, barbecho, prado, girasol, huerta
+    cultivos: [
+      "#eadfa6",
+      "#dcd89c",
+      "#d9c7a2",
+      "#bcd69a",
+      "#efd26e",
+      "#a9cd8c",
+    ],
+    linde: "rgba(110,120,80,0.35)",
   },
   night: {
     urbano: "rgba(26,32,52,0.94)",
@@ -154,6 +180,15 @@ const PALETAS = {
     distritoRelleno: "rgba(214,170,230,0.12)",
     nombre: "#e6e9f2",
     halo: "rgba(14,18,32,0.9)",
+    cultivos: [
+      "#3a3a2a",
+      "#36382a",
+      "#3a3330",
+      "#26362a",
+      "#40391f",
+      "#233428",
+    ],
+    linde: "rgba(10,14,24,0.5)",
   },
 } as const;
 
@@ -222,10 +257,11 @@ class CapaCiudades extends L.Layer {
     const alfa = Math.min(1, (zoom - 3) / 1);
     ctx.globalAlpha = alfa;
     const ocupado: { x0: number; y0: number; x1: number; y1: number }[] = [];
-    for (const plan of cityPlans) {
+    for (const plan of NUCLEOS) {
       const [y0, x0] = plan.position;
       const cargado = this.planos.get(plan.cityId);
-      const R = (cargado?.radio ?? 14) + 1;
+      // las parcelas llegan unos kilómetros más allá del plano
+      const R = (cargado?.radio ?? (plan.capital ? 14 : 2)) + 3.5;
       if (!vista.intersects(L.latLngBounds([y0 - R, x0 - R], [y0 + R, x0 + R])))
         continue;
       const plano = cargado;
@@ -269,13 +305,39 @@ class CapaCiudades extends L.Layer {
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       const m = escala / 1000; // píxeles por metro
+      // 0) parcelas agrícolas: un mosaico tenue que se funde con el campo
+      if (plano.parcelas.length) {
+        ctx.globalAlpha = alfa * (this.tono === "night" ? 0.35 : 0.42);
+        const porTipo = new Map<number, Float32Array[]>();
+        plano.parcelas.forEach((p, i) => {
+          const t = plano.cultivos[i] ?? 0;
+          let lista = porTipo.get(t);
+          if (!lista) porTipo.set(t, (lista = []));
+          lista.push(p);
+        });
+        for (const [t, lista] of Array.from(porTipo))
+          rellenar(lista, pal.cultivos[t % pal.cultivos.length]);
+        if (zoom >= 4.5) {
+          ctx.beginPath();
+          for (const a of plano.parcelas) {
+            trazar(a);
+            ctx.closePath();
+          }
+          ctx.strokeStyle = pal.linde;
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = alfa;
+      }
       // 1) mancha urbana: calles muy anchas forman el suelo edificado
       const todas = ORDEN.flatMap((k) => plano.calles[k] ?? []);
       // transición suave al campo: una sola franja estrecha y tenue
+      // (en los pueblos, más fina: sus manzanas ya forman el casco)
+      const k = plano.pueblo ? 0.45 : 1;
       ctx.globalAlpha = alfa * 0.3;
-      lineas(todas, pal.urbano, Math.max(8, 140 * m));
+      lineas(todas, pal.urbano, Math.max(8 * k, 140 * m * k));
       ctx.globalAlpha = alfa;
-      lineas(todas, pal.urbano, Math.max(6, 90 * m));
+      lineas(todas, pal.urbano, Math.max(6 * k, 90 * m * k));
       // zonas de uso del suelo: barrios, polígonos industriales y comerciales
       rellenar(plano.zonas.residencial, pal.residencial);
       rellenar(plano.zonas.industrial, pal.industrial);
