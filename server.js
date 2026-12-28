@@ -96,7 +96,12 @@ const redirectUriDe = req => `${origenDe(req)}/auth/discord/callback`;
 const DISCORD_API = "https://discord.com/api/v10";
 
 // ── JWT config ─────────────────────────────────────────────────────────────────
-const JWT_SECRET = process.env.JWT_SECRET || "fallback-secret-cambia-esto";
+// Sin JWT_SECRET no hay sesiones: con un secreto por defecto (público en el código)
+// cualquiera podría firmar una cookie de sesión de otra persona. En local, para
+// desarrollar, se genera uno aleatorio que cambia en cada arranque.
+const JWT_SECRET = process.env.JWT_SECRET
+  || (process.env.NODE_ENV === "production" ? null : crypto.randomBytes(32).toString("hex"));
+if (!JWT_SECRET) throw new Error("Falta JWT_SECRET: el servidor no arranca sin él en producción.");
 // La sesión se renueva cada vez que se abre la Carpeta (/api/me/refresh): solo caduca
 // tras 30 días sin entrar.
 const JWT_EXPIRES_IN = "30d";
@@ -879,8 +884,11 @@ app.post("/api/dpi/restore", async (req, res) => {
   try {
     const isId = /^\d{17,20}$/.test(cleanDiscord);
     const query = supabase.from("verificados").select("discord_id, discord_username, dpi").eq("dpi", cleanDPI);
+    // Nombre de usuario exacto (sin distinguir mayúsculas). Antes valía con el principio del
+    // nombre, y «_» funcionaba como comodín: bastaba con dos letras para recuperar un DPI ajeno.
+    const exacto = cleanDiscord.replace(/[\\%_]/g, c => "\\" + c);
     const { data: verificado, error: vErr } = await (
-      isId ? query.eq("discord_id", cleanDiscord) : query.ilike("discord_username", `${cleanDiscord}%`)
+      isId ? query.eq("discord_id", cleanDiscord) : query.ilike("discord_username", exacto)
     ).maybeSingle();
     if (vErr) throw new Error(vErr.message);
     if (!verificado) return res.status(404).json({ error: "No hemos encontrado ningún DPI asociado a esa persona, o ese DPI no te pertenece." });
