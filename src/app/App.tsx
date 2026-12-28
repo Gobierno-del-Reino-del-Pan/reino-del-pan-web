@@ -1,6 +1,7 @@
 // Aiяǝ (antes «Carpeta Paniense»): app independiente (PWA) dentro de la web, en /app.
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Router, Route, Switch, useLocation } from "wouter";
+import CapturaFallos from "../components/CapturaFallos";
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { Home, Wallet, Landmark, Vote, LayoutGrid, Search, WifiOff, LogIn } from "lucide-react";
 import { useAjustes, useYo, hace } from "./datos";
@@ -123,6 +124,7 @@ function Contenido() {
       <AnimatePresence mode="wait" initial={false}>
         <motion.main key={ruta} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
           transition={{ duration: .22, ease: [.22, 1, .36, 1] }} onAnimationStart={() => window.scrollTo(0, 0)}>
+          <CapturaFallos clave={ruta} variante="app">
           <Suspense fallback={<div style={{ minHeight: "100svh" }} />}>
             <Switch location={ruta}>
               <Route path="/"><Inicio yo={yo.datos} abrirBuscar={() => setBuscar(true)} /></Route>
@@ -158,6 +160,7 @@ function Contenido() {
               <Route><Inicio yo={yo.datos} abrirBuscar={() => setBuscar(true)} /></Route>
             </Switch>
           </Suspense>
+          </CapturaFallos>
         </motion.main>
       </AnimatePresence>
       {!ruta.startsWith("/whatup/") && <BarraPestanas abrirBuscar={() => setBuscar(true)} />}
