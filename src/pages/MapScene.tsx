@@ -189,6 +189,7 @@ export const MapScene = memo(function MapScene({
   onRegion,
   onCity,
   onPlace,
+  relleno,
 }: {
   tone: MapTone;
   placeVisible: (id: string, kind: string) => boolean;
@@ -202,6 +203,8 @@ export const MapScene = memo(function MapScene({
   onRegion: (id: string) => void;
   onCity: (id: string) => void;
   onPlace: (id: string) => void;
+  /** Vistas temáticas: color de cada región (estadística, electoral…). */
+  relleno?: Record<string, string>;
 }) {
   const { zoom, visible } = useMapViewport();
   const map = useMap();
@@ -451,22 +454,35 @@ export const MapScene = memo(function MapScene({
           key={r.id}
           positions={r.polygons}
           eventHandlers={{ click: () => onRegion(r.id) }}
-          pathOptions={{
-            color: r.color,
-            weight: 0,
-            fillColor: r.color,
-            fillOpacity: politico
-              ? urbano
-                ? 0.04
-                : selected && selected !== r.id
-                  ? 0.14
-                  : 0.42
-              : layers.Relieve
-                ? selected === r.id && !urbano
-                  ? 0.08
-                  : 0.001
-                : 0.5,
-          }}
+          pathOptions={
+            relleno
+              ? {
+                  color: night ? "#0f1b2a" : "#ffffff",
+                  weight: 1.5,
+                  fillColor: relleno[r.id] ?? "#9aa0a6",
+                  fillOpacity: urbano
+                    ? 0.08
+                    : selected && selected !== r.id
+                      ? 0.35
+                      : 0.68,
+                }
+              : {
+                  color: r.color,
+                  weight: 0,
+                  fillColor: r.color,
+                  fillOpacity: politico
+                    ? urbano
+                      ? 0.04
+                      : selected && selected !== r.id
+                        ? 0.14
+                        : 0.42
+                    : layers.Relieve
+                      ? selected === r.id && !urbano
+                        ? 0.08
+                        : 0.001
+                      : 0.5,
+                }
+          }
         >
           <Tooltip sticky direction="top" className="panmap-label">
             {r.name} · capital {r.capital}

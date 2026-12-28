@@ -3,8 +3,8 @@
  *
  * El grafo se construye en el cliente la primera vez que hace falta: cada vértice de
  * cada vía es un nodo; las vías se unen donde se tocan o se cruzan (las autovías y
- * supervías solo en sus enlaces o donde otra vía empalma con ellas), los extremos que
- * quedan sueltos a la entrada de una ciudad se unen a su centro por la trama urbana y
+ * supervías solo en sus enlaces o donde otra vía empalma con ellas), las vías que
+ * terminan a la entrada de una ciudad se unen a su centro por la trama urbana y
  * los ferris enlazan los puertos. Coordenadas [y, x] en km, como el resto del mapa.
  */
 import { datos, cities } from "./atlasData";
@@ -126,9 +126,10 @@ function construir(): Grafo {
     b.caja[1] <= a.caja[3];
 
   // 2) Empalmes: el extremo de una vía que toca otra se une a ella.
-  const suelto = new Set<number>();
+  const extremos: number[] = [];
   for (const v of vias)
     for (const e of [v.ids[0], v.ids[v.ids.length - 1]]) {
+      extremos.push(e);
       const p = nodos[e];
       let mejor: { w: Via; i: number; q: XY; d: number } | undefined;
       for (const w of vias) {
@@ -140,7 +141,6 @@ function construir(): Grafo {
       }
       if (mejor)
         unir(e, sobreTramo(mejor.w, mejor.i, mejor.q), mejor.w.ref, URBANA);
-      else suelto.add(e);
     }
 
   // 3) Cruces: las vías normales se cruzan a nivel; con una autovía o supervía
@@ -170,13 +170,15 @@ function construir(): Grafo {
         }
     }
 
-  // 4) Ciudades: un nodo en el centro; los extremos sueltos a su entrada llegan a él
-  //    por la trama urbana (un 30 % más largo que en línea recta).
+  // 4) Ciudades: un nodo en el centro; las vías que terminan a su entrada llegan a él
+  //    por la trama urbana (un 30 % más largo que en línea recta). Cuentan todos los
+  //    extremos, también los que tocan otra vía: en Pretzelópolis la AP-1 y la SV-1
+  //    acaban juntas a la entrada y, si no, la ciudad quedaba aislada.
   for (const c of cities) {
     const centro = nodo(c.position);
     centros.set(c.id, centro);
     const radio = c.capital ? 12 : 2.5;
-    for (const e of Array.from(suelto))
+    for (const e of extremos)
       if (dist(nodos[e], c.position) < radio)
         unir(e, centro, "urbano", URBANA, 0, 1.3);
   }
