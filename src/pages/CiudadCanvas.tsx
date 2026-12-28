@@ -215,6 +215,12 @@ class CapaCiudades extends L.Layer {
       const m = escala / 1000; // píxeles por metro
       // 1) mancha urbana: calles muy anchas forman el suelo edificado
       const todas = ORDEN.flatMap((k) => plano.calles[k] ?? []);
+      // borde difuminado: dos franjas más anchas y translúcidas alrededor
+      ctx.globalAlpha = alfa * 0.25;
+      lineas(todas, pal.urbano, Math.max(10, 260 * m));
+      ctx.globalAlpha = alfa * 0.45;
+      lineas(todas, pal.urbano, Math.max(8, 160 * m));
+      ctx.globalAlpha = alfa;
       lineas(todas, pal.urbano, Math.max(6, 90 * m));
       rellenar(plano.verdes, pal.verde);
       rellenar(plano.plazas, pal.plaza);
@@ -224,12 +230,21 @@ class CapaCiudades extends L.Layer {
       for (const k of ORDEN) {
         const lista = plano.calles[k];
         if (!lista?.length) continue;
-        const menor = k === "residential" || k === "living_street" || k === "unclassified" || k === "pedestrian";
+        const menor =
+          k === "residential" ||
+          k === "living_street" ||
+          k === "unclassified" ||
+          k === "pedestrian";
         if (menor && zoom < 4) continue;
         const ancho = Math.max(menor ? 0.6 : 1.1, ANCHO[k] * m);
-        if (detalle) lineas(lista, menor ? pal.borde : pal.bordeGrande, ancho + 1.4);
+        if (detalle)
+          lineas(lista, menor ? pal.borde : pal.bordeGrande, ancho + 1.4);
         const color =
-          k === "motorway" || k === "trunk" || k === "primary" || k === "secondary" || k === "tertiary"
+          k === "motorway" ||
+          k === "trunk" ||
+          k === "primary" ||
+          k === "secondary" ||
+          k === "tertiary"
             ? pal[k]
             : pal.calle;
         lineas(lista, color, ancho);

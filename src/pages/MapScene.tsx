@@ -1,4 +1,11 @@
-import { Fragment, memo, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Fragment,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import L from "leaflet";
 import {
   Marker,
@@ -94,6 +101,40 @@ const iconoLugar = (cat: string, encontrado: boolean) => {
     `<i style="--c:${c.color}">${c.icon}</i>`,
   );
 };
+// Separa los iconos que se tocarían en pantalla: cada uno se aparta en espiral
+// del anterior hasta quedar libre (unos 28 px), sin alejarse de su sitio real.
+function separar<T extends { position: XY }>(
+  map: L.Map,
+  zoom: number,
+  lista: T[],
+  obstaculos: { position: XY; nombre: string; izq: boolean }[] = [],
+) {
+  const HUECO = 28;
+  const colocados: L.Point[] = [];
+  // Los nombres de las ciudades también ocupan sitio: un punto cada 12 px.
+  for (const o of obstaculos) {
+    const p = map.project(o.position as L.LatLngExpression, zoom);
+    const largo = 10 + o.nombre.length * 7;
+    for (let dx = 0; dx <= largo; dx += 12)
+      colocados.push(p.add(L.point(o.izq ? -dx : dx, 0)));
+  }
+  const fijos = colocados.length;
+  return lista.map((lugar) => {
+    const base = map.project(lugar.position as L.LatLngExpression, zoom);
+    let p = base;
+    const choca = (q: L.Point, i: number) =>
+      q.distanceTo(p) < (i < fijos ? HUECO * 0.7 : HUECO);
+    for (let k = 1; k < 60 && colocados.some(choca); k++) {
+      const a = k * 2.39996;
+      const r = HUECO * 0.62 * Math.sqrt(k);
+      p = base.add(L.point(Math.cos(a) * r, Math.sin(a) * r));
+    }
+    colocados.push(p);
+    const ll = map.unproject(p, zoom);
+    return { lugar, posicion: [ll.lat, ll.lng] as XY };
+  });
+}
+
 // Punto medio de una polilínea, para placas y nombres.
 function medio(points: XY[]): XY {
   return points[Math.floor(points.length / 2)];
@@ -107,7 +148,13 @@ const placasPorRef = (() => {
   });
 })();
 // Ciudades cuyo nombre va a la izquierda del punto para no pisar a sus vecinas.
-const IZQUIERDA = new Set(["vila-croissant", "saint-brioche", "rye-harbor", "villa-chipa", "tapioca"]);
+const IZQUIERDA = new Set([
+  "vila-croissant",
+  "saint-brioche",
+  "rye-harbor",
+  "villa-chipa",
+  "tapioca",
+]);
 const rotulosRegion = regions.map((r) => {
   const c = r.polygons.map((p) => p[0]).sort((a, b) => b.length - a.length)[0];
   let y = 0,
@@ -154,6 +201,7 @@ export const MapScene = memo(function MapScene({
   visit: (id: string) => void;
 }) {
   const { zoom, visible } = useMapViewport();
+  const map = useMap();
   const [error, setError] = useState<Error>();
   const onError = useCallback((e: Error) => setError(e), []);
   const carreteras = useMemo(
@@ -179,7 +227,14 @@ export const MapScene = memo(function MapScene({
           eventHandlers={{ click: () => onRegion(r.id) }}
           pathOptions={{
             color: selected === r.id ? "#fff7d6" : r.color,
-            weight: zoom >= 3 ? 0 : selected === r.id ? 2.5 : mode === "politico" ? 1 : 0,
+            weight:
+              zoom >= 3
+                ? 0
+                : selected === r.id
+                  ? 2.5
+                  : mode === "politico"
+                    ? 1
+                    : 0,
             opacity: mode === "politico" || selected === r.id ? 0.9 : 0,
             fillColor: r.color,
             fillOpacity:
@@ -219,7 +274,8 @@ export const MapScene = memo(function MapScene({
         rivers
           .filter(
             (r) =>
-              (zoom >= 2.5 || r.width >= (zoom >= 1.5 ? 1.4 : zoom >= 0.5 ? 2 : 2.6)) &&
+              (zoom >= 2.5 ||
+                r.width >= (zoom >= 1.5 ? 1.4 : zoom >= 0.5 ? 2 : 2.6)) &&
               visible(r.points),
           )
           .map((r, i) => (
@@ -411,39 +467,67 @@ export const MapScene = memo(function MapScene({
             />
           ))}
       {layers.Lugares &&
-        destinations
-          .filter((p) => {
+        separar(
+          map,
+          zoom,
+          destinations.filter((p) => {
             const cat = categoryFor(p.kind);
-            const enCiudad = !["aeropuertos", "puertos", "naturaleza"].includes(cat);
-            const minimo = enCiudad ? 3.5 : cat === "puertos" ? 1 : cat === "naturaleza" ? 0.5 : 0;
-            if (!layers.Transportes && (cat === "aeropuertos" || cat === "puertos"))
+            const enCiudad = !["aeropuertos", "puertos", "naturaleza"].includes(
+              cat,
+            );
+            const minimo = enCiudad
+              ? 3.5
+              : cat === "puertos"
+                ? 1
+                : cat === "naturaleza"
+                  ? 0.5
+                  : 0;
+            if (
+              !layers.Transportes &&
+              (cat === "aeropuertos" || cat === "puertos")
+            )
               return false;
             return (
-              zoom >= minimo && placeVisible(p.id, p.kind) && visible([p.position])
+              zoom >= minimo &&
+              placeVisible(p.id, p.kind) &&
+              visible([p.position])
             );
-          })
-          .map((p) => (
-            <Marker
-              key={p.id}
-              position={p.position}
-              title={p.name}
-              icon={iconoLugar(categoryFor(p.kind), Boolean(found[p.id]))}
-            >
-              <Tooltip direction="top" offset={[0, -10]} className="panmap-label">
-                {p.name}
-              </Tooltip>
-              <Popup className="panmap-popup">
-                <strong>{p.name}</strong>
-                <small>{p.kind}</small>
-                <span>
-                  <button onClick={() => visit(p.id)}>Acercar ↗</button>
-                  <button onClick={() => toggleFound(p.id)}>
-                    {found[p.id] ? "Encontrado ✓" : "Marcar encontrado ○"}
-                  </button>
-                </span>
-              </Popup>
-            </Marker>
-          ))}
+          }),
+          layers.Ciudades
+            ? cities
+                .filter(
+                  (c) =>
+                    !(urbano && c.capital) &&
+                    (c.capital || zoom >= (c.size >= 2 ? -0.5 : 0.5)),
+                )
+                .map((c) => ({
+                  position: c.position,
+                  nombre: c.name,
+                  izq: IZQUIERDA.has(c.id),
+                }))
+            : [],
+        ).map(({ lugar: p, posicion }) => (
+          <Marker
+            key={p.id}
+            position={posicion}
+            title={p.name}
+            icon={iconoLugar(categoryFor(p.kind), Boolean(found[p.id]))}
+          >
+            <Tooltip direction="top" offset={[0, -10]} className="panmap-label">
+              {p.name}
+            </Tooltip>
+            <Popup className="panmap-popup">
+              <strong>{p.name}</strong>
+              <small>{p.kind}</small>
+              <span>
+                <button onClick={() => visit(p.id)}>Acercar ↗</button>
+                <button onClick={() => toggleFound(p.id)}>
+                  {found[p.id] ? "Encontrado ✓" : "Marcar encontrado ○"}
+                </button>
+              </span>
+            </Popup>
+          </Marker>
+        ))}
     </>
   );
 });

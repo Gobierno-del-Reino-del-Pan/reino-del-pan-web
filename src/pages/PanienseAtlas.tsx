@@ -487,7 +487,7 @@ export default function PanienseAtlas() {
                 focus={focus}
               />
               <DetailLevel onZoom={setZoom} />
-              <ZoomControl position="topright" />
+              <ZoomControl position="topright" zoomInTitle="Acercar" zoomOutTitle="Alejar" />
               <MapScene
                 tone={tone}
                 placeVisible={placeVisible}
