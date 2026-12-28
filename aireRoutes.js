@@ -509,9 +509,20 @@ export function montarAire(router, { supabaseAdmin: db, appError, requireResult 
       if (tipo === 'qr' && !cuenta.tarjeta_activa) throw appError(409, 'Tu tarjeta está desactivada. Actívala para pagar con QR.');
       if (!(await verificado(destino))) throw appError(404, 'El destinatario no tiene un DPI verificado.');
 
+      // Clave única de la operación (la pone la app). Si la misma operación llega dos
+      // veces (se perdió la respuesta y se repitió), no se cobra otra vez.
+      const clave = UUID.test(String(b.clave || '')) ? String(b.clave) : null;
       await autorizar(req, cuenta);
+      if (clave) {
+        const hecha = requireResult(await db.from('aire_movimientos').select('id,receptor,importe')
+          .eq('emisor', id).eq('clave', clave).limit(1))?.[0];
+        if (hecha) {
+          return res.json({ ok: true, repetida: true, movimiento: hecha.id, importe: Number(hecha.importe),
+            destino: (await personas([hecha.receptor])).get(String(hecha.receptor)) || null });
+        }
+      }
       const { data, error } = await db.rpc('aire_transferir', {
-        p_emisor: id, p_receptor: destino, p_importe: importe, p_concepto: texto, p_tipo: tipo, p_solicitud: solicitud,
+        p_emisor: id, p_receptor: destino, p_importe: importe, p_concepto: texto, p_tipo: tipo, p_solicitud: solicitud, p_clave: clave,
       });
       if (error) {
         const clave = Object.keys(ERRORES_SQL).find(k => String(error.message || '').includes(k));
