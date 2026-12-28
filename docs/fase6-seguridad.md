@@ -16,7 +16,7 @@ La clave pública de Supabase (`anon`) va dentro de la web, así que la tiene cu
 | `increment_dpi_counter` | Gastar números de DPI. |
 | `rls_auto_enable` | Función interna de mantenimiento. |
 
-**Arreglo:** el bloque A de `sql/033_cerrar_permisos_publicos.sql` les quita el permiso a `anon` y `authenticated`. Los bots y el servidor usan la clave de servicio y siguen funcionando.
+**Arreglado** (aplicado en producción el 28/12/2026): el bloque A de `sql/033_cerrar_permisos_publicos.sql` les quita el permiso a `anon` y `authenticated`. Los bots y el servidor usan la clave de servicio y siguen funcionando.
 
 ### 2. Tablas que cualquiera puede leer o modificar
 | Tabla | Problema |
@@ -26,7 +26,7 @@ La clave pública de Supabase (`anon`) va dentro de la web, así que la tiene cu
 | `prestamos` | Cualquiera puede crear, cambiar o borrar préstamos (ahora está vacía). |
 | `profiles` (26 perfiles de citas) | Cualquiera puede modificar el perfil de otra persona; la lectura de edad, género y orientación es pública. |
 
-**Arreglo:** bloque B de `sql/033`.
+**Arreglado** (aplicado): bloque B de `sql/033`.
 
 ## Alto
 
@@ -38,7 +38,7 @@ Cualquier cuenta de Supabase Auth (ahora hay 3) puede:
 
 Si el registro de cuentas nuevas está abierto en Supabase (Authentication → Sign In / Providers), eso lo puede hacer cualquiera.
 
-**Arreglo:** bloque B de `sql/033`. **Comprobar** en el panel que el registro está cerrado.
+**Arreglado** (aplicado): bloque B de `sql/033`. **Comprobar** en el panel que el registro está cerrado.
 
 ### 4. `/api/dpi/restore` aceptaba el principio del nombre de usuario
 Para recuperar un DPI bastaban su número y las dos primeras letras del usuario de Discord; además «_» hacía de comodín. **Arreglado** en esta PR: ahora exige el nombre exacto.

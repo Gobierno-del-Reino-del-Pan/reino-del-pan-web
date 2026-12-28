@@ -7,6 +7,7 @@
 --
 -- Bloque A (funciones) y bloque B (tablas sin control) son independientes.
 -- No mueve dinero ni cambia datos: solo permisos.
+-- Aplicado en producción el 28/12/2026, tras probarlo en una transacción deshecha.
 
 begin;
 
