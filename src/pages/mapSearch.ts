@@ -220,11 +220,38 @@ function construir(): Resultado[] {
   return out;
 }
 
+/** Otros nombres con los que se conoce un sitio (grafías antiguas o de otras lenguas). */
+const ALIAS: Record<string, string[]> = {
+  "municipio:sant-panet": ["Saint-Panet", "San Panet"],
+  "lugar:pimbolandia-6": ["Estación de Sants"],
+};
+
 const indice = construir().map((r) => ({
   r,
   nombre: normalizar(r.nombre),
-  extra: normalizar(`${r.tipo} ${r.detalle ?? ""}`),
+  extra: normalizar(
+    `${r.tipo} ${r.detalle ?? ""} ${(ALIAS[r.clave] ?? []).join(" ")}`,
+  ),
 }));
+
+/** Distancia de edición (para perdonar erratas). */
+function distancia(a: string, b: string) {
+  const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const t = d[j];
+      d[j] = Math.min(
+        d[j] + 1,
+        d[j - 1] + 1,
+        prev + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+      prev = t;
+    }
+  }
+  return d[b.length];
+}
 
 /** Busca por palabras (sin tildes ni mayúsculas); el nombre pesa más que el tipo. */
 export function buscar(consulta: string, limite = 40): Resultado[] {
@@ -244,6 +271,24 @@ export function buscar(consulta: string, limite = 40): Resultado[] {
     else p = 5;
     puntuados.push({ r: e.r, p: p * 10 + e.r.peso });
   }
+  // Sin coincidencias: se buscan nombres parecidos (una o dos letras de diferencia).
+  if (!puntuados.length && q.length >= 4)
+    for (const e of indice) {
+      const tope = q.length >= 8 ? 2 : 1;
+      const enNombre = Math.min(
+        ...[e.nombre, ...e.nombre.split(" ")].map((c) =>
+          distancia(q, c.slice(0, q.length + 1)),
+        ),
+      );
+      const enOtros = Math.min(
+        ...e.extra
+          .split(" ")
+          .map((c) => distancia(q, c.slice(0, q.length + 1))),
+      );
+      const mejor = Math.min(enNombre, enOtros + 1);
+      if (mejor <= tope)
+        puntuados.push({ r: e.r, p: 60 + mejor * 10 + e.r.peso });
+    }
   return puntuados
     .sort((a, b) => a.p - b.p || a.r.nombre.localeCompare(b.r.nombre, "es"))
     .slice(0, limite)

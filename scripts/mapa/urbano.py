@@ -42,7 +42,7 @@ CAPITALES={
  'pimbolandia':('barcelona','tarragona',None,[
    ('barcelona',2.1744,41.4036,'Templo de la Masa Madre','Monumento'),('barcelona',2.1527,41.4145,'Parque del Mosaico','Parque urbano'),
    ('barcelona',2.1700,41.3870,'Plaza de Pimbo','Plaza'),('barcelona',2.1890,41.3780,'Puerto de Pimbolandia','Puerto'),
-   ('barcelona',2.1520,41.3840,'Hospital del Mar de Pimbo','Hospital'),('barcelona',2.1410,41.3790,'Estación de Sants Panet','Estación'),
+   ('barcelona',2.1520,41.3840,'Hospital del Mar de Pimbo','Hospital'),('barcelona',2.1410,41.3790,'Estación Central de Pimbolandia','Estación'),
    ('tarragona',1.2594,41.1147,'Anfiteatro Antiguo','Monumento')]),
  'vila-croissant':('burdeos','bayona',None,[
    ('burdeos',-0.5700,44.8413,'Plaza del Espejo de Agua','Plaza'),('burdeos',-0.5779,44.8378,'Catedral de Santa Hojaldra','Monumento'),
