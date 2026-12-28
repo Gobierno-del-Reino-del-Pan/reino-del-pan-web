@@ -21,3 +21,18 @@ Después de `ajustes.py`, desde la misma carpeta de trabajo:
 Reparte cada región en provincias (la lista está al principio del script) y renombra las vías:
 regionales con el código de su región (RB, RP, RC, RZ, RS, RA), provinciales con el de su provincia
 y corredores de ciudad con dos letras de la capital y 30 (PN-30, PB-30…).
+
+## Infraestructuras, ferrocarril y detalle de núcleos
+
+Después de `provincias.py`, desde la misma carpeta de trabajo (la que tiene `A.npy` y `bosque.npy`), en este orden:
+
+1. `infraestructuras.py`: aeropuertos y puertos con su planta, en tierra o ganados al mar, sin pisar calles, cada uno con su vial de acceso.
+2. `ferrocarril.py`: líneas de alta velocidad y convencionales, túneles, viaductos y puentes sobre los ríos.
+3. `viario.py`: variantes; las autovías, supervías y N4 rodean los municipios en vez de cruzarlos, y el trazado viejo se guarda como travesía.
+4. `enlaces.py`: enlaces de autovía (diamante o trébol).
+5. `distritos.py` (desde la raíz del repositorio; solo hace falta después de `urbano.py`): límites de distrito y nombres de calles de las capitales.
+6. `pueblos.py`: plano de cada municipio (calle mayor, travesía, manzanas, plaza, parque, polígono y zona comercial en los grandes) y parcelas agrícolas alrededor de todos los núcleos.
+7. `singulares.py`: planta de los edificios señalados de las capitales y ríos que siguen por dentro de la ciudad.
+8. `afueras.py`: parques comerciales junto a los enlaces de entrada a las capitales, con sus vías de servicio.
+
+Cada paso se puede repetir: todos parten de lo que deja `ajustes.py` o de los planos que regenera el paso anterior.

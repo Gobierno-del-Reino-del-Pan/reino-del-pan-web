@@ -133,6 +133,18 @@ def pueblo(c):
     if size >= 2:
         for t in recortar(ondular([M(-R * 1.1, -R * 0.55), M(0, -R * 0.75), M(R * 1.1, -R * 0.5)], rng, 0.04)):
             calles['tertiary'].append(t)
+    # la travesía: el trazado viejo de la autovía que ahora rodea el pueblo (viario.py)
+    # dentro del casco es calle (con casas); fuera, carretera vieja hasta la variante (sin casas)
+    vias_fuera = []
+    for t in d.get('travesias', []):
+        if t['ciudad'] != c['id']: continue
+        for tr in recortar([(x, y) for y, x in t['pts']]):
+            Lt = LineString(tr); casco = Point(cx, cy).buffer(R + 0.15)
+            dentro, fuera = Lt.intersection(casco), Lt.difference(casco)
+            for g in getattr(dentro, 'geoms', [dentro]):
+                if not g.is_empty and g.length > 0.05: calles['secondary'].append(list(g.coords))
+            for g in getattr(fuera, 'geoms', [fuera]):
+                if not g.is_empty and g.length > 0.05: vias_fuera.append(list(g.coords))
     lineas = [LineString(t) for lista in calles.values() for t in lista]
     manzanas = unary_union([l.buffer(0.045, cap_style=2) for l in lineas]).buffer(0.03).buffer(-0.03)
     # plaza en el centro, un parque y, en los grandes, un polígono industrial a la salida
@@ -147,6 +159,14 @@ def pueblo(c):
             industrial.append(ind)
             for vv in (0.2,):
                 calles['residential'].append([M(u0, vv), M(u0 - du * 0.45, vv)])
+    # y en los grandes, una zona comercial a la salida contraria, al otro lado de la calle mayor
+    comercial = []
+    if size >= 2:
+        u0 = du * (R + 0.1)
+        com = Polygon([M(u0, -0.07), M(u0 + du * 0.4, -0.07), M(u0 + du * 0.4, -0.3), M(u0, -0.3)])
+        if all(tierra(*p) for p in com.exterior.coords):
+            comercial.append(com)
+            calles['residential'].append([M(u0, -0.185), M(u0 + du * 0.4, -0.185)])
     agua_ok = lambda g: all(tierra(*p) for p in g.exterior.coords)
     residencial = [g for g in (manzanas.geoms if isinstance(manzanas, MultiPolygon) else [manzanas]) if g.area > 0.002]
     idioma = IDIOMA.get(c['region'], 'es')
@@ -155,11 +175,12 @@ def pueblo(c):
     if angd > 90: angd -= 180
     if angd < -90: angd += 180
     return dict(
-        id=c['id'], centro=[cy, cx], radio=round(R + 0.6, 2),
+        id=c['id'], centro=[cy, cx], radio=round(R + (4.5 if vias_fuera else 0.6), 2),
         calles={k: [cod(t, cx, cy) for t in v] for k, v in calles.items() if v},
-        vias={},
+        vias={'secondary': [cod(t, cx, cy) for t in vias_fuera]} if vias_fuera else {},
         zonas={'residencial': [cod(g.exterior.coords, cx, cy) for g in residencial],
-               'industrial': [cod(g.exterior.coords, cx, cy) for g in industrial], 'comercial': []},
+               'industrial': [cod(g.exterior.coords, cx, cy) for g in industrial],
+               'comercial': [cod(g.exterior.coords, cx, cy) for g in comercial]},
         agua=[], verdes=[cod(parque.exterior.coords, cx, cy)] if agua_ok(parque) else [],
         plazas=[cod(plaza.exterior.coords, cx, cy)], lugares=[], giro=0,
         distritos=[],
@@ -212,7 +233,8 @@ for c in d['ciudades']:
         r_in, r_out = j.get('radio', 9) * 0.75, j.get('radio', 9) + 3
     else:
         j = pueblo(c); nuevos += 1
-        r_in, r_out = j['radio'] - 0.4, j['radio'] + 2.2
+        base = (1.0 if c['size'] >= 2 else 0.55) + 0.6  # el casco, sin la carretera vieja
+        r_in, r_out = base - 0.4, base + 2.2
     ang = rumbo_carretera(cx, cy)
     polis, tipos = ([], []) if ISLOTE[0] else parcelas(cx, cy, r_in, r_out, c['id'], ang)
     # en las capitales, las parcelas no pisan la mancha urbana real

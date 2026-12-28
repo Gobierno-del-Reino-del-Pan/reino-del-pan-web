@@ -49,6 +49,9 @@ type Json = {
   pueblo?: boolean;
   edificios?: { t: string; p: number[]; h: number[][] }[];
   cauces?: { w: number; p: number[] }[];
+  /** Parques comerciales y vías de servicio de las afueras (afueras.py). */
+  comerciales?: number[][];
+  servicio?: number[][];
 };
 // Coordenadas en metros con codificación delta: x, y, dx, dy, …
 function decodificar(delta: number[]) {
@@ -79,12 +82,21 @@ function cargar(cityId: string) {
           Object.entries(j.calles).map(([k, v]) => [k, v.map(decodificar)]),
         ),
         vias: Object.fromEntries(
-          Object.entries(j.vias ?? {}).map(([k, v]) => [k, v.map(decodificar)]),
+          Object.entries({
+            ...(j.vias ?? {}),
+            unclassified: [
+              ...(j.vias?.unclassified ?? []),
+              ...(j.servicio ?? []),
+            ],
+          }).map(([k, v]) => [k, v.map(decodificar)]),
         ),
         zonas: {
           residencial: (j.zonas?.residencial ?? []).map(decodificar),
           industrial: (j.zonas?.industrial ?? []).map(decodificar),
-          comercial: (j.zonas?.comercial ?? []).map(decodificar),
+          comercial: [
+            ...(j.zonas?.comercial ?? []),
+            ...(j.comerciales ?? []),
+          ].map(decodificar),
         },
         agua: j.agua.map(decodificar),
         verdes: j.verdes.map(decodificar),
