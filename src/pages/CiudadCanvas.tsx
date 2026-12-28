@@ -5,16 +5,24 @@ import { cityPlans } from "./atlasCities";
 import type { MapTone } from "./mapPalette";
 
 /** Calles, agua y parques de una capital, en km relativos a su centro. */
+type Zonas = "residencial" | "industrial" | "comercial";
 type Plano = {
   centro: [number, number];
+  radio: number;
   calles: Record<string, Float32Array[]>;
+  /** Vías principales de las afueras, fuera de los barrios (sin mancha urbana). */
+  vias: Record<string, Float32Array[]>;
+  zonas: Record<Zonas, Float32Array[]>;
   agua: Float32Array[];
   verdes: Float32Array[];
   plazas: Float32Array[];
 };
 type Json = {
   centro: [number, number];
+  radio?: number;
   calles: Record<string, number[][]>;
+  vias?: Record<string, number[][]>;
+  zonas?: Partial<Record<Zonas, number[][]>>;
   agua: number[][];
   verdes: number[][];
   plazas: number[][];
@@ -43,9 +51,18 @@ function cargar(cityId: string) {
       })
       .then((j) => ({
         centro: j.centro,
+        radio: j.radio ?? 9,
         calles: Object.fromEntries(
           Object.entries(j.calles).map(([k, v]) => [k, v.map(decodificar)]),
         ),
+        vias: Object.fromEntries(
+          Object.entries(j.vias ?? {}).map(([k, v]) => [k, v.map(decodificar)]),
+        ),
+        zonas: {
+          residencial: (j.zonas?.residencial ?? []).map(decodificar),
+          industrial: (j.zonas?.industrial ?? []).map(decodificar),
+          comercial: (j.zonas?.comercial ?? []).map(decodificar),
+        },
         agua: j.agua.map(decodificar),
         verdes: j.verdes.map(decodificar),
         plazas: j.plazas.map(decodificar),
@@ -82,6 +99,9 @@ const ANCHO: Record<string, number> = {
 const PALETAS = {
   day: {
     urbano: "rgba(232,226,214,0.92)",
+    residencial: "rgba(232,226,214,0.75)",
+    industrial: "#ddd5e3",
+    comercial: "#f3dcd4",
     verde: "#bfdcae",
     agua: "#9fcbe4",
     plaza: "#ece6d8",
@@ -96,6 +116,9 @@ const PALETAS = {
   },
   night: {
     urbano: "rgba(26,32,52,0.94)",
+    residencial: "rgba(26,32,52,0.8)",
+    industrial: "#2c2940",
+    comercial: "#3a2a36",
     verde: "#1f4a3a",
     agua: "#24406e",
     plaza: "#2a3150",
@@ -170,9 +193,11 @@ class CapaCiudades extends L.Layer {
     ctx.globalAlpha = alfa;
     for (const plan of cityPlans) {
       const [y0, x0] = plan.position;
-      if (!vista.intersects(L.latLngBounds([y0 - 9, x0 - 9], [y0 + 9, x0 + 9])))
+      const cargado = this.planos.get(plan.cityId);
+      const R = (cargado?.radio ?? 14) + 1;
+      if (!vista.intersects(L.latLngBounds([y0 - R, x0 - R], [y0 + R, x0 + R])))
         continue;
-      const plano = this.planos.get(plan.cityId);
+      const plano = cargado;
       if (!plano) {
         if (!this.pedidos.has(plan.cityId)) {
           this.pedidos.add(plan.cityId);
@@ -215,21 +240,38 @@ class CapaCiudades extends L.Layer {
       const m = escala / 1000; // píxeles por metro
       // 1) mancha urbana: calles muy anchas forman el suelo edificado
       const todas = ORDEN.flatMap((k) => plano.calles[k] ?? []);
+      // transición suave al campo: una sola franja estrecha y tenue
+      ctx.globalAlpha = alfa * 0.3;
+      lineas(todas, pal.urbano, Math.max(8, 140 * m));
+      ctx.globalAlpha = alfa;
       lineas(todas, pal.urbano, Math.max(6, 90 * m));
+      // zonas de uso del suelo: barrios, polígonos industriales y comerciales
+      rellenar(plano.zonas.residencial, pal.residencial);
+      rellenar(plano.zonas.industrial, pal.industrial);
+      rellenar(plano.zonas.comercial, pal.comercial);
       rellenar(plano.verdes, pal.verde);
       rellenar(plano.plazas, pal.plaza);
       rellenar(plano.agua, pal.agua);
       // 2) bordes y calles
       const detalle = zoom >= 5;
       for (const k of ORDEN) {
-        const lista = plano.calles[k];
+        const lista = [...(plano.calles[k] ?? []), ...(plano.vias[k] ?? [])];
         if (!lista?.length) continue;
-        const menor = k === "residential" || k === "living_street" || k === "unclassified" || k === "pedestrian";
+        const menor =
+          k === "residential" ||
+          k === "living_street" ||
+          k === "unclassified" ||
+          k === "pedestrian";
         if (menor && zoom < 4) continue;
         const ancho = Math.max(menor ? 0.6 : 1.1, ANCHO[k] * m);
-        if (detalle) lineas(lista, menor ? pal.borde : pal.bordeGrande, ancho + 1.4);
+        if (detalle)
+          lineas(lista, menor ? pal.borde : pal.bordeGrande, ancho + 1.4);
         const color =
-          k === "motorway" || k === "trunk" || k === "primary" || k === "secondary" || k === "tertiary"
+          k === "motorway" ||
+          k === "trunk" ||
+          k === "primary" ||
+          k === "secondary" ||
+          k === "tertiary"
             ? pal[k]
             : pal.calle;
         lineas(lista, color, ancho);

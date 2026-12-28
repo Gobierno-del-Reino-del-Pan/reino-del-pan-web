@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMap } from "react-leaflet";
 import L from "leaflet";
-import type { Region, XY } from "./atlasData";
+import type { XY } from "./atlasData";
 import { regions } from "./atlasData";
 import { cityPlans } from "./atlasCities";
 import { boundsOf, intersects } from "./mapSpatial";
@@ -62,24 +62,32 @@ export function useMapViewport() {
   };
 }
 
-export function Camera({
-  region,
-  cityId,
-  focus,
-  reset,
-}: {
-  region?: Region;
-  cityId?: string;
-  focus?: XY;
-  reset: number;
-}) {
+/** Qué encuadra la cámara. */
+export type Vista =
+  | { tipo: "nacional" }
+  | { tipo: "region"; id: string }
+  | { tipo: "ciudad"; id: string }
+  | { tipo: "punto"; position: XY; zoom: number };
+
+/** Hueco que tapan el panel (izquierda en escritorio) o la hoja (abajo en móvil). */
+export function margenes(map: L.Map) {
+  const raiz = map.getContainer().closest(".panmap") as HTMLElement | null;
+  const izq = Number(raiz?.dataset.panelAncho ?? 0);
+  const abajo = Number(raiz?.dataset.panelAlto ?? 0);
+  return {
+    paddingTopLeft: L.point(izq + 24, 24),
+    paddingBottomRight: L.point(24 + (izq ? 56 : 0), abajo + 24),
+  };
+}
+
+export function Camera({ vista, reset }: { vista: Vista; reset: number }) {
   const map = useMap();
   useEffect(() => {
     const container = map.getContainer();
-    container.setAttribute("role", "region");
+    container.setAttribute("role", "application");
     container.setAttribute(
       "aria-label",
-      "Mapa nacional. Flechas para desplazarse; más y menos para ampliar.",
+      "Mapa nacional. Flechas para desplazarse; más y menos para acercar o alejar; Tab para recorrer ciudades y lugares.",
     );
     let frame = 0;
     const resize = () => {
@@ -107,42 +115,34 @@ export function Camera({
     };
   }, [map]);
   useEffect(() => {
-    const reduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const root = map.getContainer().closest(".panmap");
-    const left =
-      map.getSize().x > 800 && !root?.classList.contains("panmap-panel-closed")
-        ? 340
-        : 35;
+    const animate = !window.matchMedia("(prefers-reduced-motion: reduce)")
+      .matches;
     map.stop();
-    if (focus) {
-      map.fitBounds(
-        L.latLngBounds([
-          [focus[0] - 2.5, focus[1] - 2.5],
-          [focus[0] + 2.5, focus[1] + 2.5],
-        ]),
-        {
-          maxZoom: 5.5,
-          paddingTopLeft: [left, 70],
-          paddingBottomRight: [35, 80],
-          animate: !reduced,
-        },
-      );
+    const m = margenes(map);
+    if (vista.tipo === "punto") {
+      // Centra el punto en la parte del mapa que no tapa el panel.
+      const z = vista.zoom;
+      const centro = map
+        .project(vista.position as L.LatLngExpression, z)
+        .subtract(m.paddingTopLeft.subtract(m.paddingBottomRight).divideBy(2));
+      map.setView(map.unproject(centro, z), z, { animate });
       return;
     }
-    const city = cityPlans.find((c) => c.id === cityId);
+    const city =
+      vista.tipo === "ciudad"
+        ? cityPlans.find((c) => c.id === vista.id)
+        : undefined;
+    const region =
+      vista.tipo === "region"
+        ? regions.find((r) => r.id === vista.id)
+        : undefined;
     const bounds = city
       ? L.latLngBounds(city.footprint)
       : region
         ? L.latLngBounds(region.polygons.flat(2))
         : L.latLngBounds(regions.flatMap((r) => r.polygons.flat(2)));
-    map.fitBounds(bounds, {
-      paddingTopLeft: [left, 70],
-      paddingBottomRight: [35, 80],
-      maxZoom: city ? 6 : 2,
-      animate: !reduced,
-    });
-  }, [map, region, cityId, focus, reset]);
+    map.fitBounds(bounds, { ...m, maxZoom: city ? 5 : 2, animate });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, reset]);
   return null;
 }
