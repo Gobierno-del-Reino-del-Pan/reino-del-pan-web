@@ -27,6 +27,7 @@ import { seaRoutes } from "./atlasTransport";
 import { categories, categoryFor, destinations } from "./mapPlaces";
 import type { Place } from "./mapPlaces";
 import { useMapViewport } from "./mapRuntime";
+import { Enlaces } from "./Enlaces";
 import { Ferrocarril, Puentes } from "./Ferrocarril";
 import { Infraestructuras } from "./Infraestructuras";
 import { CiudadCanvas } from "./CiudadCanvas";
@@ -634,6 +635,9 @@ export const MapScene = memo(function MapScene({
               </Fragment>
             );
           })}
+      {layers.Carreteras && (
+        <Enlaces zoom={zoom} night={night} visible={visible} />
+      )}
       <Puentes
         zoom={zoom}
         night={night}

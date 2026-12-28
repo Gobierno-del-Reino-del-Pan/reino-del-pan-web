@@ -55,6 +55,12 @@ type Datos = {
     tramos: { tipo: "superficie" | "tunel" | "viaducto"; pts: number[][] }[];
     estaciones: [number, number, string][];
   }[];
+  enlaces: {
+    p: number[];
+    ang: number;
+    tipo: "trebol" | "diamante";
+    refs: string[];
+  }[];
   puentes: {
     p: number[];
     ang: number;
@@ -163,6 +169,7 @@ export const railways = datos.ferrocarril.map((f) => ({
     ciudad,
   })),
 }));
+export const junctions = datos.enlaces.map((e) => ({ ...e, p: xy(e.p) }));
 export const bridges = datos.puentes.map((b) => ({ ...b, p: xy(b.p) }));
 export const infraestructuras = datos.infraestructuras.map((i) => ({
   ...i,
