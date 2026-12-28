@@ -1414,6 +1414,7 @@ export default function PanienseAtlas() {
               mode={mode}
               selected={region?.id}
               selectedPlace={lugar?.id}
+              selectedDistrict={distritoSel?.nombre}
               onRegion={onRegion}
               onCity={elegirCiudad}
               onPlace={onPlace}

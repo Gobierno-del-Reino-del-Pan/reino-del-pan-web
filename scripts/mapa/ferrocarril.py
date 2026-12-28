@@ -65,11 +65,95 @@ def en_tierra(p):
     i = np.argmin((_tr - r) ** 2 + (_tc - c) ** 2)
     return int(_tr[i]), int(_tc[i])
 
+# Espacios que el tren no debe cruzar: lagos (prohibidos) y espacios naturales (muy caros).
+from skimage.draw import polygon as relleno_poligono, disk
+protegido = np.zeros(A.shape)
+for lago in d['lagos']:
+    ys, xs = zip(*lago)
+    rr, cc = relleno_poligono((HK - np.array(ys)) / 0.5, np.array(xs) / 0.5, A.shape)
+    m = np.zeros(A.shape, bool); m[rr, cc] = True
+    protegido[ndi.binary_dilation(m, iterations=2)] = 3000
+RADIO_NATURAL = {'Parque nacional': 9, 'Reserva natural': 5, 'Reserva natural · lago': 5, 'Parque natural': 6}
+for l in d['lugares']:
+    if l['kind'] in RADIO_NATURAL:
+        y, x = l['position']
+        # 1,5 km de margen: el suavizado de la curva no debe meterse dentro
+        rr, cc = disk(((HK - y) / 0.5, x / 0.5), (RADIO_NATURAL[l['kind']] + 1.5) / 0.5, shape=A.shape)
+        protegido[rr, cc] = np.maximum(protegido[rr, cc], 400)
+
+# ——— Entrada a las capitales: un corredor fino (50 m) por autovías y avenidas hasta la estación ———
+CIUDADES_DIR = os.path.join(RAIZ, 'public/mapa/ciudades')
+GF = 0.05
+def _decod(delta):
+    return np.cumsum(np.array(delta, float).reshape(-1, 2), axis=0) / 1000
+_finos = {}
+def malla_fina(cid):
+    """Coste a 50 m dentro del círculo de la capital: barato por las vías rápidas y avenidas,
+    caro por el tejido urbano y prohibido en parques, plazas y agua."""
+    if cid in _finos: return _finos[cid]
+    j = json.load(open(os.path.join(CIUDADES_DIR, cid + '.json')))
+    cy, cx = j['centro']; R = j.get('radio', 9)
+    n = int(2 * (R + 1) / GF)
+    x0, y1 = cx - (R + 1), cy + (R + 1)
+    def rc(xs, ys): return (y1 - ys) / GF, (xs - x0) / GF
+    coste = np.ones((n, n))
+    urbano = np.zeros((n, n), bool)
+    def lineas(lista, valor=None, marca=None):
+        for delta in lista:
+            a = _decod(delta); r, c = rc(a[:, 0] + cx, a[:, 1] + cy)
+            for i in range(len(a) - 1):
+                rr, cc = trazo(int(r[i]), int(c[i]), int(r[i + 1]), int(c[i + 1]))
+                ok = (rr >= 0) & (rr < n) & (cc >= 0) & (cc < n)
+                if marca is not None: marca[rr[ok], cc[ok]] = True
+                if valor is not None: coste[rr[ok], cc[ok]] = np.minimum(coste[rr[ok], cc[ok]], valor)
+    def poligonos(lista, valor):
+        for delta in lista:
+            a = _decod(delta); r, c = rc(a[:, 0] + cx, a[:, 1] + cy)
+            rr, cc = relleno_poligono(r, c, (n, n)); coste[rr, cc] = valor
+    for lista in j['calles'].values(): lineas(lista, marca=urbano)
+    urbano = ndi.binary_closing(ndi.binary_dilation(urbano, iterations=2), iterations=3)
+    coste[urbano] = 4.0
+    poligonos(j.get('zonas', {}).get('industrial', []), 1.6)
+    for clase, v in (('motorway', 0.35), ('trunk', 0.35), ('primary', 0.8)):
+        lineas(j['calles'].get(clase, []) + j.get('vias', {}).get(clase, []), valor=v)
+    for clave in ('verdes', 'plazas', 'agua'):
+        poligonos(j.get(clave, []), 1e5)
+    # espacios naturales: igual de caros que fuera de la ciudad
+    for l in d['lugares']:
+        if l['kind'] in RADIO_NATURAL:
+            ly, lx = l['position']
+            rr, cc = disk(((y1 - ly) / GF, (lx - x0) / GF), RADIO_NATURAL[l['kind']] / GF, shape=(n, n))
+            coste[rr, cc] = np.maximum(coste[rr, cc], 400)
+    # el mar también fuera
+    yy, xx = np.mgrid[0:n, 0:n]
+    mar = ndi.map_coordinates(A, [(HK - (y1 - yy * GF)) / 0.5, (x0 + xx * GF) / 0.5], order=1) <= 0
+    coste[mar] = 1e5
+    _finos[cid] = (coste, x0, y1, n, cx, cy, R)
+    return _finos[cid]
+
+def entrada(cid, camino_km, estacion, desde_inicio):
+    """Sustituye la parte del camino dentro de la capital por el corredor fino.
+    camino_km va de la capital hacia fuera si desde_inicio; si no, al revés."""
+    coste, x0, y1, n, cx, cy, R = malla_fina(cid)
+    pts = camino_km if desde_inicio else camino_km[::-1]
+    k = next((i for i, (x, y) in enumerate(pts) if math.hypot(x - cx, y - cy) > R * 0.85), len(pts) - 1)
+    ex, ey = pts[k]
+    a = (int((y1 - estacion[1]) / GF), int((estacion[0] - x0) / GF))
+    b = (min(n - 1, max(0, int((y1 - ey) / GF))), min(n - 1, max(0, int((ex - x0) / GF))))
+    camino, _ = ruta(coste, a, b, fully_connected=True, geometric=True)
+    fino = [(x0 + c * GF, y1 - r * GF) for r, c in camino]
+    fino = list(LineString(fino).simplify(0.015).coords)
+    fino = [estacion] + fino[1:]
+    resto = pts[k + 1:]
+    junto = fino + list(resto)
+    return junto if desde_inicio else junto[::-1], len(fino)
+
 def tramo(p, q, clase):
     peso = 140 if clase == 'AV' else 70
     # Hasta un tope: por encima la vía prefiere el túnel a dar un rodeo enorme.
     coste = 1 + np.minimum(pend * peso, 12 if clase == 'AV' else 8)
     coste += np.where(orilla < 1, 4, 0) + np.where(cerca_via < 0.8, 12, np.where(cerca_via < 1.8, 3, 0))
+    coste = np.maximum(coste, protegido)
     coste = np.where(A > 0, coste, 1e6)
     a = en_tierra(p); b = en_tierra(q)
     camino, total = ruta(coste, a, b, fully_connected=True, geometric=True)
@@ -119,10 +203,13 @@ ferrocarril = []
 for clase, nombre, paradas in LINEAS:
     pos = [parada(c) for c in paradas]
     pts = []
-    for p, q in zip(pos, pos[1:]):
-        t = tramo(p, q, clase)
+    for (p, cp), (q, cq) in zip(zip(pos, paradas), zip(pos[1:], paradas[1:])):
+        t = suavizar(tramo(p, q, clase), 1.2 if clase == 'AV' else 0.8)
+        # dentro de las capitales, el corredor fino hasta la estación
+        if cp in ESTACION: t, _ = entrada(cp, t, p, True)
+        if cq in ESTACION: t, _ = entrada(cq, t, q, False)
         pts += t if not pts else t[1:]
-    linea = LineString(suavizar(pts, 1.2 if clase == 'AV' else 0.8))
+    linea = LineString(suavizar(pts, 0.01, vueltas=1))
     piezas = trozos(linea, clase)
     estaciones = [[round(y, 3), round(x, 3), c] for (x, y), c in zip(pos, paradas)]
     ferrocarril.append(dict(clase=clase, nombre=nombre, tramos=piezas, estaciones=estaciones))
