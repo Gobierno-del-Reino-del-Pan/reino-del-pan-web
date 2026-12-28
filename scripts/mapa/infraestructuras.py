@@ -120,7 +120,7 @@ def colocar(cx, cy, tipo):
                     if lejos > alcance: continue
                     xs, ys = X0 + cx + dx, Y0 + cy + dy
                     if tierra(xs, ys).min() < 0.6: continue
-                    u = en(urbano, xs, ys).mean()
+                    u = en(casco, xs, ys).mean()
                     if u > 0.02: continue
                     v = en(viario, xs, ys).mean()
                     llano = altura(xs, ys).std() * 1000  # metros
@@ -189,38 +189,67 @@ def costa(cx, cy):
     L = math.hypot(vx, vy) or 1
     return sx, sy, vx / L, vy / L
 
+# Pueblos sin plano: un círculo de 0,9 km alrededor del núcleo cuenta como casco urbano.
+pueblos = np.zeros_like(urbano)
+_rr, _cc = np.mgrid[-9:10, -9:10]
+_disco = _rr ** 2 + _cc ** 2 <= 81
+for c in d['ciudades']:
+    if os.path.exists(os.path.join(RAIZ, 'public/mapa/ciudades', c['id'] + '.json')): continue
+    y, x = c['position']; r0, c0 = int((HK - y) / G), int(x / G)
+    pueblos[r0 - 9:r0 + 10, c0 - 9:c0 + 10] |= _disco
+casco = urbano | pueblos
+
+def muestras(geo, paso=0.06):
+    """Puntos dentro de una pieza (en coordenadas locales) para comprobar dónde cae."""
+    x0, y0, x1, y1 = geo.bounds
+    pts = [(x, y) for x in np.arange(x0, x1 + 1e-9, paso) for y in np.arange(y0, y1 + 1e-9, paso)
+           if geo.buffer(1e-6).contains(Point(x, y))]
+    return np.array(pts + list(geo.exterior.coords))
+
 def colocar_puerto(cx, cy, tipo):
+    """Busca una posición donde el puerto quede ganado al mar, pegado a la costa y sin
+    pisar ninguna ciudad ni pueblo."""
     P, punta, marcador = plan_puerto(tipo)
     P, punta, marcador = escalar(P, ESCALA_PUERTO[tipo], punta, marcador)
     sx, sy, nx, ny = costa(cx, cy)
+    M_ = [(c, muestras(g)) for c, g in P]
+    fondo = min(g.bounds[1] for _, g in P)  # borde de tierra del puerto (n mínimo)
     mejor = None
-    # ligera búsqueda: girar un poco y desplazar a lo largo de la costa para que los muelles
-    # queden en el mar y la explanada en tierra
-    for giro in (-25, -12, 0, 12, 25):
+    for giro in (-30, -15, 0, 15, 30):
         g = math.radians(giro)
         mx, my = nx * math.cos(g) - ny * math.sin(g), nx * math.sin(g) + ny * math.cos(g)
         tx, ty = -my, mx
         for sentido in (1, -1):
-            for corr in np.arange(-1.2, 1.21, 0.3):
-                for avance in (-0.15, 0, 0.15):
-                    ox, oy = sx + tx * corr + mx * avance, sy + ty * corr + my * avance
-                    def M(px, py):
-                        return ox + px * sentido * tx + py * mx, oy + px * sentido * ty + py * my
+            for corr in np.arange(-2.4, 2.41, 0.3):
+                for avance in np.arange(-0.2, 1.21, 0.1):
+                    ox, oy = sx + tx * corr + mx * (avance - fondo), sy + ty * corr + my * (avance - fondo)
                     mal = 0
-                    for clase, geo in P:
-                        if clase.startswith('contenedor') or clase == 'edificio': continue
-                        xs, ys = zip(*[M(*p) for p in geo.exterior.coords])
-                        t = tierra(xs, ys)
-                        if clase == 'explanada': mal += (t < 0.5).mean() * 2
-                        elif clase == 'muelle': mal += (t > 0.5)[len(t) // 2:].mean() * 0.5
-                        else: mal += (t > 0.5).mean() * 3
-                    coste = mal + abs(giro) / 200 + abs(corr) / 4
+                    contacto = False
+                    for clase, L in M_:
+                        xs = ox + L[:, 0] * sentido * tx + L[:, 1] * mx
+                        ys = oy + L[:, 0] * sentido * ty + L[:, 1] * my
+                        t = tierra(xs, ys) > 0.5
+                        u = en(casco, xs, ys)
+                        if clase == 'explanada':
+                            # el borde interior puede tocar el casco: es donde el puerto se une a la ciudad
+                            u = u[L[:, 1] > L[:, 1].min() + 0.15]
+                        mal += u.mean() * 40
+                        if clase == 'espigon': mal += t.mean() * 3
+                        elif clase == 'muelle': mal += t.mean() * 1.5
+                        elif clase == 'explanada':
+                            # tiene que tocar tierra por su lado interior
+                            borde = L[:, 1] <= L[:, 1].min() + 0.08
+                            contacto = t[borde].mean() > 0.3
+                    if not contacto: mal += 4
+                    coste = mal + abs(giro) / 150 + abs(corr) / 6 + abs(avance) / 4
                     if mejor is None or coste < mejor[0]:
-                        mejor = (coste, M)
-    M = mejor[1]
+                        mejor = (coste, ox, oy, sentido, tx, ty, mx, my)
+    coste, ox, oy, sentido, tx, ty, mx, my = mejor
+    def M(px, py):
+        return ox + px * sentido * tx + py * mx, oy + px * sentido * ty + py * my
     def mundo(g):
         return Polygon([M(*p) for p in g.exterior.coords])
-    return [(c, mundo(g)) for c, g in P], M(*punta), M(*marcador)
+    return [(c, mundo(g)) for c, g in P], M(*punta), M(*marcador), coste
 
 def a_json(g):
     return [[round(y, 3), round(x, 3)] for x, y in g.exterior.coords]
@@ -258,7 +287,7 @@ for l in d['lugares']:
         print(f"{l['name']}: {tipo}, rumbo {ang}°, movido {math.hypot(tx - x, ty - y):.1f} km")
     elif l['kind'] == 'Puerto':
         tipo = 'grande' if l['id'] in CAPITALES else 'mediano' if l['id'] in con_ferri else 'pequeno'
-        piezas, (px, py), (mx, my) = colocar_puerto(x, y, tipo)
+        piezas, (px, py), (mx, my), coste = colocar_puerto(x, y, tipo)
         infra.append(dict(id=l['id'], tipo='puerto', categoria=tipo,
                           piezas=[dict(c=c, p=a_json(g)) for c, g in piezas], acceso=[]))
         viejo = (y, x)
@@ -269,7 +298,7 @@ for l in d['lugares']:
                 e = rt['pts'][i]
                 if math.hypot(e[0] - viejo[0], e[1] - viejo[1]) < 0.3:
                     rt['pts'][i] = [round(py, 3), round(px, 3)]
-        print(f"{l['name']}: {tipo}")
+        print(f"{l['name']}: {tipo}, coste {coste:.2f}")
 d['infraestructuras'] = infra
 json.dump(d, open(T, 'w'), ensure_ascii=False, separators=(',', ':'))
 print(len(infra), 'infraestructuras')
