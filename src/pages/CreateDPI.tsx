@@ -1,5 +1,5 @@
-import Header from "../components/Header";
 import Footer from "../components/Footer";
+import { TramiteCpnp } from "./Policía/marcoCpnp";
 import { motion } from "framer-motion";
 import { useRef, useState, useEffect } from "react";
 import QRCode from "qrcode";
@@ -190,7 +190,7 @@ function CharCounter({ value, max }: { value: string; max: number }) {
   const over = len > max;
   const near = len >= max * 0.85;
   return (
-    <span className={`text-xs tabular-nums transition-colors ${over ? "text-red-500 font-semibold" : near ? "text-yellow-400" : "text-foreground/30"
+    <span className={`mb-1.5 text-xs tabular-nums transition-colors ${over ? "font-semibold text-[#A42135]" : near ? "text-[#9A6400]" : "text-[#8A93A8]"
       }`}>
       {len}/{max}
     </span>
@@ -464,8 +464,7 @@ export default function CreateDPI() {
 
   const inputCls = (key: string, inlineErr?: string) => {
     const hasErr = inlineErr || submitErrors[key];
-    return `w-full rounded-xl border px-4 py-3 bg-background outline-none transition text-sm ${hasErr ? "border-red-500 focus:border-red-500" : "border-border focus:border-accent"
-      }`;
+    return `cpnp-input${hasErr ? " cpnp-input-error" : ""}`;
   };
 
   const updateForm = (field: keyof typeof form, value: string) => {
@@ -481,22 +480,16 @@ export default function CreateDPI() {
   const apellidosErr = form.apellidos ? textError(form.apellidos, "apellidos") : "";
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
-      <Header />
-
-      <main className="flex-1 py-10 px-4 md:px-0">
-        <div className="container mx-auto max-w-2xl space-y-4">
-
-          <h1 className="text-2xl sm:text-3xl font-bold">
-            Crear <span className="text-accent">DPI</span>
-          </h1>
+    <div className="min-h-screen flex flex-col bg-background text-foreground antialiased">
+      <TramiteCpnp etiqueta="Servicio de identificación" accion="Solicitar" titulo="DPI"
+        descripcion="Rellena tus datos, sube una foto y firma. Al terminar podrás descargar tu DPI en foto o en PDF.">
 
           <fieldset disabled={generating || !!preview} className="min-w-0 space-y-4">
             <fieldset disabled={!!issued} className="min-w-0 space-y-4">
               {/* Nombre */}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs text-foreground/50">Nombre</span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="cpnp-label">Nombre</span>
                   <CharCounter value={form.nombre} max={LIMITS.nombre} />
                 </div>
                 <input
@@ -507,14 +500,14 @@ export default function CreateDPI() {
                   onChange={e => updateForm("nombre", e.target.value)}
                 />
                 {(nombreErr || submitErrors.nombre) && (
-                  <p className="text-red-500 text-xs mt-1">{nombreErr || submitErrors.nombre}</p>
+                  <p className="cpnp-error">{nombreErr || submitErrors.nombre}</p>
                 )}
               </div>
 
               {/* Apellidos */}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs text-foreground/50">Apellidos</span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="cpnp-label">Apellidos</span>
                   <CharCounter value={form.apellidos} max={LIMITS.apellidos} />
                 </div>
                 <input
@@ -525,33 +518,33 @@ export default function CreateDPI() {
                   onChange={e => updateForm("apellidos", e.target.value)}
                 />
                 {(apellidosErr || submitErrors.apellidos) && (
-                  <p className="text-red-500 text-xs mt-1">{apellidosErr || submitErrors.apellidos}</p>
+                  <p className="cpnp-error">{apellidosErr || submitErrors.apellidos}</p>
                 )}
               </div>
 
               {/* Género */}
               <div>
-                <select className={inputCls("genero")} value={form.genero}
+                <select aria-label="Género" className={inputCls("genero")} value={form.genero}
                   onChange={e => updateForm("genero", e.target.value)}>
                   <option value="">Género</option>
                   <option>Hombre</option>
                   <option>Mujer</option>
                   <option>Neutro</option>
                 </select>
-                {submitErrors.genero && <p className="text-red-500 text-xs mt-1">{submitErrors.genero}</p>}
+                {submitErrors.genero && <p className="cpnp-error">{submitErrors.genero}</p>}
               </div>
 
               {/* Fecha nacimiento */}
               <div>
-                <span className="text-xs text-foreground/50 block mb-1">Fecha de nacimiento</span>
+                <span className="cpnp-label">Fecha de nacimiento</span>
                 <input type="date" className={inputCls("fecha")} value={form.fecha}
                   onChange={e => updateForm("fecha", e.target.value)} />
-                {submitErrors.fecha && <p className="text-red-500 text-xs mt-1">{submitErrors.fecha}</p>}
+                {submitErrors.fecha && <p className="cpnp-error">{submitErrors.fecha}</p>}
               </div>
 
               {/* Región */}
               <div>
-                <select className={inputCls("region")} value={form.region}
+                <select aria-label="Región" className={inputCls("region")} value={form.region}
                   onChange={e => updateForm("region", e.target.value)}>
                   <option value="">Región</option>
                   <option>Baguette</option>
@@ -561,15 +554,15 @@ export default function CreateDPI() {
                   <option>Pimbo</option>
                   <option>Sin Gluten</option>
                 </select>
-                {submitErrors.region && <p className="text-red-500 text-xs mt-1">{submitErrors.region}</p>}
+                {submitErrors.region && <p className="cpnp-error">{submitErrors.region}</p>}
               </div>
             </fieldset>
 
             {/* Foto */}
             <div>
-              <span className="text-xs text-foreground/50 block mb-1">Foto de perfil</span>
+              <span className="cpnp-label">Foto de perfil</span>
               <div
-                className={`border-2 border-dashed rounded-xl p-4 cursor-pointer flex items-center gap-4 transition ${submitErrors.photo ? "border-red-500" : "border-border hover:border-accent/50"
+                className={`flex cursor-pointer items-center gap-4 rounded-2xl border-2 border-dashed bg-white/70 p-4 transition ${submitErrors.photo ? "border-[#B4233A]" : "border-[#011E64]/20 hover:border-[#011E64]/45"
                   }`}
                 onClick={() => {
                   if (!busyRef.current && !completedRef.current) fileRef.current?.click();
@@ -577,27 +570,27 @@ export default function CreateDPI() {
               >
                 <input ref={fileRef} type="file" accept="image/*" hidden onChange={handlePhoto} />
                 {!photo
-                  ? <p className="text-sm text-foreground/60">Toca para subir tu foto</p>
+                  ? <p className="text-sm font-semibold text-[#465171]">Toca para subir tu foto</p>
                   : <>
                     <img src={photo} className="w-16 h-20 object-cover rounded-lg flex-shrink-0" alt="foto" />
-                    <span className="text-sm text-foreground/60">Cambiar foto</span>
+                    <span className="text-sm font-semibold text-[#465171]">Cambiar foto</span>
                   </>
                 }
               </div>
-              {submitErrors.photo && <p className="text-red-500 text-xs mt-1">{submitErrors.photo}</p>}
+              {submitErrors.photo && <p className="cpnp-error">{submitErrors.photo}</p>}
             </div>
 
             {/* Firma — con soporte touch */}
             <div>
-              <span className="text-xs text-foreground/50 block mb-1">Firma</span>
-              <div className={`border rounded-xl overflow-hidden transition ${submitErrors.signature ? "border-red-500" : "border-border"
+              <span className="cpnp-label">Firma</span>
+              <div className={`overflow-hidden rounded-2xl border bg-white transition ${submitErrors.signature ? "border-[#B4233A]" : "border-[#011E64]/16"
                 }`}>
                 <div className="flex items-center justify-between px-3 pt-2 pb-1">
-                  <p className="text-xs text-foreground/50">Firma aquí con el dedo o el ratón</p>
+                  <p className="text-xs text-[#68728A]">Firma aquí con el dedo o el ratón</p>
                   <button
                     type="button"
                     onClick={clearSignature}
-                    className="text-xs text-foreground/40 hover:text-foreground/70 transition px-2 py-1"
+                    className="cpnp-enlace px-2 py-1 text-xs"
                   >
                     Borrar
                   </button>
@@ -614,7 +607,7 @@ export default function CreateDPI() {
                   onMouseLeave={stopDraw}
                 />
               </div>
-              {submitErrors.signature && <p className="text-red-500 text-xs mt-1">{submitErrors.signature}</p>}
+              {submitErrors.signature && <p className="cpnp-error">{submitErrors.signature}</p>}
             </div>
           </fieldset>
 
@@ -624,12 +617,12 @@ export default function CreateDPI() {
             onClick={submit}
             disabled={generating || !!preview || duplicate}
             aria-busy={generating}
-            className="w-full py-4 rounded-xl bg-accent text-black font-bold cursor-pointer disabled:opacity-60 transition text-sm sm:text-base"
+            className="cpnp-btn cpnp-focus"
           >
             {generating ? "Generando DPI…" : preview || duplicate ? "DPI emitido" : issued ? "Reintentar vista previa" : "Crear DPI"}
           </button>
 
-          {genError && <p role="alert" className="text-red-500 text-sm text-center">{genError}</p>}
+          {genError && <p role="alert" className="cpnp-error text-center text-sm">{genError}</p>}
 
           {/* Preview */}
           {preview && (
@@ -638,49 +631,43 @@ export default function CreateDPI() {
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4 }}
-              className="space-y-5 pt-6 border-t border-border"
+              className="space-y-5 border-t border-[#011E64]/10 pt-6"
             >
               <div>
-                <h2 className="text-xl font-bold">Tu DPI está listo ✓</h2>
-                <p className="text-sm font-mono text-accent mt-1">{preview.dpiNumber}</p>
+                <h2 className="cpnp-type text-2xl font-bold text-[#011E64]">Tu DPI está listo</h2>
+                <p className="mt-1 font-mono text-sm font-bold text-[#630B57]">{preview.dpiNumber}</p>
               </div>
 
               <div className="space-y-3">
-                <p className="text-sm font-semibold text-foreground/70">Delantera</p>
-                <img src={preview.front} alt="DPI Delantera"
-                  className="w-full rounded-xl border border-border shadow-md" />
-                <p className="text-sm font-semibold text-foreground/70 pt-1">Trasera</p>
-                <img src={preview.back} alt="DPI Trasera"
-                  className="w-full rounded-xl border border-border shadow-md" />
+                <p className="cpnp-label">Delantera</p>
+                <img src={preview.front} alt="Cara delantera del DPI"
+                  className="w-full rounded-2xl shadow-md" />
+                <p className="cpnp-label pt-1">Trasera</p>
+                <img src={preview.back} alt="Cara trasera del DPI"
+                  className="w-full rounded-2xl shadow-md" />
               </div>
 
               <div className="space-y-3">
                 <button onClick={dlBothImgs}
-                  className="w-full py-4 rounded-xl bg-accent text-black font-bold cursor-pointer hover:opacity-90 transition">
-                  Descarga tu DPI en foto
+                  className="cpnp-btn cpnp-focus">
+                  Descargar DPI en foto
                 </button>
                 <button onClick={() => generatePDF(preview.front, preview.back, preview.dpiNumber)}
-                  className="w-full py-4 rounded-xl border-2 border-accent text-accent font-bold cursor-pointer hover:bg-accent/10 transition">
+                  className="cpnp-btn-sec cpnp-focus">
                   Descargar DPI en PDF
                 </button>
               </div>
             </motion.div>
           )}
 
-          <p className="text-center text-xs text-foreground/60 pb-4">
+          <p className="text-center text-xs text-[#68728A]">
             Al crear tu DPI aceptas nuestros{" "}
-            <a href="/terms" style={{
-              color: "#f5a623",
-              textDecoration: "underline",
-              textUnderlineOffset: "4px",
-              textDecorationThickness: "1px",
-            }}>
+            <a href="/terms" className="cpnp-enlace">
               Términos y Condiciones
             </a>
           </p>
 
-        </div>
-      </main>
+      </TramiteCpnp>
       <Footer />
     </div>
   );

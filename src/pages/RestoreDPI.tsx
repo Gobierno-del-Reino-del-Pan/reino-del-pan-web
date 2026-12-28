@@ -1,5 +1,5 @@
-import Header from "../components/Header";
 import Footer from "../components/Footer";
+import { TramiteCpnp } from "./Policía/marcoCpnp";
 import { motion } from "framer-motion";
 import { useRef, useState } from "react";
 import { Link } from "wouter";
@@ -278,126 +278,96 @@ export default function RestoreDPI() {
     setTimeout(() => dlImg(preview.back, "detras"), 400);
   };
 
-  const inputCls = (key: string) =>
-    `w-full rounded-xl border px-4 py-3 bg-background outline-none transition ${fieldErrors[key]
-      ? "border-red-500 focus:border-red-500"
-      : "border-border focus:border-accent"
-    }`;
-
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
-      <Header />
-
-      <main className="flex-1 py-12">
-        <div className="container mx-auto max-w-2xl space-y-4">
-
-          <h1 className="text-3xl font-bold">
-            Recuperar <span className="text-accent">DPI</span>
-          </h1>
-          <p className="text-sm text-foreground/50">
-            Introduce tu número de DPI y tu usuario o ID de Discord para regenerar las imágenes.
-          </p>
+    <div className="min-h-screen flex flex-col bg-background text-foreground antialiased">
+      <TramiteCpnp etiqueta="Servicio de identificación" accion="Recuperar" titulo="DPI"
+        descripcion="Introduce tu número de DPI y tu usuario o ID de Discord para volver a generar las imágenes de tu documento.">
 
           {/* DPI */}
           <div>
-            <span className="text-xs text-foreground/50 block mb-1">Número de DPI</span>
+            <label htmlFor="dpi-numero" className="cpnp-label">Número de DPI</label>
             <input
-              className={inputCls("dpi")}
+              id="dpi-numero"
+              className="cpnp-input"
+              aria-invalid={!!fieldErrors.dpi}
               placeholder="DPI - 000000A"
+              autoComplete="off"
               value={form.dpi}
               maxLength={20}
               onChange={e => setForm({ ...form, dpi: e.target.value })}
             />
-            {fieldErrors.dpi && <p className="text-red-500 text-xs mt-1">{fieldErrors.dpi}</p>}
+            {fieldErrors.dpi && <p className="cpnp-error">{fieldErrors.dpi}</p>}
           </div>
 
-          {/* ¿La peña q no sabe como conseguir un id como sigue respirandio? */}
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs text-foreground/50">Usuario o ID de Discord</span>
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="dpi-discord" className="cpnp-label">Usuario o ID de Discord</label>
               <a
                 href="https://support.discord.com/hc/es/articles/206346498-D%C3%B3nde-puedo-encontrar-mi-ID-de-usuario-servidor-mensaje-"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs text-accent hover:text-accent/80 transition"
-                style={{ textDecoration: "underline" }}
+                className="cpnp-enlace mb-1.5 text-xs"
               >
                 ¿Cómo obtener tu ID?
               </a>
             </div>
             <input
-              className={inputCls("discord")}
+              id="dpi-discord"
+              className="cpnp-input"
+              aria-invalid={!!fieldErrors.discord}
               placeholder="usuario o 123456789012345678"
+              autoComplete="off"
               value={form.discord}
               maxLength={32}
               onChange={e => setForm({ ...form, discord: e.target.value })}
             />
-            {fieldErrors.discord && <p className="text-red-500 text-xs mt-1">{fieldErrors.discord}</p>}
+            {fieldErrors.discord && <p className="cpnp-error">{fieldErrors.discord}</p>}
           </div>
 
-          {/* Texto que abre modal */}
-          <div className="text-center">
-            <button
-              onClick={() => setShowModal(true)}
-              className="text-sm text-accent hover:underline cursor-pointer"
-            >
-              Tienes problemas para recuperar tu DPI?
-            </button>
-          </div>
-
-          {/* Botón de recuperación */}
-          <button
-            onClick={handleSubmit}
-            disabled={loading}
-            className="w-full py-4 rounded-xl bg-accent text-black font-bold cursor-pointer disabled:opacity-60 transition"
-          >
+          <button onClick={handleSubmit} disabled={loading} aria-busy={loading} className="cpnp-btn cpnp-focus">
             {loading ? "Buscando…" : "Recuperar DPI"}
           </button>
 
-          {genError && <p className="text-red-500 text-sm text-center">{genError}</p>}
+          {genError && <p role="alert" className="cpnp-error text-center text-sm">{genError}</p>}
 
-          {/* Preview */}
+          <div className="text-center">
+            <button onClick={() => setShowModal(true)} className="cpnp-enlace cpnp-focus text-sm">
+              ¿Tienes problemas para recuperar tu DPI?
+            </button>
+          </div>
+
           {preview && (
             <motion.div
               ref={previewRef}
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4 }}
-              className="space-y-5 pt-6 border-t border-border"
+              className="space-y-5 border-t border-[#011E64]/10 pt-6"
             >
               <div>
-                <h2 className="text-xl font-bold">DPI recuperado ✓</h2>
-                <p className="text-sm font-mono text-accent mt-1">{preview.dpiNumber}</p>
-                <p className="text-xs text-foreground/40 mt-1">
-                  Nota: la foto y la firma originales no se almacenan, por lo que no aparecen en la recuperación.
+                <h2 className="cpnp-type text-2xl font-bold text-[#011E64]">DPI recuperado</h2>
+                <p className="mt-1 font-mono text-sm font-bold text-[#630B57]">{preview.dpiNumber}</p>
+                <p className="mt-1 text-xs leading-5 text-[#68728A]">
+                  La foto y la firma originales no se guardan, así que no aparecen en la recuperación.
                 </p>
               </div>
 
               <div className="space-y-3">
-                <p className="text-sm font-semibold text-foreground/70">Delantera</p>
-                <img src={preview.front} alt="DPI Delantera"
-                  className="w-full rounded-xl border border-border shadow-md" />
-                <p className="text-sm font-semibold text-foreground/70 pt-1">Trasera</p>
-                <img src={preview.back} alt="DPI Trasera"
-                  className="w-full rounded-xl border border-border shadow-md" />
+                <p className="cpnp-label">Delantera</p>
+                <img src={preview.front} alt="Cara delantera del DPI" className="w-full rounded-2xl shadow-md" />
+                <p className="cpnp-label pt-1">Trasera</p>
+                <img src={preview.back} alt="Cara trasera del DPI" className="w-full rounded-2xl shadow-md" />
               </div>
 
               <div className="space-y-3">
-                <button onClick={dlBothImgs}
-                  className="w-full py-4 rounded-xl bg-accent text-black font-bold cursor-pointer hover:opacity-90 transition">
-                  Descargar DPI en foto
-                </button>
-                <button onClick={() => generatePDF(preview.front, preview.back, preview.dpiNumber)}
-                  className="w-full py-4 rounded-xl border-2 border-accent text-accent font-bold cursor-pointer hover:bg-accent/10 transition">
+                <button onClick={dlBothImgs} className="cpnp-btn cpnp-focus">Descargar DPI en foto</button>
+                <button onClick={() => generatePDF(preview.front, preview.back, preview.dpiNumber)} className="cpnp-btn-sec cpnp-focus">
                   Descargar DPI en PDF
                 </button>
               </div>
             </motion.div>
           )}
-
-
-        </div>
-      </main>
+      </TramiteCpnp>
 
       <Footer />
 
@@ -407,10 +377,10 @@ export default function RestoreDPI() {
           <motion.div
             initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            className="bg-background border border-border rounded-2xl max-w-md w-full mx-4 p-6 shadow-2xl"
+            className="max-w-md w-full mx-4 rounded-[24px] bg-white p-6 text-[#17213B] shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="dpi-ayuda"
           >
-            <h3 className="text-xl font-bold mb-3">Abrir ticket en Discord</h3>
-            <p className="text-foreground/80 mb-4">
+            <h3 id="dpi-ayuda" className="mb-3 text-xl font-bold text-[#011E64]">Abrir ticket en Discord</h3>
+            <p className="mb-4 text-[#465171]">
               ¿Necesitas ayuda para recuperar tu DPI? Abre un ticket en nuestro servidor de Discord y el equipo de soporte te ayudará.
             </p>
             <a
@@ -426,7 +396,7 @@ export default function RestoreDPI() {
             </a>
             <button
               onClick={() => setShowModal(false)}
-              className="w-full py-2 rounded-xl border border-border text-foreground/70 hover:bg-accent/10 transition"
+              className="w-full rounded-xl border border-[#011E64]/20 py-2 font-semibold text-[#011E64] transition hover:bg-[#011E64]/5"
             >
               Cerrar
             </button>
