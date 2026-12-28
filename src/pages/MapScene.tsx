@@ -32,7 +32,7 @@ import { Ferrocarril, Puentes } from "./Ferrocarril";
 import { Infraestructuras } from "./Infraestructuras";
 import { CiudadCanvas } from "./CiudadCanvas";
 import { districts } from "./mapSearch";
-import { Colocador, anchoTexto } from "./mapLabels";
+import { fijarObstaculos, Colocador, anchoTexto } from "./mapLabels";
 import type { Candidato, Lado } from "./mapLabels";
 import { svg } from "./mapIcons";
 import type { MapTone } from "./mapPalette";
@@ -323,13 +323,17 @@ export const MapScene = memo(function MapScene({
           const enCiudad = !["aeropuertos", "puertos", "naturaleza"].includes(
             cat,
           );
-          const minimo = enCiudad
-            ? 3.5
-            : cat === "puertos"
+          // los lugares de un pueblo (bosques, campos, fábricas) no se ven de lejos
+          const minimo =
+            p.kind.startsWith("Bosque") || cat === "campo"
               ? 3
-              : cat === "naturaleza"
-                ? 0.5
-                : 0;
+              : enCiudad
+                ? 3.5
+                : cat === "puertos"
+                  ? 3
+                  : cat === "naturaleza"
+                    ? 0.5
+                    : 0;
           if (
             !layers.Transportes &&
             (cat === "aeropuertos" || cat === "puertos")
@@ -417,6 +421,7 @@ export const MapScene = memo(function MapScene({
           });
       }
     const fase2 = col.colocar(cand2);
+    fijarObstaculos(col.cajasMapa());
     return {
       lados: new Map<string, Lado>(
         Array.from(fase1.entries()).concat(Array.from(fase2.entries())),

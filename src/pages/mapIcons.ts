@@ -13,6 +13,8 @@ const trazos = {
   estadio:
     '<ellipse cx="12" cy="12" rx="9" ry="6"/><ellipse cx="12" cy="12" rx="4" ry="2.2"/><path d="M12 6v3.8M12 14.2V18"/>',
   naturaleza: '<path d="M12 22v-5M12 2 6.5 10H9l-4 6h14l-4-6h2.5z"/>',
+  fabrica:
+    '<path d="M3 21V11l5 3v-3l5 3v-3l5 3V4h3v17z"/><path d="M7 17h2M12 17h2"/>',
   plaza: '<path d="M6 22V3M6 4h11l-2.5 4 2.5 4H6"/>',
   pico: '<path d="m3 20 6.5-11 3.5 6 2.5-4L21 20z"/>',
   rio: '<path d="M3 8c3-2.5 6 2.5 9 0s6-2.5 9 0M3 15c3-2.5 6 2.5 9 0s6-2.5 9 0"/>',

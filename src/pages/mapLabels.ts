@@ -50,6 +50,24 @@ export function anchoTexto(texto: string, px: number, espaciado = 0) {
   return texto.length * (px * 0.56 + espaciado) + 4;
 }
 
+// Lo que ya ocupan los rótulos e iconos de la capa de rótulos, en coordenadas del mapa:
+// el plano de las ciudades (un lienzo aparte) lo consulta para que los nombres de
+// las calles no se pongan encima.
+export type CajaMapa = { s: number; o: number; n: number; e: number };
+let obstaculos: CajaMapa[] = [];
+const oyentes = new Set<() => void>();
+export function fijarObstaculos(o: CajaMapa[]) {
+  obstaculos = o;
+  oyentes.forEach((f) => f());
+}
+export const leerObstaculos = () => obstaculos;
+export function alCambiarObstaculos(f: () => void) {
+  oyentes.add(f);
+  return () => {
+    oyentes.delete(f);
+  };
+}
+
 export class Colocador {
   private ocupadas: Caja[] = [];
   constructor(
@@ -76,6 +94,14 @@ export class Colocador {
   dentro(c: Caja) {
     const v = this.vista;
     return c.x0 >= v.x0 && c.x1 <= v.x1 && c.y0 >= v.y0 && c.y1 <= v.y1;
+  }
+  /** Todo lo ocupado, en coordenadas del mapa. */
+  cajasMapa(): CajaMapa[] {
+    return this.ocupadas.map((c) => {
+      const a = this.map.unproject(L.point(c.x0, c.y1), this.zoom);
+      const b = this.map.unproject(L.point(c.x1, c.y0), this.zoom);
+      return { s: a.lat, o: a.lng, n: b.lat, e: b.lng };
+    });
   }
   /** Coloca los candidatos por prioridad. Devuelve id → lado elegido. */
   colocar(candidatos: Candidato[]) {

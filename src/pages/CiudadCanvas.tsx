@@ -2,6 +2,7 @@ import { memo, useEffect, useRef } from "react";
 import L from "leaflet";
 import { useMap } from "react-leaflet";
 import { cities } from "./atlasData";
+import { alCambiarObstaculos, leerObstaculos } from "./mapLabels";
 
 /** Núcleos con plano: las capitales (plano real) y los municipios (plano propio). */
 const NUCLEOS = cities.map((c) => ({
@@ -191,6 +192,11 @@ const PALETAS = {
       anden: "#cfc8bd",
       plaza: "#efe7d6",
       agua: "#9fcbe4",
+      castillo: "#b9ad99",
+      fabrica: "#c9b8a6",
+      silo: "#d9d2c4",
+      huerto: "#cfdc9a",
+      arbol: "#7fa35a",
     } as Record<string, string>,
     singularBorde: "#8d7356",
   },
@@ -233,10 +239,17 @@ const PALETAS = {
       anden: "#3c4052",
       plaza: "#2e3552",
       agua: "#24406e",
+      castillo: "#55506a",
+      fabrica: "#4a4458",
+      silo: "#5a5670",
+      huerto: "#2c4636",
+      arbol: "#2f5a3e",
     } as Record<string, string>,
     singularBorde: "#14182a",
   },
 } as const;
+
+const SIN_BORDE = new Set(["plaza", "agua", "campo", "huerto", "arbol"]);
 
 class CapaCiudades extends L.Layer {
   private lienzo = document.createElement("canvas");
@@ -266,15 +279,18 @@ class CapaCiudades extends L.Layer {
     pane.appendChild(this.lienzo);
     map.on("moveend zoomend resize viewreset", this.dibujar, this);
     map.on("zoomstart", this.ocultar, this);
+    this.soltar = alCambiarObstaculos(() => this.dibujar());
     this.dibujar();
     return this;
   }
   onRemove(map: L.Map) {
     map.off("moveend zoomend resize viewreset", this.dibujar, this);
     map.off("zoomstart", this.ocultar, this);
+    this.soltar?.();
     this.lienzo.remove();
     return this;
   }
+  private soltar?: () => void;
   private ocultar() {
     this.lienzo.style.visibility = "hidden";
   }
@@ -302,7 +318,13 @@ class CapaCiudades extends L.Layer {
     const pal = PALETAS[this.tono];
     const alfa = Math.min(1, (zoom - 3) / 1);
     ctx.globalAlpha = alfa;
-    const ocupado: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    // los nombres de calle no pisan iconos ni rótulos de la capa de rótulos
+    const ocupado: { x0: number; y0: number; x1: number; y1: number }[] =
+      leerObstaculos().map((b) => {
+        const a = map.latLngToContainerPoint([b.n, b.o]);
+        const z = map.latLngToContainerPoint([b.s, b.e]);
+        return { x0: a.x - 2, y0: a.y - 2, x1: z.x + 2, y1: z.y + 2 };
+      });
     for (const plan of NUCLEOS) {
       const [y0, x0] = plan.position;
       const cargado = this.planos.get(plan.cityId);
@@ -430,7 +452,7 @@ class CapaCiudades extends L.Layer {
           }
           ctx.fillStyle = pal.singular[e.t] ?? pal.singular.edificio;
           ctx.fill("evenodd");
-          if (e.t !== "plaza" && e.t !== "agua" && e.t !== "campo") {
+          if (!SIN_BORDE.has(e.t)) {
             ctx.strokeStyle = pal.singularBorde;
             ctx.lineWidth = 1;
             ctx.stroke();
