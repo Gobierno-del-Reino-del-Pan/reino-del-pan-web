@@ -79,16 +79,20 @@ export default function Banco({ yo }: { yo: Yo }) {
   }, [abrirQr]);
 
   const tienePasskey = !!b?.cuenta?.passkeys.length;
-  const enviarDinero = (cuerpo: Record<string, unknown>, resumen: React.ReactNode) => setFirmando({
+  const enviarDinero = (cuerpo: Record<string, unknown>, resumen: React.ReactNode) => {
+    // Una clave por operación: si se repite (p. ej. se perdió la respuesta), no se cobra dos veces.
+    const clave = crypto.randomUUID();
+    setFirmando({
     resumen,
     enviar: async f => {
-      const r = await api<{ importe: number; destino: Persona | null }>("/api/citizen/aire/banco/enviar", { method: "POST", body: JSON.stringify({ ...cuerpo, ...f }) });
+      const r = await api<{ importe: number; destino: Persona | null }>("/api/citizen/aire/banco/enviar", { method: "POST", body: JSON.stringify({ ...cuerpo, ...f, clave }) });
       setFirmando(null); setPaso(null);
       navigator.vibrate?.([20, 40, 20]);
       avisar(`Enviado: ${pd(r.importe)} a @${r.destino?.usuario ?? "usuario"}`);
       recargar();
     },
-  });
+    });
+  };
 
   if (!b && banco.cargando) return <Pantalla titulo="Banco" sub={piel.nombre}><div className="g ap-vacio">Cargando…</div></Pantalla>;
 
