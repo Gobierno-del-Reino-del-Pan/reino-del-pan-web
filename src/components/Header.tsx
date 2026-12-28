@@ -16,6 +16,7 @@ const MAIN_LINKS = [
   { href: "/borp", label: "Boletín" },
   { href: "/level", label: "Niveles" },
   { href: "/policia", label: "DPI · CPNP" },
+  { href: "/maps", label: "Mapa" },
 ];
 
 const COMMUNITY_LINKS = [
