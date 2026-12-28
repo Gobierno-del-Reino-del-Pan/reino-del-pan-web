@@ -63,7 +63,8 @@ for l in d['lugares']:
     l['position'] = [round(y, 2), round(x, 2)]
 
 # 1b) Municipios añadidos a mano: (id, nombre, región, x, y aproximados en la costa).
-NUEVOS = [('latveria', 'Latveria', 'pimbo', 655.9, 433.1)]
+NUEVOS = [('latveria', 'Latveria', 'pimbo', 655.9, 433.1),
+          ('el-pistachar', 'El Pistachar', 'baguette', 290.6, 255.6)]
 for cid, nombre, region, x, y in NUEVOS:
     if cid in ciudades:
         continue
@@ -173,7 +174,8 @@ for r in orig:
 from skimage.graph import route_through_array as ruta
 pend = np.hypot(*np.gradient(A * 1000, 500))  # desnivel por metro
 orilla = ndi.distance_transform_edt(A > 0) * 0.5  # km hasta el mar
-NUEVAS_VIAS = [('AP', 'AP-7', ['sant-panet', 'latveria', 'pimbolandia'])]
+NUEVAS_VIAS = [('AP', 'AP-7', ['sant-panet', 'latveria', 'pimbolandia']),
+               ('SA', 'SA-11', ['el-pistachar', 'torrehogaza'])]
 
 def tramo(p, q, peso):
     coste = np.where(A > 0, 1 + pend * peso + np.where(orilla < 1.5, 3, 0), 1e6)
