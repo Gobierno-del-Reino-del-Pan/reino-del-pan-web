@@ -1,11 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
 
-// 1. Diagnóstico de variables de entorno en Vite
-console.log("--- DIAGNÓSTICO DE VITE ---");
-console.log("Todo el objeto env:", import.meta.env);
-console.log("URL detectada:", import.meta.env.VITE_SUPABASE_URL);
-console.log("---------------------------");
-
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 

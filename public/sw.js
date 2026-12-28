@@ -4,7 +4,7 @@
  * - Algunos datos de la Carpeta se guardan para verlos sin conexión; se borran al cerrar sesión.
  * - Recibe las notificaciones push y abre la página indicada al pulsarlas.
  */
-const VERSION = 'v7';
+const VERSION = 'v8';
 const ESTATICOS = `estado-estaticos-${VERSION}`;
 const PAGINAS = `estado-paginas-${VERSION}`;
 const DATOS = `estado-datos-${VERSION}`;
@@ -86,7 +86,9 @@ self.addEventListener('fetch', event => {
         return respuesta;
       } catch {
         const cache = await caches.open(PAGINAS);
-        return (await cache.match(request, { ignoreSearch: true }))
+        // caches.match busca en todas: así /offline.html (en ESTATICOS) se sirve tal cual
+        // y no la concha de la web, que volvería a mandar a /offline.html sin fin.
+        return (await caches.match(request, { ignoreSearch: true }))
           || (await cache.match(esRutaApp(url.pathname) ? APP_CONCHA : '/__app'))
           || (await caches.match('/offline.html'));
       }

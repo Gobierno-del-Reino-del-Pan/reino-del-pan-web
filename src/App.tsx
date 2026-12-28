@@ -1,5 +1,6 @@
-import { lazy, Suspense } from "react";
-import { Router, Route, Switch } from "wouter";
+import { lazy, Suspense, type ReactNode } from "react";
+import CapturaFallos from "./components/CapturaFallos";
+import { Router, Route, Switch, useLocation } from "wouter";
 
 import Home from "./pages/Home";
 import { TemaGlobalProvider } from "./theme/TemaGlobal";
@@ -54,12 +55,19 @@ const Igualdad = lazy(() => import("./pages/Igualdad"));
 
 
 
+/** La captura se reinicia al cambiar de ruta. */
+function ConCaptura({ children }: { children: ReactNode }) {
+  const [ruta] = useLocation();
+  return <CapturaFallos clave={ruta}>{children}</CapturaFallos>;
+}
+
 function App() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Router>
         <Seo />
         <TemaGlobalProvider>
+        <ConCaptura>
         <Suspense fallback={<div className="route-loading" role="status" aria-label="Cargando página" />}>
         <Switch>
           <Route path="/" component={Home} />
@@ -117,6 +125,7 @@ function App() {
           <Route component={NotFound} />
         </Switch>
         </Suspense>
+        </ConCaptura>
         </TemaGlobalProvider>
       </Router>
     </div>
