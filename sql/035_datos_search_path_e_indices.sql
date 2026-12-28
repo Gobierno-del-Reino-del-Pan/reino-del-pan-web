@@ -7,6 +7,7 @@
 --    par). Escribir en esas tablas costaba el doble sin ganar nada.
 --
 -- No toca datos ni dinero.
+-- Aplicado en producción el 28/12/2026, tras probarlo en una transacción deshecha.
 
 begin;
 

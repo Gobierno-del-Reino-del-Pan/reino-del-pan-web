@@ -23,7 +23,7 @@ Hay 55 DPI emitidos en la web que nadie ha vinculado en Discord. Es normal: se c
 - **Índices sin usar:** hay 63. Se dejan: muchos son de módulos con poca actividad y pueden hacer falta.
 
 ## Funciones con `search_path` sin fijar
-20 funciones dependían del `search_path` de quien las llamaba. `sql/035` lo fija al que ya usaban (`public, extensions`), así que no cambia su comportamiento. Lo he probado en una transacción deshecha:
+20 funciones dependían del `search_path` de quien las llamaba. `sql/035` (**aplicado** el 28/12/2026) lo fija al que ya usaban (`public, extensions`), así que no cambia su comportamiento. Lo he probado en una transacción deshecha:
 - ya no queda ninguna sin fijar;
 - funcionan `generate_pan_iban`, `aire_ibi_trimestral`, `aire_ivtm_anual` y `electa_participacion`;
 - funciona el disparador `updated_at`.
