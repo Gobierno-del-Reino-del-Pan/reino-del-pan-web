@@ -67,7 +67,7 @@ type ConTooltip = L.Layer & { _tooltip?: { _source: unknown } | null };
   });
 };
 
-/** Mosaicos de relieve: 125 m por píxel en el nivel 3. El plano mide 3 × 256 km de alto. */
+/** Mosaicos de relieve: 62,5 m por píxel en el nivel 4. El plano mide 3 × 256 km de alto. */
 class Relieve extends L.TileLayer {
   getTileUrl(c: L.Coords) {
     return `/mapa/relieve/${c.z}/${c.x}/${c.y + 3 * 2 ** c.z}.webp`;
@@ -79,7 +79,7 @@ function CapaRelieve() {
     const capa = new Relieve("", {
       tileSize: 256,
       minNativeZoom: 0,
-      maxNativeZoom: 3,
+      maxNativeZoom: 4,
       minZoom: -3,
       maxZoom: 9,
       bounds: L.latLngBounds(WORLD),

@@ -224,6 +224,10 @@ from skimage.graph import route_through_array
 agua = ~ndi.binary_dilation(tierra[::2, ::2], iterations=1)  # 0,5 km, con margen
 coste = np.where(agua, 1.0, 1e6) + np.where(agua & ~ndi.binary_erosion(agua, iterations=3), 2.0, 0)
 def a_celda05(x, y): return int((768 - y) / 0.5), int(x / 0.5)
+_SUAVE = ndi.zoom(ndi.gaussian_filter((A > 0).astype(np.float32), 0.9), 2, order=3)
+def en_tierra_suave(x, y):
+    """La misma tierra que se ve en el mapa (máscara suavizada a 0,25 km)."""
+    return ndi.map_coordinates(_SUAVE, [[(768 - y) / 0.25], [x / 0.25]], order=1)[0] > 0.5
 def agua_cerca(x, y):
     r0, c0 = a_celda05(x, y)
     rr, cc_ = np.nonzero(agua[r0 - 12:r0 + 13, c0 - 12:c0 + 13])
@@ -242,10 +246,17 @@ for ruta in d['rutas']:
         ext.append(min(puertos, key=lambda p: (p[0] - x) ** 2 + (p[1] - y) ** 2))
     (ax, ay), (bx, by) = ext
     camino, _ = route_through_array(coste, agua_cerca(ax, ay), agua_cerca(bx, by), fully_connected=True, geometric=True)
-    medio = [(c * 0.5, 768 - r * 0.5) for r, c in camino]
-    medio = list(LineString(medio).simplify(1.0).coords)
-    linea = chaikin([(ax, ay)] + medio + [(bx, by)], 3)
-    ruta['pts'] = [[round(y, 2), round(x, 2)] for x, y in LineString(linea).simplify(0.05).coords]
+    bruto = [(c * 0.5, 768 - r * 0.5) for r, c in camino]
+    # se simplifica y suaviza lo más que se pueda sin que el barco corte ningún cabo:
+    # si algún punto (lejos de los puertos) cae en tierra, se prueba con menos tolerancia
+    for tol in (1.0, 0.5, 0.25, 0.1, 0.0):
+        medio = list(LineString(bruto).simplify(tol).coords) if tol else bruto
+        linea = LineString(chaikin([(ax, ay)] + medio + [(bx, by)], 3)).simplify(0.05)
+        n = max(2, int(linea.length / 0.1))
+        muestras = [linea.interpolate(i / n, normalized=True) for i in range(n + 1)]
+        en_tierra = [p for i, p in enumerate(muestras) if 15 < i < n - 15 and en_tierra_suave(p.x, p.y)]
+        if not en_tierra: break
+    ruta['pts'] = [[round(y, 2), round(x, 2)] for x, y in linea.coords]
 
 # 5) Lugares: los de las capitales sobre su trama urbana; los naturales, en tierra.
 URBANOS = ('Monumento', 'Plaza', 'Estación', 'Hospital', 'Parque urbano', 'Instituciones', 'Estadio')
