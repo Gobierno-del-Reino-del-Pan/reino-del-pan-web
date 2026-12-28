@@ -174,12 +174,24 @@ for r in orig:
 from skimage.graph import route_through_array as ruta
 pend = np.hypot(*np.gradient(A * 1000, 500))  # desnivel por metro
 orilla = ndi.distance_transform_edt(A > 0) * 0.5  # km hasta el mar
-NUEVAS_VIAS = [('AP', 'AP-7', ['sant-panet', 'latveria', 'pimbolandia']),
+NUEVAS_VIAS = [('AP', 'AP-7', ['sant-panet', 'latveria', 'pimbolandia', 'torre-coca', 'puerto-candeal']),
                ('SA', 'SA-11', ['el-pistachar', 'torrehogaza']),
                ('N4', 'N4-53', ['el-pistachar', 'mendibollo'])]
 
-def tramo(p, q, peso):
-    coste = np.where(A > 0, 1 + pend * peso + np.where(orilla < 1.5, 3, 0), 1e6)
+# Celdas ocupadas por las carreteras que ya existen: las vías nuevas no van pegadas a ellas.
+ocupada = np.zeros(A.shape, bool)
+for r in nuevas:
+    for (y0, x0), (y1, x1) in zip(r['pts'], r['pts'][1:]):
+        rr, cc_ = trazo(int((768 - y0) / 0.5), int(x0 / 0.5), int((768 - y1) / 0.5), int(x1 / 0.5))
+        ok = (rr >= 0) & (rr < A.shape[0]) & (cc_ >= 0) & (cc_ < A.shape[1]); ocupada[rr[ok], cc_[ok]] = True
+cerca_via = ndi.distance_transform_edt(~ocupada) * 0.5  # km hasta la carretera más cercana
+COSTERAS = {'AP-7'}
+
+def tramo(p, q, peso, costera=False):
+    coste = 1 + pend * peso + np.where(orilla < 1.5, 3, 0)
+    if costera:  # prefiere la franja de 1,5 a 5 km del mar y se aparta de otras vías
+        coste = coste * np.where(orilla < 5, 0.6, 1.4) + np.where(cerca_via < 2, 2.5, 0)
+    coste = np.where(A > 0, coste, 1e6)
     a = (int((768 - p[1]) / 0.5), int(p[0] / 0.5)); b = (int((768 - q[1]) / 0.5), int(q[0] / 0.5))
     camino, _ = ruta(coste, a, b, fully_connected=True, geometric=True)
     return [p] + [(c_ * 0.5, 768 - r_ * 0.5) for r_, c_ in camino[1:-1]] + [q]
@@ -196,7 +208,7 @@ for clase, ref, paradas in NUEVAS_VIAS:
     pos = [(ciudades[c]['position'][1], ciudades[c]['position'][0]) for c in paradas]
     pts = []
     for p, q in zip(pos, pos[1:]):
-        t = tramo(p, q, 25 if clase in ('AP', 'SV', 'N4') else 40)
+        t = tramo(p, q, 25 if clase in ('AP', 'SV', 'N4') else 40, ref in COSTERAS)
         pts += t if not pts else t[1:]
     linea = LineString(suavizar(pts, 0.8))
     for g in fuera_de_ciudad(linea):
