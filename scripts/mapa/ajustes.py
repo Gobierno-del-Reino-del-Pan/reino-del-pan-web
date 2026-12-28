@@ -168,30 +168,38 @@ for r in orig:
     for g in trozos:
         nuevas.append(dict(clase=r['clase'], ref=r['ref'],
                            pts=[[round(y, 3), round(x, 3)] for x, y in g.coords]))
-# 3b) Una comarcal para cada municipio nuevo, por el terreno, hasta la vía más cercana.
+# 3b) Vías nuevas trazadas por el terreno (malla de 0,5 km): evitan pendientes y
+# la orilla, y al llegar a una capital acaban en una de sus avenidas principales.
 from skimage.graph import route_through_array as ruta
-pend = np.hypot(*np.gradient(A * 1000, 500))  # desnivel por metro, malla de 0,5 km
-coste_tierra = np.where(A > 0, 1 + pend * 40, 1e6)
-REF_NUEVA = {'latveria': 'C-28'}
-islas, _ = ndi.label(A > 0)
-isla_de = lambda x, y: islas[min(islas.shape[0] - 1, int((768 - y) / 0.5)), min(islas.shape[1] - 1, int(x / 0.5))]
-for cid, *_ in NUEVOS:
-    cy, cx = ciudades[cid]['position']
-    mia = isla_de(cx, cy)
-    # solo vías de la misma isla
-    mejor = min(((math.hypot(x - cx, y - cy), (x, y)) for r in nuevas if r['clase'] != 'M'
-                 for y, x in r['pts'] if isla_de(x, y) == mia), key=lambda t: t[0])[1]
-    a = (int((768 - cy) / 0.5), int(cx / 0.5)); b = (int((768 - mejor[1]) / 0.5), int(mejor[0] / 0.5))
-    camino, _ = ruta(coste_tierra, a, b, fully_connected=True, geometric=True)
-    pts = [(cx, cy)] + [(c_ * 0.5, 768 - r_ * 0.5) for r_, c_ in camino[1:-1]] + [mejor]
-    g = LineString(pts).simplify(0.4)
-    q = list(g.coords)
+pend = np.hypot(*np.gradient(A * 1000, 500))  # desnivel por metro
+orilla = ndi.distance_transform_edt(A > 0) * 0.5  # km hasta el mar
+NUEVAS_VIAS = [('AP', 'AP-7', ['sant-panet', 'latveria', 'pimbolandia'])]
+
+def tramo(p, q, peso):
+    coste = np.where(A > 0, 1 + pend * peso + np.where(orilla < 1.5, 3, 0), 1e6)
+    a = (int((768 - p[1]) / 0.5), int(p[0] / 0.5)); b = (int((768 - q[1]) / 0.5), int(q[0] / 0.5))
+    camino, _ = ruta(coste, a, b, fully_connected=True, geometric=True)
+    return [p] + [(c_ * 0.5, 768 - r_ * 0.5) for r_, c_ in camino[1:-1]] + [q]
+
+def suavizar(q, tol):
+    q = list(LineString(q).simplify(tol).coords)
     for _ in range(3):
         q = [q[0]] + [p for i in range(len(q) - 1) for p in (
             (0.75 * q[i][0] + 0.25 * q[i + 1][0], 0.75 * q[i][1] + 0.25 * q[i + 1][1]),
             (0.25 * q[i][0] + 0.75 * q[i + 1][0], 0.25 * q[i][1] + 0.75 * q[i + 1][1]))] + [q[-1]]
-    nuevas.append(dict(clase='C', ref=REF_NUEVA[cid], pts=[[round(y, 3), round(x, 3)] for x, y in q]))
-    print(cid, 'carretera', REF_NUEVA[cid], round(LineString(q).length, 1), 'km')
+    return q
+
+for clase, ref, paradas in NUEVAS_VIAS:
+    pos = [(ciudades[c]['position'][1], ciudades[c]['position'][0]) for c in paradas]
+    pts = []
+    for p, q in zip(pos, pos[1:]):
+        t = tramo(p, q, 25 if clase in ('AP', 'SV') else 40)
+        pts += t if not pts else t[1:]
+    linea = LineString(suavizar(pts, 0.8))
+    for g in fuera_de_ciudad(linea):
+        if g.length >= 0.3:
+            nuevas.append(dict(clase=clase, ref=ref, pts=[[round(y, 3), round(x, 3)] for x, y in g.coords]))
+    print(ref, ' → '.join(paradas), round(linea.length, 1), 'km')
 d['carreteras'] = nuevas
 
 # 4) Ferris: rumbo calculado por el agua (malla de 0,5 km) entre los dos puertos.
