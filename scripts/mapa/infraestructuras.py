@@ -291,7 +291,8 @@ for l in d['lugares']:
         infra.append(dict(id=l['id'], tipo='puerto', categoria=tipo,
                           piezas=[dict(c=c, p=a_json(g)) for c, g in piezas], acceso=[]))
         viejo = (y, x)
-        l['position'] = [round(my, 3), round(mx, 3)]
+        # el icono va en la punta del muelle, sobre el agua, para no tapar el pueblo
+        l['position'] = [round(py, 3), round(px, 3)]
         # los ferris salen de la punta del muelle
         for rt in d['rutas']:
             for i in (0, -1):

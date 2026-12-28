@@ -319,7 +319,7 @@ export const MapScene = memo(function MapScene({
           const minimo = enCiudad
             ? 3.5
             : cat === "puertos"
-              ? 1
+              ? 3
               : cat === "naturaleza"
                 ? 0.5
                 : 0;
@@ -334,7 +334,7 @@ export const MapScene = memo(function MapScene({
           );
         })
       : [];
-    const iconosLugar = col.separar(lugares);
+    const iconosLugar = col.separar(lugares, 32);
     // Segunda tanda: distritos, mares, picos, ríos y placas.
     const cand2: Candidato[] = [];
     if (z >= 4.5 && layers.Ciudades)
