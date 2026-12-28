@@ -39,6 +39,16 @@ type Datos = {
   rios: { w: number; pts: number[][]; name?: string }[];
   lagos: number[][][];
   fronteras: number[][][];
+  provincias: {
+    id: string;
+    name: string;
+    code: string;
+    region: string;
+    capital: string;
+    label: number[];
+    polygons: number[][][][];
+  }[];
+  limites_provinciales: number[][][];
 };
 export const datos = territorio as unknown as Datos;
 const xy = (p: number[]): XY => [p[0], p[1]];
@@ -105,7 +115,9 @@ export const regions: Region[] = Object.keys(meta).map((id) => {
     ...meta[id],
     capital: capital.name,
     center: capital.position,
-    polygons: datos.regiones[id].map((poly) => poly.map((ring) => ring.map(xy))),
+    polygons: datos.regiones[id].map((poly) =>
+      poly.map((ring) => ring.map(xy)),
+    ),
   };
 });
 export const rivers = datos.rios.map((r) => ({
@@ -115,5 +127,18 @@ export const rivers = datos.rios.map((r) => ({
 }));
 export const lakes = datos.lagos.map((l) => l.map(xy));
 export const borders = datos.fronteras.map((l) => l.map(xy));
-export const peaks = datos.picos.map((p) => ({ ...p, position: xy(p.position) }));
-export const seas = datos.mares.map((m) => ({ ...m, position: xy(m.position) }));
+export const provinces = datos.provincias.map((p) => ({
+  ...p,
+  label: xy(p.label),
+  capitalName:
+    datos.ciudades.find((c) => c.id === p.capital)?.name ?? p.capital,
+}));
+export const provinceBorders = datos.limites_provinciales.map((l) => l.map(xy));
+export const peaks = datos.picos.map((p) => ({
+  ...p,
+  position: xy(p.position),
+}));
+export const seas = datos.mares.map((m) => ({
+  ...m,
+  position: xy(m.position),
+}));

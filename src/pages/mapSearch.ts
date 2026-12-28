@@ -1,5 +1,13 @@
 // Índice del buscador: todo lo que el mapa sabe nombrar, con su sitio.
-import { cities, datos, peaks, regions, rivers, seas } from "./atlasData";
+import {
+  cities,
+  datos,
+  peaks,
+  provinces,
+  regions,
+  rivers,
+  seas,
+} from "./atlasData";
 import type { XY } from "./atlasData";
 import { identities } from "./atlasCities";
 import { network, roadStyles } from "./atlasRoads";
@@ -104,6 +112,16 @@ function construir(): Resultado[] {
       color: r.color,
       destino: { tipo: "region", id: r.id },
       peso: 0,
+    });
+  for (const p of provinces)
+    out.push({
+      clave: `provincia:${p.id}`,
+      nombre: p.name,
+      tipo: "Provincia",
+      detalle: `${regionNombre(p.region)} · capital ${p.capitalName} · ${p.code}`,
+      icono: "region",
+      destino: { tipo: "punto", position: p.label, zoom: 1.75 },
+      peso: 1,
     });
   for (const c of cities) {
     const region = regions.find((r) => r.capitalId === c.id);

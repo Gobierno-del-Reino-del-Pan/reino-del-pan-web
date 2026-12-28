@@ -9,7 +9,7 @@ import {
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import L from "leaflet";
 import { MapContainer, useMap, ZoomControl } from "react-leaflet";
-import { WORLD, regions } from "./atlasData";
+import { WORLD, provinces, regions } from "./atlasData";
 import { identities, stadium } from "./atlasCities";
 import { roadOrder, roadStyles } from "./atlasRoads";
 import type { RoadClass } from "./atlasRoads";
@@ -47,7 +47,7 @@ const NOMBRE_CAPA: Record<Layers, string> = {
   Relieve: "Relieve y bosques",
   Carreteras: "Carreteras",
   Ciudades: "Ciudades y calles",
-  Fronteras: "Límites regionales",
+  Fronteras: "Límites regionales y provinciales",
   Agua: "Ríos y lagos",
   Lugares: "Lugares de interés",
   Transportes: "Puertos, aeropuertos y ferris",
@@ -454,6 +454,13 @@ export default function PanienseAtlas() {
         <dl>
           <dt>Capital</dt>
           <dd>{region.capital}</dd>
+          <dt>Provincias</dt>
+          <dd>
+            {provinces
+              .filter((p) => p.region === region.id)
+              .map((p) => `${p.name} (${p.code})`)
+              .join(" · ")}
+          </dd>
           <dt>Distritos</dt>
           <dd>{identities[region.id]?.districts.join(" · ")}</dd>
         </dl>
@@ -614,7 +621,7 @@ export default function PanienseAtlas() {
                 color: roadStyles[k].text,
               }}
             >
-              {k}
+              {roadStyles[k].etiqueta}
             </b>
             {roadStyles[k].name}
           </li>,
@@ -624,6 +631,10 @@ export default function PanienseAtlas() {
       <li key="front">
         <i className="panmap-ley-frontera" />
         Límite regional
+      </li>,
+      <li key="provincia">
+        <i className="panmap-ley-provincia" />
+        Límite provincial
       </li>,
     );
   if (layers.Agua)
@@ -958,7 +969,7 @@ export default function PanienseAtlas() {
                             color: roadStyles[kind].text,
                           }}
                         >
-                          {kind}
+                          {roadStyles[kind].etiqueta}
                         </b>
                         {roadStyles[kind].name}
                       </span>

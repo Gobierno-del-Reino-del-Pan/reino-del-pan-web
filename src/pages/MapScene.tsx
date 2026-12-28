@@ -14,6 +14,8 @@ import {
   cities,
   lakes,
   peaks,
+  provinceBorders,
+  provinces,
   regions,
   rivers,
   seas,
@@ -345,6 +347,17 @@ export const MapScene = memo(function MapScene({
           lados: ["abajo", "arriba", "centro"],
           margen: 18,
         });
+    if (layers.Fronteras && z >= (politico ? 0.5 : 1) && z < 3)
+      for (const p of provinces)
+        cand2.push({
+          id: `provincia:${p.id}`,
+          position: p.label,
+          prioridad: 5,
+          ancho: anchoTexto(p.name, t(12), t(2)),
+          alto: t(16),
+          lados: ["centro", "abajo", "arriba"],
+          margen: 8,
+        });
     if (z < 2 && z >= -1)
       for (const m of seas)
         cand2.push({
@@ -499,6 +512,24 @@ export const MapScene = memo(function MapScene({
             );
           })}
       {layers.Fronteras &&
+        zoom >= (politico ? 0.25 : 0.75) &&
+        provinceBorders
+          .filter((b) => visible(b))
+          .map((b, i) => (
+            <Polyline
+              key={`provincial-${i}`}
+              positions={b}
+              interactive={false}
+              pathOptions={{
+                color: night ? "#b9a3c4" : "#6d4a69",
+                weight: politico ? 1.4 : 1.1,
+                dashArray: "2 4",
+                lineCap: "round",
+                opacity: 0.85,
+              }}
+            />
+          ))}
+      {layers.Fronteras &&
         borders.map((b, i) => (
           <Fragment key={`frontera-${i}`}>
             <Polyline
@@ -619,6 +650,21 @@ export const MapScene = memo(function MapScene({
             icon={texto(
               `panmap-texto-region panmap-lado-${l}`,
               escapar(r.name.toUpperCase()),
+            )}
+          />
+        ) : null;
+      })}
+      {provinces.map((p) => {
+        const l = lado(`provincia:${p.id}`);
+        return l ? (
+          <Marker
+            key={`provincia-${p.id}`}
+            position={p.label}
+            interactive={false}
+            keyboard={false}
+            icon={texto(
+              `panmap-texto-provincia panmap-lado-${l}`,
+              escapar(p.name),
             )}
           />
         ) : null;
