@@ -10,11 +10,23 @@ from scipy import ndimage as ndi
 from base import *
 from urbes import URBES
 A=np.load('A.npy')
+# Misma costa suavizada que ajustes.py y el relieve (0,25 km): las calles casan con ella.
+CAMPO=ndi.zoom(ndi.gaussian_filter((A>0).astype(np.float32),0.9),2,order=3)
+def tierra_en(x,y):
+    r=(HK-y)/(KM/2); c=x/(KM/2)
+    return ndi.map_coordinates(CAMPO,[[r],[c]],order=1)[0]>0.5
+# Radio del anillo exterior (afueras): calles reales que se van aclarando hacia el campo.
+AMPLIO={'madrid':10,'sevilla':5,'barcelona':9,'tarragona':4.5,'burdeos':9,'bayona':4.5,'nuevayork':9,'salamanca':4.5,'sapporo':9,'tokio':5.5,'buenosaires':10,'ushuaia':4}
+ZONAS={('developed','industrial'):'industrial',('developed','commercial'):'comercial',('developed','retail'):'comercial',
+       ('transportation','railway'):'industrial',('developed','brownfield'):'industrial',('transportation','aerodrome'):'industrial'}
 def alt_en(x,y):
     r=(HK-y)/KM; c=x/KM
     return ndi.map_coordinates(A,[[r],[c]],order=1)[0]
 def tabla(tipo,k):
-    return pq.read_table(glob.glob(f'../geo/cache/{tipo}-{k}-*.parquet')[0]).to_pylist()
+    return pq.read_table(glob.glob(f'../geo/cache/{tipo}-{k}-[0-9a-f]*.parquet')[0]).to_pylist()
+def tabla_extra(tipo,k,etiqueta):
+    f=glob.glob(f'../geo/cache/{tipo}-{k}-{etiqueta}-*.parquet')
+    return pq.read_table(f[0]).to_pylist() if f else []
 CALLES=['motorway','trunk','primary','secondary','tertiary','unclassified','residential','living_street','pedestrian']
 AGUA={'river','water','canal','reservoir','pond','lake','lagoon','ocean','physical'}
 C={c['id']:c for c in json.load(open('ciudades.json'))}
