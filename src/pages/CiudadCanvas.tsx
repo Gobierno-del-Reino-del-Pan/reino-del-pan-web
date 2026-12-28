@@ -1,4 +1,4 @@
-import { memo, useEffect } from "react";
+import { memo, useEffect, useRef } from "react";
 import L from "leaflet";
 import { useMap } from "react-leaflet";
 import { cityPlans } from "./atlasCities";
@@ -16,6 +16,8 @@ type Plano = {
   agua: Float32Array[];
   verdes: Float32Array[];
   plazas: Float32Array[];
+  distritos: { nombre: string; anillos: Float32Array[] }[];
+  nombres: { n: string; x: number; y: number; a: number; k: string }[];
 };
 type Json = {
   centro: [number, number];
@@ -26,6 +28,8 @@ type Json = {
   agua: number[][];
   verdes: number[][];
   plazas: number[][];
+  distritos?: { nombre: string; anillos: number[][] }[];
+  nombres?: { n: string; x: number; y: number; a: number; k: string }[];
 };
 // Coordenadas en metros con codificación delta: x, y, dx, dy, …
 function decodificar(delta: number[]) {
@@ -66,6 +70,16 @@ function cargar(cityId: string) {
         agua: j.agua.map(decodificar),
         verdes: j.verdes.map(decodificar),
         plazas: j.plazas.map(decodificar),
+        distritos: (j.distritos ?? []).map((d) => ({
+          nombre: d.nombre,
+          anillos: d.anillos.map(decodificar),
+        })),
+        // posiciones en metros → km
+        nombres: (j.nombres ?? []).map((n) => ({
+          ...n,
+          x: n.x / 1000,
+          y: n.y / 1000,
+        })),
       }));
     p.catch(() => cache.delete(cityId));
     cache.set(cityId, p);
@@ -113,6 +127,11 @@ const PALETAS = {
     trunk: "#f7b264",
     motorway: "#ee9356",
     bordeGrande: "#c9905a",
+    distrito: "rgba(107,43,102,0.75)",
+    distritoFuerte: "#6b2b66",
+    distritoRelleno: "rgba(107,43,102,0.10)",
+    nombre: "#4a3f35",
+    halo: "rgba(255,255,255,0.92)",
   },
   night: {
     urbano: "rgba(26,32,52,0.94)",
@@ -130,6 +149,11 @@ const PALETAS = {
     trunk: "#c98a4a",
     motorway: "#d9783e",
     bordeGrande: "#0d1120",
+    distrito: "rgba(214,170,230,0.55)",
+    distritoFuerte: "#e2b8f0",
+    distritoRelleno: "rgba(214,170,230,0.12)",
+    nombre: "#e6e9f2",
+    halo: "rgba(14,18,32,0.9)",
   },
 } as const;
 
@@ -137,12 +161,18 @@ class CapaCiudades extends L.Layer {
   private lienzo = document.createElement("canvas");
   private planos = new Map<string, Plano>();
   private pedidos = new Set<string>();
+  private distrito: string | undefined;
   constructor(
     private tono: MapTone,
     private alError: (e: Error) => void,
   ) {
     super();
     this.lienzo.className = "panmap-ciudad-lienzo leaflet-zoom-hide";
+  }
+  setDistrito(d: string | undefined) {
+    if (d === this.distrito) return;
+    this.distrito = d;
+    this.dibujar();
   }
   setTono(t: MapTone) {
     this.tono = t;
@@ -191,6 +221,7 @@ class CapaCiudades extends L.Layer {
     const pal = PALETAS[this.tono];
     const alfa = Math.min(1, (zoom - 3) / 1);
     ctx.globalAlpha = alfa;
+    const ocupado: { x0: number; y0: number; x1: number; y1: number }[] = [];
     for (const plan of cityPlans) {
       const [y0, x0] = plan.position;
       const cargado = this.planos.get(plan.cityId);
@@ -276,6 +307,66 @@ class CapaCiudades extends L.Layer {
             : pal.calle;
         lineas(lista, color, ancho);
       }
+      // 3) límites de distrito: el seleccionado, relleno y con trazo firme
+      if (zoom >= 4.25)
+        for (const d of plano.distritos) {
+          const elegido = d.nombre === this.distrito;
+          ctx.beginPath();
+          for (const a of d.anillos) {
+            trazar(a);
+            ctx.closePath();
+          }
+          if (elegido) {
+            ctx.fillStyle = pal.distritoRelleno;
+            ctx.fill("evenodd");
+          }
+          ctx.setLineDash(elegido ? [] : [7, 5]);
+          ctx.strokeStyle = elegido ? pal.distritoFuerte : pal.distrito;
+          ctx.lineWidth = elegido ? 3 : 1.6;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      // 4) nombres de las calles principales, sin pisarse entre sí
+      if (zoom >= 5.5) {
+        ctx.font = `600 ${zoom >= 6.5 ? 12 : 11}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (const n of plano.nombres) {
+          if (n.k === "secondary" && zoom < 6) continue;
+          const px = o.x + n.x * escala;
+          const py = o.y - n.y * escala;
+          if (px < -50 || py < -50 || px > size.x + 50 || py > size.y + 50)
+            continue;
+          const w = ctx.measureText(n.n).width + 6;
+          const h = 14;
+          const rad = (-n.a * Math.PI) / 180;
+          const ex =
+            (Math.abs(Math.cos(rad)) * w + Math.abs(Math.sin(rad)) * h) / 2;
+          const ey =
+            (Math.abs(Math.sin(rad)) * w + Math.abs(Math.cos(rad)) * h) / 2;
+          const caja = { x0: px - ex, y0: py - ey, x1: px + ex, y1: py + ey };
+          if (
+            ocupado.some(
+              (b) =>
+                b.x0 < caja.x1 &&
+                caja.x0 < b.x1 &&
+                b.y0 < caja.y1 &&
+                caja.y0 < b.y1,
+            )
+          )
+            continue;
+          ocupado.push(caja);
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(rad);
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = pal.halo;
+          ctx.strokeText(n.n, 0, 0);
+          ctx.fillStyle = pal.nombre;
+          ctx.fillText(n.n, 0, 0);
+          ctx.restore();
+        }
+      }
     }
     ctx.globalAlpha = 1;
   }
@@ -285,16 +376,25 @@ class CapaCiudades extends L.Layer {
 export const CiudadCanvas = memo(function CiudadCanvas({
   tone,
   onError,
+  distrito,
 }: {
   tone: MapTone;
   onError: (e: Error) => void;
+  /** Distrito seleccionado: se resalta su límite. */
+  distrito?: string;
 }) {
   const map = useMap();
+  const capa = useRef<CapaCiudades | null>(null);
   useEffect(() => {
-    const capa = new CapaCiudades(tone, onError).addTo(map);
+    const c = new CapaCiudades(tone, onError).addTo(map);
+    capa.current = c;
     return () => {
-      capa.remove();
+      c.remove();
+      capa.current = null;
     };
   }, [map, tone, onError]);
+  useEffect(() => {
+    capa.current?.setDistrito(distrito);
+  }, [distrito, tone]);
   return null;
 });

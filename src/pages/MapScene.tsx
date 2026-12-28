@@ -184,6 +184,7 @@ export const MapScene = memo(function MapScene({
   mode,
   selected,
   selectedPlace,
+  selectedDistrict,
   onRegion,
   onCity,
   onPlace,
@@ -196,6 +197,7 @@ export const MapScene = memo(function MapScene({
   mode: "terreno" | "politico";
   selected?: string;
   selectedPlace?: string;
+  selectedDistrict?: string;
   onRegion: (id: string) => void;
   onCity: (id: string) => void;
   onPlace: (id: string) => void;
@@ -645,7 +647,13 @@ export const MapScene = memo(function MapScene({
               !(clase === "M" && (zoom < 3 || zoom >= 4))
         }
       />
-      {layers.Ciudades && <CiudadCanvas tone={tone} onError={onError} />}
+      {layers.Ciudades && (
+        <CiudadCanvas
+          tone={tone}
+          onError={onError}
+          distrito={selectedDistrict}
+        />
+      )}
       {layers.Transportes && <Infraestructuras tone={tone} />}
       {seas.map((m) =>
         lado(`mar:${m.name}`) ? (
