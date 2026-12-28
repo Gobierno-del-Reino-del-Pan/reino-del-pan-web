@@ -27,6 +27,7 @@ import { seaRoutes } from "./atlasTransport";
 import { categories, categoryFor, destinations } from "./mapPlaces";
 import type { Place } from "./mapPlaces";
 import { useMapViewport } from "./mapRuntime";
+import { Ferrocarril, Puentes } from "./Ferrocarril";
 import { Infraestructuras } from "./Infraestructuras";
 import { CiudadCanvas } from "./CiudadCanvas";
 import { districts } from "./mapSearch";
@@ -572,6 +573,9 @@ export const MapScene = memo(function MapScene({
             </Tooltip>
           </Polyline>
         ))}
+      {layers.Transportes && (
+        <Ferrocarril zoom={zoom} night={night} visible={visible} />
+      )}
       {layers.Carreteras &&
         carreteras
           .filter(
@@ -628,6 +632,19 @@ export const MapScene = memo(function MapScene({
               </Fragment>
             );
           })}
+      <Puentes
+        zoom={zoom}
+        night={night}
+        visible={visible}
+        mostrar={(clase) =>
+          clase === "AV" || clase === "FC"
+            ? layers.Transportes
+            : layers.Carreteras &&
+              Boolean(roadFilters[clase as RoadClass]) &&
+              zoom >= roadStyles[clase as RoadClass].minZoom &&
+              !(clase === "M" && (zoom < 3 || zoom >= 4))
+        }
+      />
       {layers.Ciudades && <CiudadCanvas tone={tone} onError={onError} />}
       {layers.Transportes && <Infraestructuras tone={tone} />}
       {seas.map((m) =>
