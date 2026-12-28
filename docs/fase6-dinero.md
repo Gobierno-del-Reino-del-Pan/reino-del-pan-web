@@ -35,7 +35,7 @@ Si el envío llegaba al banco pero la respuesta se perdía (mala cobertura) y la
 - la app manda una clave única por operación;
 - `sql/034_buckme_sin_cobros_dobles.sql` hace que la segunda vez devuelva el mismo movimiento sin cobrar. Se ha probado en una transacción deshecha: tras repetir el envío, los saldos quedan en 600/400, que es lo correcto.
 
-**Orden:** primero se aplica el 034 y después se despliega el servidor.
+**Aplicado** en producción el 28/12/2026, antes de desplegar el servidor.
 
 ### Bajo · Los movimientos no dicen de dónde viene el dinero
 `banco_movimientos` y `efectivo_movimientos` apuntan **todo** cambio de saldo, porque lo hacen disparadores sobre `users_economy`. Pero no apuntan el motivo: los 668 movimientos de efectivo tienen `motivo` vacío.

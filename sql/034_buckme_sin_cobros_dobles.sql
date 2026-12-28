@@ -8,6 +8,7 @@
 -- MUEVE DINERO (cambia aire_transferir): se enseña, se prueba en una transacción
 -- deshecha y se aplica solo con autorización, ANTES de desplegar el servidor que
 -- manda p_clave.
+-- Aplicado en producción el 28/12/2026, tras probarlo en una transacción deshecha.
 
 begin;
 
