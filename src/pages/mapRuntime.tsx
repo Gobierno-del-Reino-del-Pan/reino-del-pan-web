@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useMap } from "react-leaflet";
 import L from "leaflet";
-import { WORLD } from "./atlasData";
 import type { Region, XY } from "./atlasData";
+import { regions } from "./atlasData";
 import { cityPlans } from "./atlasCities";
 import { boundsOf, intersects } from "./mapSpatial";
 
@@ -119,11 +119,11 @@ export function Camera({
     if (focus) {
       map.fitBounds(
         L.latLngBounds([
-          [focus[0] - 10, focus[1] - 10],
-          [focus[0] + 10, focus[1] + 10],
+          [focus[0] - 2.5, focus[1] - 2.5],
+          [focus[0] + 2.5, focus[1] + 2.5],
         ]),
         {
-          maxZoom: 4,
+          maxZoom: 5.5,
           paddingTopLeft: [left, 70],
           paddingBottomRight: [35, 80],
           animate: !reduced,
@@ -135,12 +135,12 @@ export function Camera({
     const bounds = city
       ? L.latLngBounds(city.footprint)
       : region
-        ? L.latLngBounds(region.polygons.flat())
-        : L.latLngBounds(WORLD);
+        ? L.latLngBounds(region.polygons.flat(2))
+        : L.latLngBounds(regions.flatMap((r) => r.polygons.flat(2)));
     map.fitBounds(bounds, {
       paddingTopLeft: [left, 70],
       paddingBottomRight: [35, 80],
-      maxZoom: city ? 3 : 1,
+      maxZoom: city ? 6 : 2,
       animate: !reduced,
     });
   }, [map, region, cityId, focus, reset]);

@@ -66,7 +66,7 @@ const REGIONES_NOMBRES: Record<string, string> = {
     PIMBO: "Pimbo 🍞",
     PRETZEL: "Pretzel 🥨",
     CROISSANT: "Croissant 🥐",
-    SINGLUTEN: "Sin Glúten 🌾",
+    SINGLUTEN: "Sin Gluten 🌾",
     PANPLANO: "Pan Plano/Arepa 🫓",
 };
 

@@ -13,7 +13,7 @@ type Censo = { enServidor: boolean; dpi: boolean; region: string | null; error: 
 type Candidatura = { id: string; siglas: string | null; region_id: string | null; lema: string | null; votos_totales: number;
   partido: { nombre: string; color_hex: string | null; logo_url: string | null } | null; candidato: { username: string; avatar_url: string | null } | null };
 
-export const REGIONES: Record<string, string> = { BAGUETTE: "Baguette 🥖", PIMBO: "Pimbo 🍞", PRETZEL: "Pretzel 🥨", CROISSANT: "Croissant 🥐", SINGLUTEN: "Sin Glúten 🌾", PANPLANO: "Pan Plano/Arepa 🫓" };
+export const REGIONES: Record<string, string> = { BAGUETTE: "Baguette 🥖", PIMBO: "Pimbo 🍞", PRETZEL: "Pretzel 🥨", CROISSANT: "Croissant 🥐", SINGLUTEN: "Sin Gluten 🌾", PANPLANO: "Pan Plano/Arepa 🫓" };
 const TIPO: Record<string, string> = { generales: "Elecciones generales", regionales: "Elecciones regionales", referendum: "Referéndum" };
 const REFERENDUM = [
   { id: "SI", t: "Sí", d: "A favor de la propuesta", c: "#15803d", I: Check },
