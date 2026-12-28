@@ -1392,13 +1392,6 @@
 .panmap-visor > .panmap-detail .panmap-muted {
   color: #a5bdc9;
 }
-/* Rótulo de las regiones sin capital (Atlántida). */
-.panmap-visor .panmap-label-region.leaflet-tooltip {
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.85;
-}
 /* Móvil: el mapa arriba a todo lo ancho y el panel debajo, sin taparse. */
 @media (max-width: 600px) {
   .panmap-visor .panmap-heading h1 {
@@ -1466,4 +1459,234 @@
 /* Los nombres de ciudad siempre por encima de los rótulos de carretera. */
 .panmap-visor .panmap-label.leaflet-tooltip {
   z-index: 2;
+}
+
+/* ===== Mapa realista: relieve en mosaicos, rótulos y plano urbano ===== */
+.panmap-visor[data-tone="day"] .leaflet-container {
+  background: #5489b6;
+}
+.panmap-visor[data-tone="night"] .leaflet-container {
+  background: #0d1830;
+}
+.panmap-visor[data-tone="night"] .panmap-relieve {
+  filter: brightness(0.42) saturate(0.75) contrast(1.15) hue-rotate(-12deg);
+}
+.panmap-texto {
+  pointer-events: none;
+}
+.panmap-texto > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-family: inherit;
+  line-height: 1.1;
+  text-align: center;
+}
+.panmap-texto-mar > span {
+  font-style: italic;
+  font-size: 13px;
+  letter-spacing: 0.18em;
+  color: #1f4f7f;
+  text-shadow: 0 0 3px rgb(190 220 240 / 0.8);
+}
+.panmap-visor[data-tone="night"] .panmap-texto-mar > span {
+  color: #8fb4e6;
+  text-shadow: 0 0 3px #0b1630;
+}
+.panmap-texto-region > span {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.32em;
+  color: #3a1838;
+  text-shadow:
+    0 0 2px #fff,
+    0 0 6px rgb(255 255 255 / 0.85);
+}
+.panmap-visor[data-tone="night"] .panmap-texto-region > span {
+  color: #f6e7ff;
+  text-shadow: 0 0 4px #120a1a, 0 0 8px #120a1a;
+}
+.panmap-texto-pico > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #4a3424;
+  text-shadow: 0 0 2px #fff, 0 0 4px #fff;
+  transform: translate(-6px, -50%);
+}
+.panmap-texto-pico small {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  opacity: 0.85;
+  padding-left: 12px;
+  text-align: left;
+}
+.panmap-visor[data-tone="night"] .panmap-texto-pico > span {
+  color: #e9d8c4;
+  text-shadow: 0 0 3px #000;
+}
+.panmap-texto-rio > span {
+  font-size: 11px;
+  font-style: italic;
+  color: #1f5e9c;
+  text-shadow: 0 0 2px #fff, 0 0 3px #fff;
+}
+.panmap-visor[data-tone="night"] .panmap-texto-rio > span {
+  color: #9cc4f2;
+  text-shadow: 0 0 3px #000;
+}
+.panmap-placa > span b {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 3px rgb(0 0 0 / 0.35);
+}
+.panmap-ciudad {
+  cursor: pointer;
+}
+.panmap-ciudad > span {
+  pointer-events: auto;
+  transform: translate(-5px, -50%);
+  text-align: left;
+  font-weight: 600;
+  color: #1d1b22;
+  text-shadow:
+    0 0 2px #fff,
+    0 0 4px #fff,
+    0 0 6px rgb(255 255 255 / 0.8);
+}
+.panmap-ciudad i {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 5px;
+  background: #fff;
+  border: 2px solid #222;
+}
+.panmap-ciudad-capital > span {
+  font-size: 14px;
+  font-weight: 800;
+}
+.panmap-ciudad-capital i {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px #fff;
+  background: #c0392b;
+}
+.panmap-ciudad-media > span {
+  font-size: 12px;
+}
+.panmap-ciudad-media i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.panmap-ciudad-pueblo > span {
+  font-size: 11px;
+  font-weight: 500;
+}
+.panmap-ciudad-pueblo i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border-width: 1.5px;
+}
+.panmap-ciudad-dentro > span {
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  opacity: 0.75;
+}
+.panmap-ciudad-dentro i {
+  display: none;
+}
+.panmap-visor[data-tone="night"] .panmap-ciudad > span {
+  color: #f5f1ff;
+  text-shadow:
+    0 0 3px #000,
+    0 0 6px #000;
+}
+.panmap-lugar > span {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.panmap-lugar i {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 800;
+  color: #1a1a1a;
+  background: var(--c);
+  box-shadow: 0 0 0 2px #fff, 0 2px 5px rgb(0 0 0 / 0.35);
+}
+.panmap-lugar-ok i {
+  outline: 2px solid #2bbf6a;
+  outline-offset: 2px;
+}
+.panmap-popup .leaflet-popup-content {
+  display: grid;
+  gap: 4px;
+  margin: 10px 12px;
+  font-size: 13px;
+}
+.panmap-popup small {
+  opacity: 0.7;
+}
+.panmap-popup span {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.panmap-popup button {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid #c9c1d6;
+  background: #f7f3fb;
+  cursor: pointer;
+  font-size: 12px;
+}
+.panmap-ciudad-lienzo {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.panmap-key-forest {
+  background: #5c8454 !important;
+}
+
+@media (max-width: 600px) {
+  .panmap-texto-region > span {
+    font-size: 11px;
+    letter-spacing: 0.14em;
+  }
+  .panmap-ciudad-capital > span {
+    font-size: 12px;
+  }
+}
+
+.panmap-ciudad-izq > span {
+  transform: translate(calc(-100% + 5px), -50%);
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+}
+.panmap-ciudad-izq i {
+  margin: 0 0 0 5px;
+}
+
+.panmap-creditos {
+  flex-basis: 100%;
+  opacity: 0.75;
+}
+.panmap-creditos a {
+  color: inherit;
+  text-decoration: underline;
 }

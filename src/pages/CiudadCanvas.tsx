@@ -1,0 +1,258 @@
+import { memo, useEffect } from "react";
+import L from "leaflet";
+import { useMap } from "react-leaflet";
+import { cityPlans } from "./atlasCities";
+import type { MapTone } from "./mapPalette";
+
+/** Calles, agua y parques de una capital, en km relativos a su centro. */
+type Plano = {
+  centro: [number, number];
+  calles: Record<string, Float32Array[]>;
+  agua: Float32Array[];
+  verdes: Float32Array[];
+  plazas: Float32Array[];
+};
+type Json = {
+  centro: [number, number];
+  calles: Record<string, number[][]>;
+  agua: number[][];
+  verdes: number[][];
+  plazas: number[][];
+};
+// Coordenadas en metros con codificación delta: x, y, dx, dy, …
+function decodificar(delta: number[]) {
+  const out = new Float32Array(delta.length);
+  let x = 0,
+    y = 0;
+  for (let i = 0; i < delta.length; i += 2) {
+    x += delta[i];
+    y += delta[i + 1];
+    out[i] = x / 1000;
+    out[i + 1] = y / 1000;
+  }
+  return out;
+}
+const cache = new Map<string, Promise<Plano>>();
+function cargar(cityId: string) {
+  let p = cache.get(cityId);
+  if (!p) {
+    p = fetch(`/mapa/ciudades/${cityId}.json`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`Plano de ${cityId}: ${r.status}`);
+        return r.json() as Promise<Json>;
+      })
+      .then((j) => ({
+        centro: j.centro,
+        calles: Object.fromEntries(
+          Object.entries(j.calles).map(([k, v]) => [k, v.map(decodificar)]),
+        ),
+        agua: j.agua.map(decodificar),
+        verdes: j.verdes.map(decodificar),
+        plazas: j.plazas.map(decodificar),
+      }));
+    p.catch(() => cache.delete(cityId));
+    cache.set(cityId, p);
+  }
+  return p;
+}
+
+const ORDEN = [
+  "pedestrian",
+  "living_street",
+  "unclassified",
+  "residential",
+  "tertiary",
+  "secondary",
+  "primary",
+  "trunk",
+  "motorway",
+] as const;
+// Anchura en metros reales (se convierte a píxeles con el zoom).
+const ANCHO: Record<string, number> = {
+  motorway: 34,
+  trunk: 30,
+  primary: 24,
+  secondary: 20,
+  tertiary: 16,
+  unclassified: 11,
+  residential: 11,
+  living_street: 9,
+  pedestrian: 8,
+};
+const PALETAS = {
+  day: {
+    urbano: "rgba(232,226,214,0.92)",
+    verde: "#bfdcae",
+    agua: "#9fcbe4",
+    plaza: "#ece6d8",
+    borde: "#cfc6b4",
+    calle: "#ffffff",
+    tertiary: "#fffaf0",
+    secondary: "#fde9b0",
+    primary: "#fbd27a",
+    trunk: "#f7b264",
+    motorway: "#ee9356",
+    bordeGrande: "#c9905a",
+  },
+  night: {
+    urbano: "rgba(26,32,52,0.94)",
+    verde: "#1f4a3a",
+    agua: "#24406e",
+    plaza: "#2a3150",
+    borde: "#121728",
+    calle: "#59617f",
+    tertiary: "#6b7393",
+    secondary: "#8a8a8a",
+    primary: "#b3925a",
+    trunk: "#c98a4a",
+    motorway: "#d9783e",
+    bordeGrande: "#0d1120",
+  },
+} as const;
+
+class CapaCiudades extends L.Layer {
+  private lienzo = document.createElement("canvas");
+  private planos = new Map<string, Plano>();
+  private pedidos = new Set<string>();
+  constructor(
+    private tono: MapTone,
+    private alError: (e: Error) => void,
+  ) {
+    super();
+    this.lienzo.className = "panmap-ciudad-lienzo leaflet-zoom-hide";
+  }
+  setTono(t: MapTone) {
+    this.tono = t;
+    this.dibujar();
+  }
+  onAdd(map: L.Map) {
+    const pane = map.getPane("ciudades") ?? map.createPane("ciudades");
+    pane.style.zIndex = "390";
+    pane.style.pointerEvents = "none";
+    pane.appendChild(this.lienzo);
+    map.on("moveend zoomend resize viewreset", this.dibujar, this);
+    map.on("zoomstart", this.ocultar, this);
+    this.dibujar();
+    return this;
+  }
+  onRemove(map: L.Map) {
+    map.off("moveend zoomend resize viewreset", this.dibujar, this);
+    map.off("zoomstart", this.ocultar, this);
+    this.lienzo.remove();
+    return this;
+  }
+  private ocultar() {
+    this.lienzo.style.visibility = "hidden";
+  }
+  dibujar() {
+    const map = this._map;
+    if (!map) return;
+    const zoom = map.getZoom();
+    const size = map.getSize();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const c = this.lienzo;
+    L.DomUtil.setPosition(c, map.containerPointToLayerPoint([0, 0]));
+    c.style.width = `${size.x}px`;
+    c.style.height = `${size.y}px`;
+    c.style.visibility = "visible";
+    if (c.width !== size.x * dpr || c.height !== size.y * dpr) {
+      c.width = size.x * dpr;
+      c.height = size.y * dpr;
+    }
+    const ctx = c.getContext("2d")!;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size.x, size.y);
+    if (zoom < 3) return;
+    const vista = map.getBounds().pad(0.1);
+    const escala = 2 ** zoom; // píxeles por km
+    const pal = PALETAS[this.tono];
+    const alfa = Math.min(1, (zoom - 3) / 1);
+    ctx.globalAlpha = alfa;
+    for (const plan of cityPlans) {
+      const [y0, x0] = plan.position;
+      if (!vista.intersects(L.latLngBounds([y0 - 9, x0 - 9], [y0 + 9, x0 + 9])))
+        continue;
+      const plano = this.planos.get(plan.cityId);
+      if (!plano) {
+        if (!this.pedidos.has(plan.cityId)) {
+          this.pedidos.add(plan.cityId);
+          cargar(plan.cityId)
+            .then((p) => {
+              this.planos.set(plan.cityId, p);
+              this.dibujar();
+            })
+            .catch((e: unknown) => {
+              this.pedidos.delete(plan.cityId);
+              this.alError(e instanceof Error ? e : new Error(String(e)));
+            });
+        }
+        continue;
+      }
+      const o = map.latLngToContainerPoint(plano.centro);
+      const trazar = (a: Float32Array) => {
+        ctx.moveTo(o.x + a[0] * escala, o.y - a[1] * escala);
+        for (let i = 2; i < a.length; i += 2)
+          ctx.lineTo(o.x + a[i] * escala, o.y - a[i + 1] * escala);
+      };
+      const rellenar = (lista: Float32Array[], color: string) => {
+        ctx.beginPath();
+        for (const a of lista) {
+          trazar(a);
+          ctx.closePath();
+        }
+        ctx.fillStyle = color;
+        ctx.fill();
+      };
+      const lineas = (lista: Float32Array[], color: string, ancho: number) => {
+        ctx.beginPath();
+        for (const a of lista) trazar(a);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = ancho;
+        ctx.stroke();
+      };
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      const m = escala / 1000; // píxeles por metro
+      // 1) mancha urbana: calles muy anchas forman el suelo edificado
+      const todas = ORDEN.flatMap((k) => plano.calles[k] ?? []);
+      lineas(todas, pal.urbano, Math.max(6, 90 * m));
+      rellenar(plano.verdes, pal.verde);
+      rellenar(plano.plazas, pal.plaza);
+      rellenar(plano.agua, pal.agua);
+      // 2) bordes y calles
+      const detalle = zoom >= 5;
+      for (const k of ORDEN) {
+        const lista = plano.calles[k];
+        if (!lista?.length) continue;
+        const menor = k === "residential" || k === "living_street" || k === "unclassified" || k === "pedestrian";
+        if (menor && zoom < 4) continue;
+        const ancho = Math.max(menor ? 0.6 : 1.1, ANCHO[k] * m);
+        if (detalle) lineas(lista, menor ? pal.borde : pal.bordeGrande, ancho + 1.4);
+        const color =
+          k === "motorway" || k === "trunk" || k === "primary" || k === "secondary" || k === "tertiary"
+            ? pal[k]
+            : pal.calle;
+        lineas(lista, color, ancho);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+/** Plano urbano real de las capitales: se carga al acercarse a cada una. */
+export const CiudadCanvas = memo(function CiudadCanvas({
+  tone,
+  onError,
+}: {
+  tone: MapTone;
+  onError: (e: Error) => void;
+}) {
+  const map = useMap();
+  useEffect(() => {
+    const capa = new CapaCiudades(tone, onError).addTo(map);
+    return () => {
+      capa.remove();
+    };
+  }, [map, tone, onError]);
+  return null;
+});

@@ -1,82 +1,133 @@
-import { Fragment, memo } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useState } from "react";
 import L from "leaflet";
 import {
-  CircleMarker,
   Marker,
-  Pane,
   Polygon,
   Polyline,
   Popup,
   Tooltip,
+  useMap,
 } from "react-leaflet";
-import { cities, coastlines, regions } from "./atlasData";
 import {
+  WORLD,
+  borders,
+  cities,
   lakes,
-  organicShape,
-  pointsOfInterest,
-  relief,
+  peaks,
+  regions,
   rivers,
-  wetlands,
-  woodland,
-} from "./atlasTerrain";
-import { cityPlans, cityServices, identities, stadium } from "./atlasCities";
-import { network, roadStyles } from "./atlasRoads";
+  seas,
+} from "./atlasData";
+import type { XY } from "./atlasData";
+import { network, roadOrder, roadStyles } from "./atlasRoads";
 import type { RoadClass } from "./atlasRoads";
-import { terminals, seaRoutes, airportGeometry } from "./atlasTransport";
+import { seaRoutes } from "./atlasTransport";
+import { categories, categoryFor, destinations } from "./mapPlaces";
 import { useMapViewport } from "./mapRuntime";
-import { UrbanCanvas } from "./UrbanCanvas";
-import martiniLogo from "./martini-city.png";
-import { harbours, civicCenters } from "./atlasMapDetails";
-import { mapPalettes } from "./mapPalette";
+import { CiudadCanvas } from "./CiudadCanvas";
 import type { MapTone } from "./mapPalette";
+
 export type Layers =
   | "Relieve"
-  | "Vegetación"
   | "Carreteras"
   | "Ciudades"
   | "Fronteras"
   | "Agua"
   | "Lugares"
   | "Transportes";
-const contours = relief.flatMap((massif, i) =>
-  [1, 0.78, 0.56, 0.34].map((scale, level) => ({
-    id: `relief-${i}-${level}`,
-    level,
-    points: organicShape(
-      massif.center,
-      massif.ry * scale,
-      massif.rx * scale,
-      i,
-    ),
-  })),
-);
-const crest = document.createElement("img");
-crest.src = martiniLogo;
-crest.alt = "";
-crest.onerror = () => {
-  crest.onerror = null;
-  crest.replaceWith(document.createTextNode("MC"));
+
+/** Mosaicos de relieve: 0,25 km por píxel en el nivel 2. El plano mide 3 × 256 km de alto. */
+class Relieve extends L.TileLayer {
+  getTileUrl(c: L.Coords) {
+    return `/mapa/relieve/${c.z}/${c.x}/${c.y + 3 * 2 ** c.z}.webp`;
+  }
+}
+function CapaRelieve() {
+  const map = useMap();
+  useEffect(() => {
+    const capa = new Relieve("", {
+      tileSize: 256,
+      minNativeZoom: 0,
+      maxNativeZoom: 2,
+      minZoom: -3,
+      maxZoom: 9,
+      bounds: L.latLngBounds(WORLD),
+      noWrap: true,
+      keepBuffer: 3,
+      className: "panmap-relieve",
+    });
+    capa.addTo(map);
+    return () => {
+      capa.remove();
+    };
+  }, [map]);
+  return null;
+}
+
+const escapar = (t: string) =>
+  t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const iconos = new Map<string, L.DivIcon>();
+function texto(clase: string, html: string) {
+  const clave = `${clase}|${html}`;
+  let i = iconos.get(clave);
+  if (!i) {
+    i = L.divIcon({
+      className: `panmap-texto ${clase}`,
+      html: `<span>${html}</span>`,
+      iconSize: [0, 0],
+    });
+    iconos.set(clave, i);
+  }
+  return i;
+}
+function placa(kind: RoadClass, ref: string) {
+  const s = roadStyles[kind];
+  return texto(
+    "panmap-placa",
+    `<b style="background:${s.shield};color:${s.text}">${escapar(ref)}</b>`,
+  );
+}
+const iconoLugar = (cat: string, encontrado: boolean) => {
+  const c = categories.find((k) => k.id === cat)!;
+  return texto(
+    `panmap-lugar${encontrado ? " panmap-lugar-ok" : ""}`,
+    `<i style="--c:${c.color}">${c.icon}</i>`,
+  );
 };
-const stadiumIcon = L.divIcon({
-  className: "panmap-stadium-marker",
-  html: crest,
-  iconSize: [28, 34],
-  iconAnchor: [14, 17],
+// Punto medio de una polilínea, para placas y nombres.
+function medio(points: XY[]): XY {
+  return points[Math.floor(points.length / 2)];
+}
+const placasPorRef = (() => {
+  const vistos = new Set<string>();
+  return network.filter((r) => {
+    if (vistos.has(r.ref) || r.points.length < 4) return false;
+    vistos.add(r.ref);
+    return true;
+  });
+})();
+// Ciudades cuyo nombre va a la izquierda del punto para no pisar a sus vecinas.
+const IZQUIERDA = new Set(["vila-croissant", "saint-brioche", "rye-harbor", "villa-chipa", "tapioca"]);
+const rotulosRegion = regions.map((r) => {
+  const c = r.polygons.map((p) => p[0]).sort((a, b) => b.length - a.length)[0];
+  let y = 0,
+    x = 0;
+  for (const [py, px] of c) {
+    y += py;
+    x += px;
+  }
+  const fijo: Record<string, XY> = {
+    baguette: [372, 400],
+    pretzel: [590, 395],
+    pimbo: [425, 590],
+    "sin-gluten": [565, 810],
+    "pan-plano-arepa": [120, 790],
+    croissant: [380, 205],
+  };
+  const pos: XY = fijo[r.id] ?? [y / c.length, x / c.length];
+  return { id: r.id, name: r.name, pos };
 });
-const terminalIcons = {
-  Puerto: L.divIcon({
-    className: "panmap-terminal",
-    html: "⚓",
-    iconSize: [24, 24],
-    iconAnchor: [12, 12],
-  }),
-  Aeropuerto: L.divIcon({
-    className: "panmap-terminal",
-    html: "✈",
-    iconSize: [24, 24],
-    iconAnchor: [12, 12],
-  }),
-};
+
 export const MapScene = memo(function MapScene({
   tone,
   placeVisible,
@@ -103,706 +154,293 @@ export const MapScene = memo(function MapScene({
   visit: (id: string) => void;
 }) {
   const { zoom, visible } = useMapViewport();
-  const palette = mapPalettes[tone];
+  const [error, setError] = useState<Error>();
+  const onError = useCallback((e: Error) => setError(e), []);
+  const carreteras = useMemo(
+    () =>
+      roadOrder
+        .slice()
+        .reverse()
+        .flatMap((kind) => network.filter((r) => r.kind === kind)),
+    [],
+  );
+  if (error) throw error;
+  const night = tone === "night";
+  const urbano = zoom >= 3.5;
+  const ancho = (base: number) =>
+    base * Math.min(2, Math.max(0.55, 0.75 + zoom * 0.25));
   return (
     <>
-      <UrbanCanvas
-        cities={layers.Ciudades}
-        roads={layers.Carreteras}
-        tone={tone}
-      />
-      <Pane name="shelf" style={{ zIndex: 205, pointerEvents: "none" }}>
-        {coastlines.filter(visible).map((line, i) => (
-          <Polyline
-            key={i}
-            positions={line}
-            interactive={false}
-            pathOptions={{ color: palette.shelf, weight: 22, opacity: 0.45 }}
-          />
-        ))}
-      </Pane>
-      <Pane name="land" style={{ zIndex: 210 }}>
-        {regions
-          .filter((r) => visible(r.polygons.flat()))
-          .map((r) => (
-            <Polygon
-              key={r.id}
-              positions={r.polygons}
-              pathOptions={{
-                color: palette.land,
-                weight: 0,
-                fillColor: palette.land,
-                fillOpacity: 1,
-              }}
-              eventHandlers={{ click: () => onRegion(r.id) }}
-            >
-              <Tooltip sticky>{r.name}</Tooltip>
-            </Polygon>
-          ))}
-      </Pane>
-      <Pane name="coast" style={{ zIndex: 215, pointerEvents: "none" }}>
-        {coastlines.filter(visible).map((line, i) => (
-          <Polyline
-            key={i}
-            positions={line}
-            interactive={false}
-            pathOptions={{
-              color: palette.coast,
-              weight: zoom >= 1 ? 3 : 1.8,
-              opacity: 0.9,
-            }}
-          />
-        ))}
-      </Pane>
-      <Pane name="terrain" style={{ zIndex: 220, pointerEvents: "none" }}>
-        {layers.Vegetación &&
-          woodland.filter(visible).map((shape, i) => (
-            <Polygon
-              key={`forest-${i}`}
-              interactive={false}
-              positions={shape}
-              pathOptions={{
-                color: palette.forest,
-                weight: 1,
-                fillColor: palette.forest,
-                fillOpacity: 0.8,
-              }}
-            />
-          ))}
-        {layers.Vegetación &&
-          wetlands.filter(visible).map((shape, i) => (
-            <Polygon
-              key={`wetland-${i}`}
-              interactive={false}
-              positions={shape}
-              pathOptions={{
-                color: "#5b9390",
-                weight: 1,
-                dashArray: "3 4",
-                fillColor: palette.forest,
-                fillOpacity: 0.8,
-              }}
-            />
-          ))}
-        {layers.Relieve &&
-          contours
-            .filter((contour) => visible(contour.points))
-            .map(({ id, points, level }) => (
-              <Polygon
-                key={id}
-                interactive={false}
-                positions={points}
-                pathOptions={{
-                  color: palette.relief[Math.max(0, level - 1)],
-                  weight: 1,
-                  fillColor: palette.relief[level],
-                  fillOpacity: 1,
-                }}
-              />
-            ))}
-        {layers.Agua &&
-          lakes
-            .filter((lake) => visible(lake.points))
-            .map((lake) => (
-              <Polygon
-                key={lake.name}
-                interactive={false}
-                positions={lake.points}
-                pathOptions={{
-                  color: "#c9dece",
-                  weight: 2,
-                  fillColor: palette.river,
-                  fillOpacity: 1,
-                }}
-              />
-            ))}
-        {layers.Agua &&
-          rivers
-            .filter((river) => visible(river.points))
-            .map((river) => (
-              <Polyline
-                key={river.name}
-                interactive={false}
-                positions={river.points}
-                pathOptions={{
-                  color: palette.river,
-                  weight: zoom >= 0.5 ? 4 : 2.5,
-                  lineCap: "round",
-                }}
-              />
-            ))}
-        {layers.Ciudades &&
-          cityPlans
-            .filter((city) => visible(city.footprint))
-            .map((city) => (
-              <Polygon
-                key={`urban-${city.id}`}
-                interactive={false}
-                positions={city.footprint}
-                pathOptions={{
-                  stroke: false,
-                  fillColor: palette.urban,
-                  fillOpacity: 1,
-                }}
-              />
-            ))}
-      </Pane>
-      <Pane name="roads" style={{ zIndex: 238, pointerEvents: "none" }}>
-        {layers.Carreteras &&
-          network
-            .filter(
-              (road) =>
-                roadFilters[road.kind] &&
-                zoom >= roadStyles[road.kind].minZoom &&
-                visible(road.points),
-            )
-            .flatMap((road) => [
-              <Polyline
-                key={`${road.id}-casing`}
-                positions={road.points}
-                interactive={false}
-                pathOptions={{
-                  color: palette.roadEdge,
-                  weight: roadStyles[road.kind].width + 2,
-                }}
-              />,
-              <Polyline
-                key={road.id}
-                positions={road.points}
-                interactive={false}
-                pathOptions={{
-                  color: palette.road,
-                  weight: roadStyles[road.kind].width,
-                }}
-              />,
-            ])}
-      </Pane>
-
-      <Pane
-        name="urban-facilities"
-        style={{ zIndex: 239, pointerEvents: "none" }}
-      >
-        {layers.Ciudades &&
-          zoom >= 1 &&
-          civicCenters
-            .filter((center) => visible(center.plaza))
-            .map((center) => (
-              <Fragment key={center.id}>
-                <Polygon
-                  positions={center.plaza}
-                  interactive={false}
-                  pathOptions={{
-                    color: palette.street,
-                    weight: 2,
-                    fillColor: palette.street,
-                    fillOpacity: 1,
-                  }}
-                />
-                <Polygon
-                  positions={center.garden}
-                  interactive={false}
-                  pathOptions={{
-                    color: palette.park,
-                    weight: 0,
-                    fillColor: palette.park,
-                    fillOpacity: 1,
-                  }}
-                />
-              </Fragment>
-            ))}
-        {layers.Transportes &&
-          zoom >= 0.5 &&
-          harbours
-            .filter((h) => visible(h.quay))
-            .map((h) => (
-              <Fragment key={h.id}>
-                <Polygon
-                  positions={h.quay}
-                  interactive={false}
-                  pathOptions={{
-                    color: palette.buildingEdge,
-                    weight: 1,
-                    fillColor: palette.building,
-                    fillOpacity: 1,
-                  }}
-                />
-                {h.piers.map((line, i) => (
-                  <Polyline
-                    key={i}
-                    positions={line}
-                    interactive={false}
-                    pathOptions={{
-                      color: palette.building,
-                      weight: zoom >= 3 ? 5 : 3,
-                      lineCap: "butt",
-                    }}
-                  />
-                ))}
-                {zoom >= 2 &&
-                  h.warehouses.map((shape, i) => (
-                    <Polygon
-                      key={i}
-                      positions={shape}
-                      interactive={false}
-                      pathOptions={{
-                        color: palette.buildingEdge,
-                        weight: 0.7,
-                        fillColor: palette.building,
-                        fillOpacity: 1,
-                      }}
-                    />
-                  ))}
-              </Fragment>
-            ))}
-      </Pane>
-      <Pane name="avenues" style={{ zIndex: 239 }}>
-        {layers.Carreteras &&
-          zoom >= 1 &&
-          cityPlans
-            .filter((city) => visible(city.footprint))
-            .flatMap((city) =>
-              city.avenues.map((avenue) => (
-                <Polyline
-                  key={`${city.id}-${avenue.name}`}
-                  positions={avenue.points}
-                  pathOptions={{
-                    color: palette.road,
-                    weight: zoom >= 3 ? 4 : 2,
-                  }}
-                >
-                  <Tooltip sticky>
-                    {avenue.name} · {city.name}
-                  </Tooltip>
-                </Polyline>
-              )),
-            )}
-      </Pane>
-      <Pane name="borders" style={{ zIndex: 240, pointerEvents: "none" }}>
-        {regions
-          .filter((r) => visible(r.polygons.flat()))
-          .map((r) => (
-            <Polygon
-              key={r.id}
-              positions={r.polygons}
-              interactive={false}
-              pathOptions={{
-                color:
-                  selected === r.id
-                    ? "#fff0b7"
-                    : mode === "politico"
-                      ? "#d6d6bc"
-                      : "#435f50",
-                weight: selected === r.id ? 2 : 0.8,
-                opacity:
-                  selected === r.id
-                    ? 0.85
-                    : layers.Fronteras
-                      ? zoom >= 1.5
-                        ? 0.18
-                        : 0.45
-                      : 0,
-                dashArray: selected === r.id ? undefined : "4 5",
-                fill: false,
-              }}
-            />
-          ))}
-      </Pane>
-      {layers.Ciudades &&
-        cities
-          .filter((city) => visible([city.position]))
-          .map((city) => (
-            <CircleMarker
-              key={city.id}
-              center={city.position}
-              radius={city.id === "baguette" ? 7 : 5}
-              pathOptions={{
-                color: "#fff7dd",
-                weight: 2,
-                fillColor: "#152f3a",
-                fillOpacity: 1,
-              }}
-            >
-              <Tooltip
-                permanent={zoom < 3.5}
-                direction="bottom"
-                offset={[0, 4]}
-                className="panmap-label"
-              >
-                {city.name}
-              </Tooltip>
-              <Popup>
-                <strong>{city.name}</strong>
-                <p>{regions.find((r) => r.id === city.id)?.name}</p>
-                <p>{identities[city.id].character}</p>
-                <button onClick={() => onCity(city.id)}>Explorar ciudad</button>
-              </Popup>
-            </CircleMarker>
-          ))}
-      {layers.Ciudades &&
-        zoom < 2 &&
-        regions
-          .filter((r) => !r.capital && visible([r.center]))
-          .map((r) => (
-            <CircleMarker
-              key={`rotulo-${r.id}`}
-              center={r.center}
-              radius={1}
-              interactive={false}
-              pathOptions={{ opacity: 0, fillOpacity: 0 }}
-            >
-              <Tooltip
-                permanent
-                direction="bottom"
-                offset={[0, 16]}
-                className="panmap-label panmap-label-region"
-              >
-                {r.name}
-              </Tooltip>
-            </CircleMarker>
-          ))}
-      {layers.Lugares &&
-        zoom >= 2 &&
-        cityServices
-          .filter(
-            (place) =>
-              visible([place.position]) && placeVisible(place.id, place.kind),
-          )
-          .map((place) => (
-            <CircleMarker
-              key={place.id}
-              center={place.position}
-              radius={place.kind === "Hospital" ? 5 : 3}
-              pathOptions={{
-                color: "#f4f7ec",
-                weight: 1.5,
-                fillColor: place.kind === "Hospital" ? "#c65766" : "#467d9a",
-                fillOpacity: 1,
-              }}
-            >
-              <Tooltip>{place.name}</Tooltip>
-              <Popup>
-                <strong>{place.name}</strong>
-                <button
-                  aria-pressed={Boolean(found[place.id])}
-                  onClick={() => toggleFound(place.id)}
-                >
-                  {found[place.id] ? "✓ Encontrado" : "Marcar encontrado"}
-                </button>
-                <p>{place.kind}</p>
-                <button onClick={() => visit(place.id)}>Acercar</button>
-              </Popup>
-            </CircleMarker>
-          ))}
-      {layers.Lugares &&
-        zoom >= 0 &&
-        pointsOfInterest
-          .filter(
-            (poi) =>
-              poi.id !== "puerto-pretzel" &&
-              visible([poi.position]) &&
-              placeVisible(poi.id, poi.kind),
-          )
-          .map((poi) => (
-            <CircleMarker
-              key={poi.id}
-              center={poi.position}
-              radius={4}
-              pathOptions={{
-                color: "#fff4cf",
-                weight: 1.5,
-                fillColor: "#856644",
-                fillOpacity: 1,
-              }}
-            >
-              <Tooltip direction="right">{poi.name}</Tooltip>
-              <Popup>
-                <strong>{poi.name}</strong>
-                <button
-                  aria-pressed={Boolean(found[poi.id])}
-                  onClick={() => toggleFound(poi.id)}
-                >
-                  {found[poi.id] ? "✓ Encontrado" : "Marcar encontrado"}
-                </button>
-                <p>{poi.kind}</p>
-                <button onClick={() => onRegion(poi.regionId)}>
-                  Ver región
-                </button>
-              </Popup>
-            </CircleMarker>
-          ))}
-      {layers.Carreteras &&
-        zoom >= 0 &&
-        network
-          .filter(
-            (road) =>
-              roadFilters[road.kind] &&
-              zoom >= roadStyles[road.kind].minZoom &&
-              visible(road.points),
-          )
-          .map((road) => (
-            <CircleMarker
-              key={`label-${road.id}`}
-              center={road.labelAt}
-              radius={3}
-              pathOptions={{ opacity: 0, fillOpacity: 0 }}
-            >
-              <Tooltip
-                permanent
-                direction="center"
-                className={`panmap-road-label panmap-road-label-${road.kind}`}
-              >
-                {road.id}
-              </Tooltip>
-              <Popup>
-                <strong>
-                  {road.id} · {road.name}
-                </strong>
-                <p>{road.description}</p>
-              </Popup>
-            </CircleMarker>
-          ))}
-      {layers.Ciudades &&
-        zoom >= 2.5 &&
-        zoom <= 4 &&
-        cityPlans
-          .filter((city) => visible(city.footprint))
-          .flatMap((city) =>
-            city.districts.map((district) => (
-              <CircleMarker
-                key={`${city.id}-${district.name}`}
-                center={district.position}
-                interactive={false}
-                radius={0}
-                pathOptions={{ opacity: 0 }}
-              >
-                <Tooltip
-                  permanent
-                  direction="center"
-                  className={`panmap-district-label panmap-district-${zoom >= 3 ? "local" : "overview"}`}
-                >
-                  {district.name}
-                </Tooltip>
-              </CircleMarker>
-            )),
+      {layers.Relieve ? <CapaRelieve /> : null}
+      {regions.map((r) => (
+        <Polygon
+          key={r.id}
+          positions={r.polygons}
+          eventHandlers={{ click: () => onRegion(r.id) }}
+          pathOptions={{
+            color: selected === r.id ? "#fff7d6" : r.color,
+            weight: zoom >= 3 ? 0 : selected === r.id ? 2.5 : mode === "politico" ? 1 : 0,
+            opacity: mode === "politico" || selected === r.id ? 0.9 : 0,
+            fillColor: r.color,
+            fillOpacity:
+              mode === "politico"
+                ? urbano
+                  ? 0.06
+                  : selected && selected !== r.id
+                    ? 0.12
+                    : 0.32
+                : layers.Relieve
+                  ? 0.001
+                  : 0.5,
+          }}
+        >
+          {zoom < 1.5 && (
+            <Tooltip sticky direction="top" className="panmap-label">
+              {r.name} · capital {r.capital}
+            </Tooltip>
           )}
-      {layers.Lugares &&
-        placeVisible("estadio-martini", "Estadio") &&
-        visible(stadium.outline) && (
+        </Polygon>
+      ))}
+      {layers.Agua &&
+        lakes.map((l, i) => (
           <Polygon
-            positions={stadium.outline}
+            key={`lago-${i}`}
+            positions={l}
+            interactive={false}
             pathOptions={{
-              color: "#e8eef0",
-              weight: 2,
-              fillColor: "#8e9ca5",
+              color: night ? "#2b4a7a" : "#6fa6cf",
+              weight: 0.8,
+              fillColor: night ? "#203a66" : "#9fcbe4",
               fillOpacity: 1,
             }}
-          >
-            <Tooltip>Estadio Martini City · Martini City FC</Tooltip>
-            <Popup>
-              <div className="panmap-club">
-                <img
-                  onError={(e) => {
-                    e.currentTarget.hidden = true;
-                  }}
-                  src={martiniLogo}
-                  alt="Escudo del Martini City FC"
-                />
-                <strong>{stadium.name}</strong>
-                <button
-                  aria-pressed={Boolean(found["estadio-martini"])}
-                  onClick={() => toggleFound("estadio-martini")}
-                >
-                  {found["estadio-martini"]
-                    ? "✓ Encontrado"
-                    : "Marcar encontrado"}
-                </button>
-                <span>{stadium.club}</span>
-              </div>
-              <p>{stadium.description}</p>
-              <button onClick={() => onCity("baguette")}>
-                Ver en Pantopía
-              </button>
-            </Popup>
-          </Polygon>
-        )}
-      {layers.Lugares &&
-        placeVisible("estadio-martini", "Estadio") &&
-        visible(stadium.outline) &&
-        zoom >= 1 && (
-          <>
-            <Polygon
-              positions={stadium.roof}
+          />
+        ))}
+      {layers.Agua &&
+        rivers
+          .filter(
+            (r) =>
+              (zoom >= 2.5 || r.width >= (zoom >= 1.5 ? 1.4 : zoom >= 0.5 ? 2 : 2.6)) &&
+              visible(r.points),
+          )
+          .map((r, i) => (
+            <Polyline
+              key={`rio-${i}`}
+              positions={r.points}
               interactive={false}
               pathOptions={{
-                color: "#dfe4e5",
-                weight: 2,
-                fillColor: "#314750",
-                fillOpacity: 1,
+                color: night ? "#3e6aa8" : "#5d9fd4",
+                weight: Math.max(
+                  0.6,
+                  r.width * 0.55 * Math.min(3, Math.max(0.7, 1 + zoom * 0.35)),
+                ),
+                opacity: 0.95,
+                lineCap: "round",
+                lineJoin: "round",
               }}
             />
-            <Polygon
-              positions={stadium.pitch}
+          ))}
+      {layers.Fronteras &&
+        borders.map((b, i) => (
+          <Fragment key={`frontera-${i}`}>
+            <Polyline
+              positions={b}
               interactive={false}
               pathOptions={{
-                color: "#f7f9e8",
-                weight: 1,
-                fillColor: "#457452",
-                fillOpacity: 1,
+                color: night ? "#1b0f22" : "#fdf4ff",
+                weight: zoom >= 1 ? 5 : 3.5,
+                opacity: 0.55,
               }}
             />
             <Polyline
-              positions={stadium.access}
+              positions={b}
               interactive={false}
-              pathOptions={{ color: "#eee6d3", weight: 3 }}
+              pathOptions={{
+                color: night ? "#d49ad0" : "#7b2a74",
+                weight: zoom >= 1 ? 2 : 1.4,
+                dashArray: "7 5",
+                opacity: 0.95,
+              }}
             />
-          </>
-        )}
-      {layers.Lugares &&
-        placeVisible("estadio-martini", "Estadio") &&
-        visible(stadium.outline) && (
-          <Marker
-            position={stadium.position}
-            icon={stadiumIcon}
-            title="Estadio Martini City FC"
-            alt="Estadio Martini City FC"
-          >
-            <Tooltip>Martini City FC · Estadio</Tooltip>
-            <Popup>
-              <strong>{stadium.name}</strong>
-              <button
-                aria-pressed={Boolean(found["estadio-martini"])}
-                onClick={() => toggleFound("estadio-martini")}
-              >
-                {found["estadio-martini"]
-                  ? "✓ Encontrado"
-                  : "Marcar encontrado"}
-              </button>
-              <p>Distrito Martini · Pantopía</p>
-              <button onClick={() => onCity("baguette")}>
-                Explorar Pantopía
-              </button>
-            </Popup>
-          </Marker>
-        )}
-      {layers.Lugares &&
-        placeVisible("estadio-martini", "Estadio") &&
-        visible(stadium.outline) &&
-        zoom >= 3 && (
+          </Fragment>
+        ))}
+      {layers.Transportes &&
+        seaRoutes.map((r) => (
           <Polyline
-            positions={[
-              [445, 377],
-              [445, 383],
-            ]}
-            interactive={false}
-            pathOptions={{ color: "#eff2db", weight: 1 }}
-          />
-        )}
-      <Pane name="transport-lines" style={{ zIndex: 245 }}>
-        {layers.Transportes &&
-          seaRoutes
-            .filter((route) => visible(route.points))
-            .map((route) => (
-              <Polyline
-                key={route.id}
-                positions={route.points}
-                pathOptions={{ color: "#9dd8de", weight: 2, dashArray: "5 8" }}
-              >
-                <Tooltip sticky>{route.id} · Ruta marítima</Tooltip>
-                <Popup>
-                  <strong>{route.id} · Conexión marítima</strong>
-                  <p>
-                    {terminals.find((t) => t.id === route.from)?.name} ↔{" "}
-                    {terminals.find((t) => t.id === route.to)?.name}
-                  </p>
-                </Popup>
-              </Polyline>
-            ))}
-        {layers.Transportes &&
-          airportGeometry
-            .filter((airport) =>
-              visible([
-                ...airport.access,
-                ...airport.runway,
-                ...airport.terminal,
-              ]),
-            )
-            .map((airport) => (
-              <Fragment key={airport.id}>
+            key={r.name}
+            positions={r.points}
+            pathOptions={{
+              color: night ? "#9fd2ff" : "#2d6fa8",
+              weight: 1.6,
+              dashArray: "2 6",
+              opacity: 0.85,
+            }}
+          >
+            <Tooltip sticky className="panmap-label">
+              {r.name}
+            </Tooltip>
+          </Polyline>
+        ))}
+      {layers.Carreteras &&
+        carreteras
+          .filter(
+            (r) =>
+              roadFilters[r.kind] &&
+              zoom >= roadStyles[r.kind].minZoom &&
+              !(r.kind === "M" && zoom >= 4) &&
+              visible(r.points),
+          )
+          .map((r, i) => {
+            const s = roadStyles[r.kind];
+            return (
+              <Fragment key={`via-${i}`}>
                 <Polyline
-                  positions={airport.access}
-                  interactive={false}
-                  pathOptions={{ color: "#b9c5bd", weight: 2 }}
-                />
-                <Polyline
-                  positions={airport.runway}
-                  interactive={false}
-                  pathOptions={{ color: "#233c43", weight: 8 }}
-                />
-                <Polyline
-                  positions={airport.runway}
+                  positions={r.points}
                   interactive={false}
                   pathOptions={{
-                    color: "#ecedde",
-                    weight: 1,
-                    dashArray: "4 3",
+                    color: night ? "#0b0f1c" : "#5b4a3a",
+                    weight: ancho(s.width) + 1.6,
+                    opacity: 0.7,
+                    lineCap: "round",
+                    lineJoin: "round",
                   }}
                 />
-                {zoom >= 1 && (
-                  <>
-                    <Polygon
-                      positions={airport.apron}
-                      interactive={false}
-                      pathOptions={{
-                        color: "#83948d",
-                        weight: 1,
-                        fillColor: "#aab3a3",
-                        fillOpacity: 1,
-                      }}
-                    />
-                    <Polygon
-                      positions={airport.terminal}
-                      interactive={false}
-                      pathOptions={{
-                        color: "#496877",
-                        weight: 1,
-                        fillColor: "#d5dfd9",
-                        fillOpacity: 1,
-                      }}
-                    />
-                  </>
-                )}
-              </Fragment>
-            ))}
-      </Pane>
-      {layers.Transportes &&
-        terminals
-          .filter(
-            (terminal) =>
-              visible([terminal.position]) &&
-              placeVisible(terminal.id, terminal.kind) &&
-              (zoom >= 0 || (terminal.kind === "Aeropuerto" && zoom >= -1.5)),
-          )
-          .map((terminal) => (
-            <Marker
-              key={terminal.id}
-              position={terminal.position}
-              icon={terminalIcons[terminal.kind]}
-              title={terminal.name}
-              alt={terminal.name}
-            >
-              <Tooltip>{terminal.name}</Tooltip>
-              <Popup>
-                <strong>{terminal.name}</strong>
-                <button
-                  aria-pressed={Boolean(found[terminal.id])}
-                  onClick={() => toggleFound(terminal.id)}
+                <Polyline
+                  positions={r.points}
+                  pathOptions={{
+                    color: s.line,
+                    weight: ancho(s.width),
+                    opacity: 1,
+                    lineCap: "round",
+                    lineJoin: "round",
+                  }}
                 >
-                  {found[terminal.id] ? "✓ Encontrado" : "Marcar encontrado"}
-                </button>
-                <p>{terminal.description}</p>
-                <p>
-                  <button onClick={() => visit(terminal.id)}>Acercar</button>
-                </p>
+                  <Tooltip sticky className="panmap-label">
+                    {r.ref} · {s.name}
+                  </Tooltip>
+                </Polyline>
+              </Fragment>
+            );
+          })}
+      {layers.Ciudades && <CiudadCanvas tone={tone} onError={onError} />}
+      {zoom < 2 &&
+        zoom >= -0.6 &&
+        seas.map((m) => (
+          <Marker
+            key={m.name}
+            position={m.position}
+            interactive={false}
+            icon={texto("panmap-texto-mar", escapar(m.name))}
+          />
+        ))}
+      {zoom < 1.2 &&
+        rotulosRegion.map((r) => (
+          <Marker
+            key={`rotulo-${r.id}`}
+            position={r.pos}
+            interactive={false}
+            icon={texto("panmap-texto-region", escapar(r.name.toUpperCase()))}
+          />
+        ))}
+      {layers.Relieve &&
+        zoom >= 0 &&
+        zoom < 4 &&
+        peaks.map((p) => (
+          <Marker
+            key={p.name}
+            position={p.position}
+            interactive={false}
+            icon={texto(
+              "panmap-texto-pico",
+              `▲ ${escapar(p.name)}<small>${p.m.toLocaleString("es-ES")} m</small>`,
+            )}
+          />
+        ))}
+      {layers.Agua &&
+        zoom >= 0.5 &&
+        zoom < 4 &&
+        rivers
+          .filter((r) => r.name)
+          .map((r) => (
+            <Marker
+              key={r.name}
+              position={medio(r.points)}
+              interactive={false}
+              icon={texto("panmap-texto-rio", escapar(r.name!))}
+            />
+          ))}
+      {layers.Carreteras &&
+        zoom >= 1 &&
+        zoom < 4 &&
+        placasPorRef
+          .filter(
+            (r) =>
+              roadFilters[r.kind] &&
+              zoom >= roadStyles[r.kind].minZoom + 1 &&
+              !(r.kind === "M" && zoom < 2),
+          )
+          .map((r) => (
+            <Marker
+              key={`placa-${r.ref}`}
+              position={medio(r.points)}
+              interactive={false}
+              icon={placa(r.kind, r.ref)}
+            />
+          ))}
+      {layers.Ciudades &&
+        cities
+          .filter((c) => c.capital || zoom >= (c.size >= 2 ? -0.5 : 0.5))
+          .map((c) => (
+            <Marker
+              key={c.id}
+              position={
+                urbano && c.capital
+                  ? [c.position[0] + 6.2, c.position[1] - 2]
+                  : c.position
+              }
+              title={c.name}
+              icon={texto(
+                `panmap-ciudad panmap-ciudad-${c.capital ? "capital" : c.size >= 2 ? "media" : "pueblo"}${urbano && c.capital ? " panmap-ciudad-dentro" : ""}${IZQUIERDA.has(c.id) && !urbano ? " panmap-ciudad-izq" : ""}`,
+                `<i></i>${escapar(c.name)}`,
+              )}
+              eventHandlers={{
+                click: () => {
+                  const r = regions.find((x) => x.capitalId === c.id);
+                  if (r) onCity(r.id);
+                },
+              }}
+            />
+          ))}
+      {layers.Lugares &&
+        destinations
+          .filter((p) => {
+            const cat = categoryFor(p.kind);
+            const enCiudad = !["aeropuertos", "puertos", "naturaleza"].includes(cat);
+            const minimo = enCiudad ? 3.5 : cat === "puertos" ? 1 : cat === "naturaleza" ? 0.5 : 0;
+            if (!layers.Transportes && (cat === "aeropuertos" || cat === "puertos"))
+              return false;
+            return (
+              zoom >= minimo && placeVisible(p.id, p.kind) && visible([p.position])
+            );
+          })
+          .map((p) => (
+            <Marker
+              key={p.id}
+              position={p.position}
+              title={p.name}
+              icon={iconoLugar(categoryFor(p.kind), Boolean(found[p.id]))}
+            >
+              <Tooltip direction="top" offset={[0, -10]} className="panmap-label">
+                {p.name}
+              </Tooltip>
+              <Popup className="panmap-popup">
+                <strong>{p.name}</strong>
+                <small>{p.kind}</small>
+                <span>
+                  <button onClick={() => visit(p.id)}>Acercar ↗</button>
+                  <button onClick={() => toggleFound(p.id)}>
+                    {found[p.id] ? "Encontrado ✓" : "Marcar encontrado ○"}
+                  </button>
+                </span>
               </Popup>
             </Marker>
           ))}

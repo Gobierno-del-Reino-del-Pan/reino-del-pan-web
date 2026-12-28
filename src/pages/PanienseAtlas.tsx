@@ -3,8 +3,8 @@ import L from "leaflet";
 import { MapContainer, useMapEvents, ZoomControl } from "react-leaflet";
 import { WORLD, regions } from "./atlasData";
 
-import { cityPlans, cityServices, identities, stadium } from "./atlasCities";
-import { roadStyles } from "./atlasRoads";
+import { cityPlans, identities, stadium } from "./atlasCities";
+import { roadOrder, roadStyles } from "./atlasRoads";
 import { terminals } from "./atlasTransport";
 import type { RoadClass } from "./atlasRoads";
 import martiniLogo from "./martini-city.png";
@@ -32,7 +32,7 @@ function DetailLevel({ onZoom }: { onZoom: (zoom: number) => void }) {
   return null;
 }
 export default function PanienseAtlas() {
-  const [tone, setTone] = useState<MapTone>("night");
+  const [tone, setTone] = useState<MapTone>("day");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [categoryFilters, setCategoryFilters] = useState(() =>
     allCategories(true),
@@ -101,18 +101,19 @@ export default function PanienseAtlas() {
   const [mode, setMode] = useState<"terreno" | "politico">("politico");
   const [focus, setFocus] = useState<[number, number]>();
   const [cityId, setCityId] = useState<string>();
-  const [roadFilters, setRoadFilters] = useState<Record<RoadClass, boolean>>({
-    AP: true,
-    N: true,
-    C: true,
-  });
+  const [roadFilters, setRoadFilters] = useState<Record<RoadClass, boolean>>(
+    () =>
+      Object.fromEntries(roadOrder.map((k) => [k, true])) as Record<
+        RoadClass,
+        boolean
+      >,
+  );
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string>();
   const [reset, setReset] = useState(0);
   const [zoom, setZoom] = useState(-1);
   const [layers, setLayers] = useState<Record<Layers, boolean>>({
     Relieve: true,
-    Vegetación: true,
     Carreteras: true,
     Ciudades: true,
     Fronteras: true,
@@ -321,7 +322,7 @@ export default function PanienseAtlas() {
                 <i style={{ background: r.color }} />
                 <span>
                   <strong>{r.name}</strong>
-                  <small>{r.capital ?? "Territorio de ultramar"}</small>
+                  <small>{r.capital}</small>
                 </span>
                 <span aria-hidden="true">↗</span>
               </button>
@@ -403,7 +404,7 @@ export default function PanienseAtlas() {
           </fieldset>
           <fieldset>
             <legend>Red viaria</legend>
-            {(["AP", "N", "C"] as RoadClass[]).map((kind) => (
+            {roadOrder.map((kind) => (
               <label key={kind}>
                 <input
                   type="checkbox"
@@ -412,7 +413,15 @@ export default function PanienseAtlas() {
                     setRoadFilters((old) => ({ ...old, [kind]: !old[kind] }))
                   }
                 />
-                <b className={`panmap-shield panmap-shield-${kind}`}>{kind}</b>
+                <b
+                  className="panmap-shield"
+                  style={{
+                    background: roadStyles[kind].shield,
+                    color: roadStyles[kind].text,
+                  }}
+                >
+                  {kind === "N4" ? "N4" : `${kind}-`}
+                </b>
                 {roadStyles[kind].name}
               </label>
             ))}
@@ -454,8 +463,8 @@ export default function PanienseAtlas() {
                 !window.matchMedia("(prefers-reduced-motion: reduce)").matches
               }
               bounds={WORLD}
-              minZoom={-2.5}
-              maxZoom={4}
+              minZoom={-1.5}
+              maxZoom={7.5}
               zoomSnap={0.5}
               zoomDelta={0.5}
               inertiaDeceleration={2400}
@@ -464,8 +473,8 @@ export default function PanienseAtlas() {
               touchZoom
               keyboard
               maxBounds={[
-                [-300, -400],
-                [1300, 1900],
+                [-120, -200],
+                [888, 1352],
               ]}
               maxBoundsViscosity={0.8}
               zoomControl={false}
@@ -567,15 +576,26 @@ export default function PanienseAtlas() {
           Arrastra para explorar · Rueda o +/− para ampliar · Selecciona un
           lugar para acercarte.
         </small>
+        <small className="panmap-creditos">
+          Trazado urbano de las capitales basado en datos de{" "}
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noreferrer"
+          >
+            © colaboradores de OpenStreetMap
+          </a>
+          .
+        </small>
       </div>
       <section className="panmap-detail" aria-live="polite">
         <p className="panmap-eyebrow">
           {region ? "REGIÓN SELECCIONADA" : "EXPLORAR EL ESTADO"}
         </p>
-        <h2>{region?.name ?? "Siete territorios, un mundo propio"}</h2>
+        <h2>{region?.name ?? "Seis regiones, tres islas y un archipiélago"}</h2>
         <p>
           {region?.description ??
-            "La gran isla reúne Baguette, Pimbo, Croissant y Pretzel. Al este se encuentran Sin Gluten y Pan Plano / Arepa; Atlántida ocupa el suroeste del plano."}
+            "La isla mayor reúne Baguette, Pimbo, Croissant y Pretzel. Al nordeste está el archipiélago de Sin Gluten y al sureste la isla de Pan Plano / Arepa."}
         </p>
         {region?.capital && (
           <p>
