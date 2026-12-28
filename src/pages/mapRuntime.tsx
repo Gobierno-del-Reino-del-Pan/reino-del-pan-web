@@ -3,6 +3,7 @@ import { useMap } from "react-leaflet";
 import L from "leaflet";
 import { WORLD } from "./atlasData";
 import type { Region, XY } from "./atlasData";
+import { regions } from "./atlasData";
 import { cityPlans } from "./atlasCities";
 import { boundsOf, intersects } from "./mapSpatial";
 
@@ -136,7 +137,7 @@ export function Camera({
       ? L.latLngBounds(city.footprint)
       : region
         ? L.latLngBounds(region.polygons.flat())
-        : L.latLngBounds(WORLD);
+        : L.latLngBounds(regions.flatMap((r) => r.polygons.flat()));
     map.fitBounds(bounds, {
       paddingTopLeft: [left, 70],
       paddingBottomRight: [35, 80],

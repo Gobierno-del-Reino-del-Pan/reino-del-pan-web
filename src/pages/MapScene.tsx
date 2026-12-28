@@ -424,7 +424,8 @@ export const MapScene = memo(function MapScene({
             >
               <Tooltip
                 permanent={zoom < 3.5}
-                direction="top"
+                direction="bottom"
+                offset={[0, 4]}
                 className="panmap-label"
               >
                 {city.name}
@@ -435,6 +436,28 @@ export const MapScene = memo(function MapScene({
                 <p>{identities[city.id].character}</p>
                 <button onClick={() => onCity(city.id)}>Explorar ciudad</button>
               </Popup>
+            </CircleMarker>
+          ))}
+      {layers.Ciudades &&
+        zoom < 2 &&
+        regions
+          .filter((r) => !r.capital && visible([r.center]))
+          .map((r) => (
+            <CircleMarker
+              key={`rotulo-${r.id}`}
+              center={r.center}
+              radius={1}
+              interactive={false}
+              pathOptions={{ opacity: 0, fillOpacity: 0 }}
+            >
+              <Tooltip
+                permanent
+                direction="bottom"
+                offset={[0, 16]}
+                className="panmap-label panmap-label-region"
+              >
+                {r.name}
+              </Tooltip>
             </CircleMarker>
           ))}
       {layers.Lugares &&
@@ -465,7 +488,7 @@ export const MapScene = memo(function MapScene({
                 >
                   {found[place.id] ? "✓ Encontrado" : "Marcar encontrado"}
                 </button>
-                <p>{place.kind} · Emplazamiento propuesto</p>
+                <p>{place.kind}</p>
                 <button onClick={() => visit(place.id)}>Acercar</button>
               </Popup>
             </CircleMarker>
@@ -500,7 +523,7 @@ export const MapScene = memo(function MapScene({
                 >
                   {found[poi.id] ? "✓ Encontrado" : "Marcar encontrado"}
                 </button>
-                <p>{poi.kind} · Ubicación propuesta</p>
+                <p>{poi.kind}</p>
                 <button onClick={() => onRegion(poi.regionId)}>
                   Ver región
                 </button>
@@ -508,7 +531,7 @@ export const MapScene = memo(function MapScene({
             </CircleMarker>
           ))}
       {layers.Carreteras &&
-        zoom >= -0.5 &&
+        zoom >= 0 &&
         network
           .filter(
             (road) =>
@@ -535,7 +558,6 @@ export const MapScene = memo(function MapScene({
                   {road.id} · {road.name}
                 </strong>
                 <p>{road.description}</p>
-                <small>Trazado provisional</small>
               </Popup>
             </CircleMarker>
           ))}
@@ -685,17 +707,13 @@ export const MapScene = memo(function MapScene({
                 positions={route.points}
                 pathOptions={{ color: "#9dd8de", weight: 2, dashArray: "5 8" }}
               >
-                <Tooltip sticky>{route.id} · Ruta marítima propuesta</Tooltip>
+                <Tooltip sticky>{route.id} · Ruta marítima</Tooltip>
                 <Popup>
                   <strong>{route.id} · Conexión marítima</strong>
                   <p>
                     {terminals.find((t) => t.id === route.from)?.name} ↔{" "}
                     {terminals.find((t) => t.id === route.to)?.name}
                   </p>
-                  <small>
-                    Propuesta de infraestructura. Sin servicio ni horarios
-                    definidos.
-                  </small>
                 </Popup>
               </Polyline>
             ))}
@@ -762,7 +780,7 @@ export const MapScene = memo(function MapScene({
             (terminal) =>
               visible([terminal.position]) &&
               placeVisible(terminal.id, terminal.kind) &&
-              (zoom >= 0 || terminal.kind === "Aeropuerto"),
+              (zoom >= 0 || (terminal.kind === "Aeropuerto" && zoom >= -1.5)),
           )
           .map((terminal) => (
             <Marker
@@ -782,7 +800,6 @@ export const MapScene = memo(function MapScene({
                   {found[terminal.id] ? "✓ Encontrado" : "Marcar encontrado"}
                 </button>
                 <p>{terminal.description}</p>
-                <small>Infraestructura propuesta</small>
                 <p>
                   <button onClick={() => visit(terminal.id)}>Acercar</button>
                 </p>

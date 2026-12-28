@@ -58,7 +58,6 @@ export default function PanienseAtlas() {
     [categoryFilters, hideFound, found],
   );
   const layoutRef = useRef<HTMLDivElement>(null);
-  const [theme, setTheme] = useState<"auto" | "light" | "dark">("auto");
   const [panel, setPanel] = useState<"explorar" | "capas">("explorar");
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
@@ -170,7 +169,6 @@ export default function PanienseAtlas() {
   return (
     <main
       data-tone={tone}
-      data-theme={theme}
       className={`panmap panmap-visor ${sidebarOpen ? "" : "panmap-panel-closed"} ${expanded ? "panmap-expanded" : ""}`}
     >
       <header className="panmap-heading">
@@ -191,19 +189,6 @@ export default function PanienseAtlas() {
         >
           Vista nacional ↗
         </button>
-        <label className="panmap-theme">
-          Apariencia
-          <select
-            value={theme}
-            onChange={(event) =>
-              setTheme(event.target.value as "auto" | "light" | "dark")
-            }
-          >
-            <option value="auto">Sistema</option>
-            <option value="light">Claro</option>
-            <option value="dark">Oscuro</option>
-          </select>
-        </label>
       </header>
       <section className="panmap-city-index" aria-label="Explorar ciudades">
         {cityPlans.map((city) => (
@@ -311,14 +296,6 @@ export default function PanienseAtlas() {
                 Progreso disponible solo durante esta sesión.
               </small>
             )}
-          </details>
-          <details className="panmap-quick-cities">
-            <summary>Ir a una ciudad</summary>
-            {cityPlans.map((city) => (
-              <button key={city.id} onClick={() => selectCity(city.id)}>
-                {city.name} ↗
-              </button>
-            ))}
           </details>
           <p className="panmap-muted">Selecciona una región para explorarla.</p>
           <label className="panmap-search">
@@ -440,15 +417,8 @@ export default function PanienseAtlas() {
               </label>
             ))}
           </fieldset>
-          <div className="panmap-negotiation">
-            <strong>Sáhara Occidental</strong>
-            <p>
-              En negociación. Sin delimitación ni integración en la geografía
-              ficticia.
-            </p>
-          </div>
         </aside>
-        <section className="panmap-view" aria-label="Mapa ficticio interactivo">
+        <section className="panmap-view" aria-label="Mapa interactivo">
           <div className="panmap-view-actions">
             <button
               aria-expanded={sidebarOpen}
@@ -485,7 +455,7 @@ export default function PanienseAtlas() {
               }
               bounds={WORLD}
               minZoom={-2.5}
-              maxZoom={5}
+              maxZoom={4}
               zoomSnap={0.5}
               zoomDelta={0.5}
               inertiaDeceleration={2400}
@@ -572,8 +542,7 @@ export default function PanienseAtlas() {
                   ? "DETALLE LOCAL"
                   : region
                     ? "VISTA REGIONAL"
-                    : "VISTA NACIONAL"}{" "}
-            · GEOGRAFÍA FICTICIA
+                    : "VISTA NACIONAL"}
           </div>
         </section>
       </div>
@@ -606,7 +575,7 @@ export default function PanienseAtlas() {
         <h2>{region?.name ?? "Siete territorios, un mundo propio"}</h2>
         <p>
           {region?.description ??
-            "La gran isla reúne Baguette, Pimbo, Croissant y Pretzel. Al este se encuentran Sin Glúten y Pan Plano / Arepa; Atlántida ocupa el suroeste del plano."}
+            "La gran isla reúne Baguette, Pimbo, Croissant y Pretzel. Al este se encuentran Sin Gluten y Pan Plano / Arepa; Atlántida ocupa el suroeste del plano."}
         </p>
         {region?.capital && (
           <p>
@@ -627,7 +596,7 @@ export default function PanienseAtlas() {
               Entrar en {region.capital} ↗
             </button>
             <p className="panmap-muted">
-              Distritos propuestos:{" "}
+              Distritos:{" "}
               {identities[region.id]?.districts.join(" · ")}
             </p>
           </div>
@@ -648,10 +617,6 @@ export default function PanienseAtlas() {
             </div>
           </div>
         )}
-        <small>
-          Base de diseño provisional · Posiciones y trazados editables · Sin
-          escala terrestre
-        </small>
       </section>
     </main>
   );

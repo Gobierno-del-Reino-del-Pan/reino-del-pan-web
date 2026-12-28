@@ -23,7 +23,7 @@ export const terminals: Terminal[] = [
     kind: "Puerto",
     regionId: "sin-gluten",
     position: [720, 985],
-    description: "Puerta marítima del archipiélago de Sin Glúten.",
+    description: "Puerta marítima del archipiélago de Sin Gluten.",
   },
   {
     id: "puerto-arepa",
@@ -40,7 +40,7 @@ export const terminals: Terminal[] = [
     regionId: "atlantida",
     position: [110, 240],
     description:
-      "Embarcadero propuesto para Atlántida; organización territorial pendiente.",
+      "Embarcadero de Atlántida, puerta marítima del territorio de ultramar.",
   },
   {
     id: "puerto-pretzel",
@@ -60,11 +60,11 @@ export const terminals: Terminal[] = [
   },
   {
     id: "aeropuerto-chinpan",
-    name: "Aeropuerto de Sin Glúten",
+    name: "Aeropuerto de Sin Gluten",
     kind: "Aeropuerto",
     regionId: "sin-gluten",
     position: [695, 1050],
-    description: "Aeródromo insular propuesto junto al corredor de la N-401.",
+    description: "Aeródromo insular junto al corredor de la N-401.",
   },
   {
     id: "aeropuerto-arepa",
@@ -106,7 +106,7 @@ terminals.push(
     kind: "Aeropuerto",
     regionId: "atlantida",
     position: [160, 180],
-    description: "Aeródromo de ultramar propuesto, sin capital asignada.",
+    description: "Aeródromo de ultramar de Atlántida.",
   },
 );
 export const seaRoutes: {

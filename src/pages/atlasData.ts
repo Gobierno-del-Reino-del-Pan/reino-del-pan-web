@@ -93,7 +93,7 @@ export const regions: Region[] = [
   },
   {
     id: "sin-gluten",
-    name: "Sin Glúten",
+    name: "Sin Gluten",
     capital: "ChinPan",
     color: "#78c9aa",
     center: [730, 1080],
@@ -162,7 +162,7 @@ export const regions: Region[] = [
     color: "#93d5e5",
     center: [150, 180],
     description:
-      "Territorio de ultramar. Capital y organización interior pendientes de definición.",
+      "Territorio de ultramar del Estado Paniense, al suroeste del archipiélago.",
     polygons: [
       [
         [80, 90],
