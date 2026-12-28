@@ -215,13 +215,16 @@ def colocar_puerto(cx, cy, tipo):
     M_ = [(c, muestras(g)) for c, g in P]
     fondo = min(g.bounds[1] for _, g in P)  # borde de tierra del puerto (n mínimo)
     mejor = None
-    for giro in (-30, -15, 0, 15, 30):
+    # en las capitales la costa de delante del centro suele estar ya ocupada por calles: se busca
+    # a lo largo de varios kilómetros de costa y se deja que el muelle avance más hacia el mar
+    largo = 7.2 if tipo == 'grande' else 3.0
+    for giro in (-45, -30, -15, 0, 15, 30, 45):
         g = math.radians(giro)
         mx, my = nx * math.cos(g) - ny * math.sin(g), nx * math.sin(g) + ny * math.cos(g)
         tx, ty = -my, mx
         for sentido in (1, -1):
-            for corr in np.arange(-2.4, 2.41, 0.3):
-                for avance in np.arange(-0.2, 1.21, 0.1):
+            for corr in np.arange(-largo, largo + 0.01, 0.3):
+                for avance in np.arange(-0.2, 1.81, 0.1):
                     ox, oy = sx + tx * corr + mx * (avance - fondo), sy + ty * corr + my * (avance - fondo)
                     mal = 0
                     contacto = False
@@ -230,18 +233,22 @@ def colocar_puerto(cx, cy, tipo):
                         ys = oy + L[:, 0] * sentido * ty + L[:, 1] * my
                         t = tierra(xs, ys) > 0.5
                         u = en(casco, xs, ys)
+                        borde = L[:, 1] <= L[:, 1].min() + 0.08
                         if clase == 'explanada':
-                            # el borde interior puede tocar el casco: es donde el puerto se une a la ciudad
-                            u = u[L[:, 1] > L[:, 1].min() + 0.15]
-                        mal += u.mean() * 40
+                            # solo el borde interior puede tocar el casco: es donde el puerto se une a la ciudad
+                            dentro = u[~borde]
+                            mal += dentro.mean() * 400 + (dentro.any()) * 20
+                        else:
+                            # muelles y espigones jamás sobre las calles
+                            mal += u.mean() * 400 + u.any() * 20
                         if clase == 'espigon': mal += t.mean() * 3
                         elif clase == 'muelle': mal += t.mean() * 1.5
                         elif clase == 'explanada':
                             # tiene que tocar tierra por su lado interior
-                            borde = L[:, 1] <= L[:, 1].min() + 0.08
-                            contacto = t[borde].mean() > 0.3
+                            # (vale tierra o el frente de la ciudad, que a veces gana terreno al mar)
+                            contacto = (t | u)[borde].mean() > 0.3
                     if not contacto: mal += 4
-                    coste = mal + abs(giro) / 150 + abs(corr) / 6 + abs(avance) / 4
+                    coste = mal + abs(giro) / 150 + abs(corr) / 6 + abs(avance) / 3
                     if mejor is None or coste < mejor[0]:
                         mejor = (coste, ox, oy, sentido, tx, ty, mx, my)
     coste, ox, oy, sentido, tx, ty, mx, my = mejor
@@ -250,6 +257,33 @@ def colocar_puerto(cx, cy, tipo):
     def mundo(g):
         return Polygon([M(*p) for p in g.exterior.coords])
     return [(c, mundo(g)) for c, g in P], M(*punta), M(*marcador), coste
+
+def lineas_de_acceso():
+    """Carreteras y calles de todos los planos, para unir cada puerto con la red."""
+    out = [LineString([(x, y) for y, x in r['pts']]) for r in d['carreteras'] if len(r['pts']) > 1]
+    for c in d['ciudades']:
+        f = os.path.join(RAIZ, 'public/mapa/ciudades', c['id'] + '.json')
+        if not os.path.exists(f): continue
+        j = json.load(open(f)); cy, cx = j['centro']
+        for k, lista in j['calles'].items():
+            if k in ('pedestrian', 'living_street'): continue
+            for delta in lista:
+                q = np.cumsum(np.array(delta, float).reshape(-1, 2), axis=0) / 1000 + [cx, cy]
+                if len(q) >= 2: out.append(LineString(q))
+    return out
+ACCESOS = None
+def acceso_puerto(explanada):
+    """Vial desde la explanada hasta la calle o carretera más cercana (vacío si ya la toca)."""
+    global ACCESOS
+    if ACCESOS is None:
+        from shapely.strtree import STRtree
+        L = lineas_de_acceso(); ACCESOS = (STRtree(L), L)
+    arbol, L = ACCESOS
+    i = arbol.nearest(explanada)
+    from shapely.ops import nearest_points
+    a, b = nearest_points(explanada, L[i])
+    if a.distance(b) < 0.05 or a.distance(b) > 6: return []
+    return [[round(a.y, 3), round(a.x, 3)], [round(b.y, 3), round(b.x, 3)]]
 
 def a_json(g):
     return [[round(y, 3), round(x, 3)] for x, y in g.exterior.coords]
@@ -289,7 +323,8 @@ for l in d['lugares']:
         tipo = 'grande' if l['id'] in CAPITALES else 'mediano' if l['id'] in con_ferri else 'pequeno'
         piezas, (px, py), (mx, my), coste = colocar_puerto(x, y, tipo)
         infra.append(dict(id=l['id'], tipo='puerto', categoria=tipo,
-                          piezas=[dict(c=c, p=a_json(g)) for c, g in piezas], acceso=[]))
+                          piezas=[dict(c=c, p=a_json(g)) for c, g in piezas],
+                          acceso=acceso_puerto(dict(piezas)['explanada'])))
         viejo = (y, x)
         # el icono va en la punta del muelle, sobre el agua, para no tapar el pueblo
         l['position'] = [round(py, 3), round(px, 3)]

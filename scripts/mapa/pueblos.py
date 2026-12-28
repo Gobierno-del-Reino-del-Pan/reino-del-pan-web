@@ -27,8 +27,18 @@ HK = 768
 CAMPO = ndi.zoom(ndi.gaussian_filter((A > 0).astype(np.float32), 0.9), 2, order=3)
 PEND = np.hypot(*np.gradient(A * 1000, 500))
 
+# contorno exacto (sin suavizar) para los islotes que el suavizado borra
+EXACTO = ndi.binary_dilation(A > 0, iterations=1)
+ISLOTE = [False]
 def tierra(x, y):
+    if ISLOTE[0]:
+        r, c = int((HK - y) / 0.5), int(x / 0.5)
+        return bool(EXACTO[r, c]) if 0 <= r < EXACTO.shape[0] and 0 <= c < EXACTO.shape[1] else False
     return ndi.map_coordinates(CAMPO, [[(HK - y) / 0.25], [x / 0.25]], order=1)[0] > 0.5
+# bosques del mapa de fondo (1 km por celda): los campos no se meten en ellos
+BOSQUE = ndi.gaussian_filter(np.load('bosque.npy').astype(np.float32), 0.6)
+def bosque(x, y):
+    return ndi.map_coordinates(BOSQUE, [[HK - y], [x]], order=1)[0] > 0.35
 def orilla_ok(x, y):
     # a más de ~300 m del mar en todas direcciones
     return all(tierra(x + 0.3 * math.cos(a), y + 0.3 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False))
@@ -185,7 +195,7 @@ def parcelas(cx, cy, r_in, r_out, semilla, ang):
             borde = (dist - r_in) / (r_out - r_in)
             if borde > 0.6 and rng.random() < (borde - 0.6) / 0.4: continue
             if not all(tierra(x, y) for x, y in pts) or not orilla_ok(mx, my): continue
-            if pendiente(mx, my) > 0.06: continue
+            if pendiente(mx, my) > 0.06 or bosque(mx, my): continue
             P = Polygon(pts)
             if any(P.intersects(l) for l in LAGOS) or any(P.distance(p) < r for p, r in NATURALES): continue
             polis.append(pts); tipos.append(rng.choices(range(len(CULTIVOS)), PESOS)[0])
@@ -196,6 +206,7 @@ nuevos = 0
 for c in d['ciudades']:
     f = os.path.join(DIR, c['id'] + '.json')
     cy, cx = c['position']
+    ISLOTE[0] = ndi.map_coordinates(CAMPO, [[(HK - cy) / 0.25], [cx / 0.25]], order=1)[0] < 0.5
     if c['capital']:
         j = json.load(open(f))
         r_in, r_out = j.get('radio', 9) * 0.75, j.get('radio', 9) + 3
@@ -203,7 +214,7 @@ for c in d['ciudades']:
         j = pueblo(c); nuevos += 1
         r_in, r_out = j['radio'] - 0.4, j['radio'] + 2.2
     ang = rumbo_carretera(cx, cy)
-    polis, tipos = parcelas(cx, cy, r_in, r_out, c['id'], ang)
+    polis, tipos = ([], []) if ISLOTE[0] else parcelas(cx, cy, r_in, r_out, c['id'], ang)
     # en las capitales, las parcelas no pisan la mancha urbana real
     if c['capital']:
         lineas = []
