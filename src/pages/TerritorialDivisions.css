@@ -1425,3 +1425,34 @@
   font-size: 18px;
   flex: 1;
 }
+
+/* Ferrocarril y puentes en la leyenda */
+.panmap-ley-tren {
+  width: 22px;
+  height: 4px;
+  border-radius: 0;
+  background: repeating-linear-gradient(90deg, #55505c 0 5px, #fff 5px 10px);
+  box-shadow: inset 0 0 0 1px #55505c;
+}
+.panmap-ley-tren--av {
+  height: 5px;
+  background: repeating-linear-gradient(90deg, #3a2d55 0 9px, #fff 9px 16px);
+  box-shadow: inset 0 0 0 1.5px #3a2d55;
+}
+.panmap-ley-puente {
+  width: 22px;
+  height: 10px;
+  border-top: 1.5px solid #2c2620;
+  border-bottom: 1.5px solid #2c2620;
+  background: linear-gradient(#fff 0 0) center / 100% 3px no-repeat;
+}
+.panmap[data-tone="night"] .panmap-ley-puente {
+  border-color: #d7dbe6;
+}
+.panmap-puente {
+  pointer-events: none;
+}
+.panmap-puente svg {
+  overflow: visible;
+  display: block;
+}

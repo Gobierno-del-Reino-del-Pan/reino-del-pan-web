@@ -49,6 +49,19 @@ type Datos = {
     polygons: number[][][][];
   }[];
   limites_provinciales: number[][][];
+  ferrocarril: {
+    clase: "AV" | "FC";
+    nombre: string;
+    tramos: { tipo: "superficie" | "tunel" | "viaducto"; pts: number[][] }[];
+    estaciones: [number, number, string][];
+  }[];
+  puentes: {
+    p: number[];
+    ang: number;
+    clase: string;
+    ref: string;
+    w: number;
+  }[];
   infraestructuras: {
     id: string;
     tipo: "aeropuerto" | "puerto";
@@ -141,6 +154,16 @@ export const provinces = datos.provincias.map((p) => ({
     datos.ciudades.find((c) => c.id === p.capital)?.name ?? p.capital,
 }));
 export const provinceBorders = datos.limites_provinciales.map((l) => l.map(xy));
+export const railways = datos.ferrocarril.map((f) => ({
+  clase: f.clase,
+  nombre: f.nombre,
+  tramos: f.tramos.map((t) => ({ tipo: t.tipo, pts: t.pts.map(xy) })),
+  estaciones: f.estaciones.map(([y, x, ciudad]) => ({
+    position: [y, x] as XY,
+    ciudad,
+  })),
+}));
+export const bridges = datos.puentes.map((b) => ({ ...b, p: xy(b.p) }));
 export const infraestructuras = datos.infraestructuras.map((i) => ({
   ...i,
   piezas: i.piezas.map((p) => ({ c: p.c, p: p.p.map(xy) })),

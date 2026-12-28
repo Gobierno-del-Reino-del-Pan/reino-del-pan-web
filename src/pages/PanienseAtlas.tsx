@@ -914,6 +914,24 @@ export default function PanienseAtlas() {
         <i className="panmap-ley-ferri" />
         Línea de ferri
       </li>,
+      <li key="lav">
+        <i className="panmap-ley-tren panmap-ley-tren--av" />
+        Alta velocidad
+      </li>,
+    );
+  if (layers.Transportes && zoom >= 0.5)
+    leyendaItems.push(
+      <li key="tren">
+        <i className="panmap-ley-tren" />
+        Ferrocarril
+      </li>,
+    );
+  if (zoom >= 3)
+    leyendaItems.push(
+      <li key="puente">
+        <i className="panmap-ley-puente" />
+        Puente
+      </li>,
     );
   if (layers.Relieve) {
     if (zoom < 4.5)
