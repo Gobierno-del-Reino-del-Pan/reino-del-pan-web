@@ -28,6 +28,10 @@ type Plano = {
   parcelas: Float32Array[];
   cultivos: number[];
   pueblo: boolean;
+  /** Plantas de los edificios singulares (con sus patios). */
+  edificios: { t: string; p: Float32Array; h: Float32Array[] }[];
+  /** Ríos que siguen por dentro de la ciudad; w en metros. */
+  cauces: { w: number; p: Float32Array }[];
 };
 type Json = {
   centro: [number, number];
@@ -43,6 +47,8 @@ type Json = {
   parcelas?: number[][];
   cultivos?: number[];
   pueblo?: boolean;
+  edificios?: { t: string; p: number[]; h: number[][] }[];
+  cauces?: { w: number; p: number[] }[];
 };
 // Coordenadas en metros con codificación delta: x, y, dx, dy, …
 function decodificar(delta: number[]) {
@@ -96,6 +102,12 @@ function cargar(cityId: string) {
         parcelas: (j.parcelas ?? []).map(decodificar),
         cultivos: j.cultivos ?? [],
         pueblo: Boolean(j.pueblo),
+        edificios: (j.edificios ?? []).map((e) => ({
+          t: e.t,
+          p: decodificar(e.p),
+          h: e.h.map(decodificar),
+        })),
+        cauces: (j.cauces ?? []).map((c) => ({ w: c.w, p: decodificar(c.p) })),
       }));
     p.catch(() => cache.delete(cityId));
     cache.set(cityId, p);
@@ -158,6 +170,17 @@ const PALETAS = {
       "#a9cd8c",
     ],
     linde: "rgba(110,120,80,0.35)",
+    singular: {
+      edificio: "#d4bfa3",
+      templo: "#cdb08c",
+      hospital: "#e7c9c4",
+      grada: "#c9c2b6",
+      campo: "#8fc47a",
+      anden: "#cfc8bd",
+      plaza: "#efe7d6",
+      agua: "#9fcbe4",
+    } as Record<string, string>,
+    singularBorde: "#8d7356",
   },
   night: {
     urbano: "rgba(26,32,52,0.94)",
@@ -189,6 +212,17 @@ const PALETAS = {
       "#233428",
     ],
     linde: "rgba(10,14,24,0.5)",
+    singular: {
+      edificio: "#4a4560",
+      templo: "#554a5c",
+      hospital: "#5a4555",
+      grada: "#3f4256",
+      campo: "#2a4a36",
+      anden: "#3c4052",
+      plaza: "#2e3552",
+      agua: "#24406e",
+    } as Record<string, string>,
+    singularBorde: "#14182a",
   },
 } as const;
 
@@ -345,6 +379,9 @@ class CapaCiudades extends L.Layer {
       rellenar(plano.verdes, pal.verde);
       rellenar(plano.plazas, pal.plaza);
       rellenar(plano.agua, pal.agua);
+      // ríos que cruzan la ciudad (las calles pasan por encima: son los puentes)
+      for (const c of plano.cauces)
+        lineas([c.p], pal.agua, Math.max(2.2, Math.min(9, c.w * m)));
       // 2) bordes y calles
       const detalle = zoom >= 5;
       for (const k of ORDEN) {
@@ -368,6 +405,25 @@ class CapaCiudades extends L.Layer {
             ? pal[k]
             : pal.calle;
         lineas(lista, color, ancho);
+      }
+      // edificios singulares: su planta, con patios, a partir de cerca
+      if (zoom >= 4.75 && plano.edificios.length) {
+        for (const e of plano.edificios) {
+          ctx.beginPath();
+          trazar(e.p);
+          ctx.closePath();
+          for (const h of e.h) {
+            trazar(h);
+            ctx.closePath();
+          }
+          ctx.fillStyle = pal.singular[e.t] ?? pal.singular.edificio;
+          ctx.fill("evenodd");
+          if (e.t !== "plaza" && e.t !== "agua" && e.t !== "campo") {
+            ctx.strokeStyle = pal.singularBorde;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
       }
       // 3) límites de distrito: el seleccionado, relleno y con trazo firme
       if (zoom >= 4.25)
