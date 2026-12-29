@@ -34,6 +34,7 @@ Después de `provincias.py`, desde la misma carpeta de trabajo (la que tiene `A.
 6. `pueblos.py`: plano de cada municipio (calle mayor, travesía, manzanas, plaza, parque, polígono y zona comercial en los grandes) y parcelas agrícolas alrededor de todos los núcleos.
 7. `singulares.py`: planta de los edificios señalados de las capitales y ríos que siguen por dentro de la ciudad.
 8. `pistachar.py`: lugares añadidos a mano en pueblos. Dibuja el Castillo de Latveria y, en El Pistachar, la Fábrica Nacional de Pistachos, el campo y el bosque de pistachos, y los da de alta como lugares. Parte de la copia original de cada pueblo, así que se puede repetir.
+9. `rio_salado.py`: el Río Salado Chico. Nace tierra adentro, baja entre la N4-53 y la TH-11, pasa al este de la Fábrica Nacional de Pistachos, cruza El Pistachar y desemboca en el mar. Escribe el río (con nombre y rótulo) en `territorio.json`, su cauce en el plano del pueblo y el puente de la TH-11. Se puede repetir.
 8. `afueras.py`: parques comerciales junto a los enlaces de entrada a las capitales, con sus vías de servicio.
 
 Cada paso se puede repetir: todos parten de lo que deja `ajustes.py` o de los planos que regenera el paso anterior.
