@@ -7,7 +7,7 @@ Revisión del 29 de diciembre de 2026. He buscado en el código (web, app, servi
 - **Arreglado:**
   - el correo de ejemplo del acceso a M@SA (`/ePAN`) decía «usuario@reinodelpan…»; ahora dice «usuario@estadopaniense…»;
   - el ejemplo de dirección del panel de TVP decía «acuerdo-ferroviario-reino-pan».
-- **Para decidir:** al pie de `/gobierno` aparece «ARTIS PANIS · ~~REINO DEL~~ PAN», con «REINO DEL» tachado a propósito como guiño al cambio de nombre. No lo he tocado. Si prefieres que no salga ni tachado, se cambia por «ESTADO PANIENSE».
+- **Cambiado:** al pie de `/gobierno` salía «ARTIS PANIS · ~~REINO DEL~~ PAN», con «REINO DEL» tachado. Ahora pone «ARTIS PANIS · ESTADO PANIENSE».
 
 ## Moneda
 - **Arreglado:**

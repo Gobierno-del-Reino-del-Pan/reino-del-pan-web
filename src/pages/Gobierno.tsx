@@ -198,8 +198,7 @@ export default function Gobierno() {
           <div className="gov-endmark" aria-label="Artis Panis. Estado Paniense">
             <span>ARTIS PANIS</span>
             <span className="gov-endmark-line" />
-            <span className="gov-crossed">REINO DEL</span>
-            <strong>PAN</strong>
+            <strong>ESTADO PANIENSE</strong>
           </div>
         </div>
       </main>
@@ -276,7 +275,7 @@ export default function Gobierno() {
         .gov-card-body p{font-size:12px;line-height:1.75;color:#716371;margin:0}
         .gov-card-bottom{padding-top:17px;border-top:1px solid rgba(99,11,87,.1);color:var(--gov-purple);font-size:11px;font-weight:800;letter-spacing:.02em}
         .gov-endmark{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:55px auto 0;color:#A38AA0;font-size:10px;letter-spacing:.12em;font-weight:800}
-        .gov-endmark-line{width:28px;height:1px;background:#D0B8CB}.gov-endmark strong{color:var(--gov-purple)}.gov-crossed{text-decoration:line-through;text-decoration-thickness:1.7px;text-decoration-color:#A6659D;text-decoration-skip-ink:none}
+        .gov-endmark-line{width:28px;height:1px;background:#D0B8CB}.gov-endmark strong{color:var(--gov-purple)}
         .gov-page a:focus-visible,.gov-page button:focus-visible{outline:3px solid #A6659D;outline-offset:4px}
         @media(max-width:980px){.gov-hero{grid-template-columns:minmax(0,1.2fr) minmax(210px,.8fr)}.gov-hero-art{min-height:200px}.gov-seal{width:130px;border-radius:35px}.gov-status-layout{grid-template-columns:minmax(0,1.5fr) minmax(220px,1fr);gap:24px}.gov-resource-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(max-width:700px){.gov-main{padding-top:24px;padding-bottom:62px}.gov-hero{grid-template-columns:minmax(0,1fr);padding:clamp(25px,6vw,38px);min-height:0;gap:0;border-radius:26px}.gov-hero-art{position:absolute;right:-70px;top:0;bottom:0;width:210px;min-height:0;opacity:.17;z-index:0}.gov-hero-copy{z-index:1}.gov-hero h1{font-size:clamp(36px,9vw,57px);max-width:510px}.gov-lead{max-width:470px}.gov-status-layout{grid-template-columns:1fr;gap:16px}.gov-status{border-radius:25px}.gov-content{gap:42px;margin-top:22px}.gov-resources-heading{align-items:start}.gov-resource-count{font-size:36px}}
