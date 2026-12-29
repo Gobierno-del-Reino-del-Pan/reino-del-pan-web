@@ -217,7 +217,7 @@ export default function PanelDeControl() {
                                 required
                                 value={id}
                                 onChange={(e) => setId(e.target.value)}
-                                placeholder="ej: acuerdo-ferroviario-reino-pan"
+                                placeholder="ej: acuerdo-ferroviario-estado-paniense"
                                 className="w-full bg-[#07080c] border border-white/10 rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-[#ff4d00] transition-colors font-mono"
                             />
                             <span className="text-[10px] text-neutral-500 font-light">Se convertirá automáticamente en la URL única / slug.</span>

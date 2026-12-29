@@ -46,7 +46,7 @@ export default function PanedaContest() {
                         </p>
                         <p className="text-sm font-semibold text-white/90">La colección estará compuesta por ocho denominaciones:</p>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                            {["Ᵽ100", "Ᵽ200", "Ᵽ500", "Ᵽ1.000", "Ᵽ2.000", "Ᵽ5.000", "Ᵽ10.000", "Ᵽ20.000"].map((den) => (
+                            {["100 Ᵽ", "200 Ᵽ", "500 Ᵽ", "1.000 Ᵽ", "2.000 Ᵽ", "5.000 Ᵽ", "10.000 Ᵽ", "20.000 Ᵽ"].map((den) => (
                                 <div key={den} className="bg-black/40 border border-white/5 rounded-xl p-3 text-center font-mono font-bold text-amber-400 text-base shadow-inner">
                                     {den}
                                 </div>

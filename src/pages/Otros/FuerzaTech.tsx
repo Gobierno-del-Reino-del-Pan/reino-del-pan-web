@@ -271,7 +271,7 @@ export default function FuerzaTechPaniense() {
                                     <span className="text-xs text-zinc-500 uppercase tracking-wider mt-1 block">Código abierto y soberano</span>
                                 </div>
                                 <div>
-                                    <span className="text-4xl sm:text-5xl font-black text-white block tf-mono">Ᵽ 800M</span>
+                                    <span className="text-4xl sm:text-5xl font-black text-white block tf-mono">800 M Ᵽ</span>
                                     <span className="text-xs text-zinc-500 uppercase tracking-wider mt-1 block">Rango retributivo anual</span>
                                 </div>
                             </div>
