@@ -68,7 +68,7 @@ export default function MasaLogin() {
                                 onChange={(event) => setEmail(event.target.value)}
                                 required
                                 autoComplete="email"
-                                placeholder="usuario@reinodelpan..."
+                                placeholder="usuario@estadopaniense..."
                                 className="w-full rounded-2xl bg-black/30 border border-white/10 px-4 py-3 text-sm text-white outline-none placeholder:text-white/20 focus:border-accent/60"
                             />
                         </div>

@@ -119,7 +119,6 @@ html[data-tema] :is(.gov-page a, .gov-page button):focus-visible { outline-color
 
 /* Enlaces de las tarjetas de actualidad (color en línea en el JSX). */
 html[data-tema] .hm-feature-bottom :is(a, span)[style] { color: var(--tm-accent-text) !important; }
-html[data-tema] .gov-crossed { text-decoration-color: var(--tm-accent); }
 
 /* ======================= NIVELES ======================= */
 html[data-tema] .lvl-page {

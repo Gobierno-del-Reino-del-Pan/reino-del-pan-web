@@ -1105,7 +1105,7 @@ app.post("/api/transporte/tarjeta/solicitar", requireAuth, async (req, res) => {
       if (insertErr.message.includes("consorcio_tarjetas_region_check")) {
         return res.status(400).json({ error: "Tu región de DPI no está autorizada por el Consorcio del Pan." });
       }
-      return res.status(400).json({ error: `No se pudo emitir la tarjeta: ${insertErr.message}` });
+      return res.status(500).json({ error: "No se ha podido emitir la tarjeta. Inténtalo de nuevo en unos minutos." });
     }
 
     const rolAsignado = await asignarRolDiscord(discordId);
@@ -1248,7 +1248,7 @@ app.post("/api/news", requireAuth, async (req, res) => {
 
     if (error) {
       console.error("Error de Supabase al insertar noticia:", error);
-      return res.status(400).json({ error: `Base de datos: ${error.message}` });
+      return res.status(500).json({ error: "No se ha podido guardar la noticia. Revisa los campos e inténtalo de nuevo." });
     }
 
     return res.json({ success: true, message: "¡Noticia publicada con éxito!", data });
