@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, ChevronDown, Menu, X, Plus, Minus, MessagesSquare, Vote, Newspaper, Landmark } from "lucide-react";
 import { Afiliarse, type Partido } from "../Partido";
 import Donar, { pd, useRecaudado } from "./Donar";
+import GraficaRecaudado from "./GraficaRecaudado";
 import { fechaCorta, fechaLarga, fuentes, idsAfiliados, grande, limpiar, useGente, useNoticias } from "./comun";
 
 // Web del Frente Negro (FN). Tipografía propia, distinta de la del resto de la
@@ -387,6 +388,11 @@ export default function FN({ partido }: { partido: Partido }) {
           </div>
           <div className="rounded-3xl bg-white p-6 shadow-xl md:p-8">
             <Donar siglas={partido.siglas} color={NEGRO} onDonado={() => setRecarga(r => r + 1)} />
+          </div>
+        </div>
+        <div className="mx-auto max-w-7xl px-4 pb-16 md:px-8 md:pb-24">
+          <div className="rounded-3xl border-2 bg-white p-6 md:p-8" style={{ borderColor: NEGRO }}>
+            <GraficaRecaudado siglas={partido.siglas} color={NEGRO} recarga={recarga} titulo="Así crece la caja del Frente" />
           </div>
         </div>
       </section>

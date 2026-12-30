@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, ChevronLeft, ChevronRight, Menu, X, ShieldCheck, TrendingUp, Scale, Flag, Users, HandCoins, CalendarDays, Star } from "lucide-react";
 import { Afiliarse, type Partido } from "../Partido";
 import Donar, { pd, useRecaudado } from "./Donar";
+import GraficaRecaudado from "./GraficaRecaudado";
 import { fechaCorta, fechaLarga, fuentes, idsAfiliados, grande, limpiar, useGente, useNoticias, useSeccionActiva } from "./comun";
 
 // Web de NOX. Tipografía propia: Montserrat, libre y la más parecida a Gotham
@@ -500,6 +501,11 @@ export default function NOX({ partido }: { partido: Partido }) {
           </div>
           <div className="rounded-3xl bg-white p-6 text-slate-900 shadow-2xl md:p-8">
             <Donar siglas={partido.siglas} color={PIZARRA} importeInicial={importe} onDonado={() => setRecarga(r => r + 1)} />
+          </div>
+        </div>
+        <div className="mx-auto max-w-7xl px-4 pb-20 md:px-8 md:pb-28">
+          <div className="rounded-3xl border border-white/15 bg-white/5 p-6 text-white md:p-8" style={{ ["--grafica-fondo" as string]: "#0f1c1d" }}>
+            <GraficaRecaudado siglas={partido.siglas} color={ORO} recarga={recarga} titulo="El combustible de NOX, día a día" />
           </div>
         </div>
       </section>
