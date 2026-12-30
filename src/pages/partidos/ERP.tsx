@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, ArrowUp, Menu, X, Plus, Minus, CheckCircle2, Landmark, Scale, HandCoins, CalendarDays, Megaphone } from "lucide-react";
 import { Afiliarse, type Partido } from "../Partido";
 import Donar, { pd, useRecaudado } from "./Donar";
+import GraficaRecaudado from "./GraficaRecaudado";
 import { fechaCorta, fechaLarga, fuentes, grande, useGente, useNombre, useNoticias, useSeccionActiva } from "./comun";
 
 // Web de Esquerra Republicana Paniense (ERP). Estructura como la de NOX, con
@@ -393,6 +394,9 @@ export default function ERP({ partido }: { partido: Partido }) {
               </motion.div>
             ))}
           </div>
+          <motion.div {...aparecer} className="mt-4 rounded-2xl border border-white/15 p-6" style={{ ["--grafica-fondo" as string]: TINTA }}>
+            <GraficaRecaudado siglas={partido.siglas} color={CORAL} recarga={recarga} titulo="Evolución de la cuenta de ERP" />
+          </motion.div>
         </div>
       </section>
 

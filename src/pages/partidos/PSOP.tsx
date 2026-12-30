@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, ArrowUpRight, Heart, Menu, X, Users, Scale, Stethoscope, Home, HandHeart, Sprout, Megaphone } from "lucide-react";
 import { Afiliarse, type Partido } from "../Partido";
 import Donar, { pd, useRecaudado } from "./Donar";
+import GraficaRecaudado from "./GraficaRecaudado";
 import { fechaCorta, fechaLarga, fuentes, grande, useGente, useNombre, useNoticias } from "./comun";
 
 // Web del Partido Socialista Obrero Paniense (PSOP). Tipografía propia:
@@ -176,6 +177,11 @@ export default function PSOP({ partido }: { partido: Partido }) {
             <a href="#dona" className="mt-5 inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold text-white" style={{ backgroundColor: ROJO }}>Quiero donar <ArrowRight className="h-4 w-4" /></a>
           </motion.div>
         </div>
+        <motion.div {...aparecer} className="mx-auto max-w-5xl px-4 pb-14 md:px-8 md:pb-20">
+          <div className="rounded-xl border-2 border-black/10 bg-white p-6 md:p-7">
+            <GraficaRecaudado siglas={partido.siglas} color={ROJO} recarga={recarga} titulo="Así avanza la cuenta del PSOP" />
+          </div>
+        </motion.div>
       </section>
 
       {/* Nuestro plan */}

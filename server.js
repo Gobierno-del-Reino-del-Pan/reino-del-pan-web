@@ -1507,6 +1507,54 @@ app.get("/api/electoral/partidos", async (req, res) => {
 });
 
 /**
+ * GET /api/electoral/partidos/:siglas/recaudacion
+ * Lo que ha ido entrando en la cuenta del partido, día a día (hora de Madrid)
+ * y acumulado, para la gráfica de su web. Es público como el total: solo
+ * cifras por día, nunca quién ha donado.
+ */
+const diaMadrid = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" });
+app.get("/api/electoral/partidos/:siglas/recaudacion", async (req, res) => {
+  try {
+    const siglas = String(req.params.siglas || "").toUpperCase();
+    if (!/^[A-Z0-9 -]{2,12}$/.test(siglas)) return res.status(404).json({ error: "Partido no encontrado." });
+    const { data: partido, error } = await supabase
+      .from("electa_partidos").select("id")
+      .eq("guild_id", GUILD_ID).eq("siglas", siglas).eq("activo", true).maybeSingle();
+    if (error) throw error;
+    if (!partido) return res.status(404).json({ error: "Partido no encontrado." });
+
+    const { data: filas, error: e2 } = await supabase
+      .from("electa_partido_donaciones").select("al_partido, created_at")
+      .eq("partido_id", partido.id).order("created_at", { ascending: true }).limit(20000);
+    if (e2) throw e2;
+
+    const porDia = new Map();
+    for (const f of filas || []) {
+      const d = diaMadrid.format(new Date(f.created_at));
+      porDia.set(d, (porDia.get(d) || 0) + Number(f.al_partido || 0));
+    }
+    // Desde el día antes de la primera donación, y al menos los últimos 30 días.
+    const hoy = diaMadrid.format(new Date());
+    const restar = (dia, n) => { const t = new Date(`${dia}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - n); return t.toISOString().slice(0, 10); };
+    const primera = porDia.size ? [...porDia.keys()][0] : hoy;
+    let dia = [restar(primera, 1), restar(hoy, 29)].sort()[0];
+    const serie = [];
+    let total = 0;
+    for (let i = 0; dia <= hoy && i < 3700; i++) {
+      const entra = porDia.get(dia) || 0;
+      total += entra;
+      serie.push({ dia, entra, total });
+      dia = restar(dia, -1);
+    }
+    res.set("Cache-Control", "public, max-age=60, s-maxage=60");
+    return res.json({ serie, total, donaciones: (filas || []).length });
+  } catch (err) {
+    console.error("[GET /api/electoral/partidos/:siglas/recaudacion]", err);
+    return res.status(500).json({ error: "No se ha podido cargar la evolución de la cuenta." });
+  }
+});
+
+/**
  * GET /api/electoral/partidos/:siglas
  * Muestra los detalles de un partido específico por sus siglas.
  */

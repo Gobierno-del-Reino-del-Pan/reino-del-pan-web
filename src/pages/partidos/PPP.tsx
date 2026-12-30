@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { Afiliarse, type Partido } from "../Partido";
 import Donar, { pd, useRecaudado } from "./Donar";
+import GraficaRecaudado from "./GraficaRecaudado";
 import { fechaCorta, useGente, useNoticias, useSeccionActiva } from "./comun";
 
 // Web oficial del Partido Popular Paniense (PPP). Su líder es el Presidente del
@@ -413,6 +414,11 @@ export default function WebPPP({ partido }: { partido: Partido }) {
               <Donar siglas={partido.siglas} color={AZUL} onDonado={() => setRecarga(v => v + 1)} />
             </motion.div>
           </div>
+          <motion.div {...aparecer} className="mx-auto mt-12 max-w-6xl px-5">
+            <div className="rounded-3xl bg-white p-6 text-slate-800 shadow-sm md:p-8">
+              <GraficaRecaudado siglas={partido.siglas} color={AZUL} recarga={recarga} />
+            </div>
+          </motion.div>
         </section>
 
         {/* ── Preséntate ────────────────────────────────────────────────── */}
